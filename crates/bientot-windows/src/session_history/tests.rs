@@ -1,6 +1,7 @@
 use std::cell::Cell;
 
 use bientot_domain::intervals::UtcInterval;
+use bientot_platform::power_history::HistoryNames;
 use bientot_platform::session_history::{
     LOOKBACK, RECORD_LIMIT, SessionBoundary, SessionBoundaryKind, SessionHistory,
     SessionHistoryRead, SessionHistoryReader,
@@ -228,10 +229,16 @@ fn a_truncated_malformed_or_unreadable_log_returns_no_history_and_its_reason() {
         ]),
         FakeLog::answering(Err(LogUnavailable)),
     ]
-    .map(|log| SessionHistoryReader::new(WinlogonBoundaries(&log), RECORD_LIMIT).read(morning()));
+    .map(|log| {
+        let log = WinlogonBoundaries(&log);
+        let names = HistoryNames::of_session(&log);
+        SessionHistoryReader::new(log, RECORD_LIMIT)
+            .read(morning())
+            .reason(names)
+    });
 
     assert_eq!(
-        reads.each_ref().map(SessionHistoryRead::reason),
+        reads.each_ref().map(Option::as_deref),
         [
             Some("windows-winlogon-log-record-limit"),
             Some("windows-winlogon-log-malformed-event"),

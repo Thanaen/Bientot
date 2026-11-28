@@ -17,7 +17,7 @@ use jiff::{SignedDuration, Timestamp};
 
 use crate::dotnet_ticks;
 use crate::lifecycle::probe_within;
-use crate::power_history::HistoryUnavailable;
+use crate::power_history::{HistoryNames, HistoryUnavailable};
 
 /// The most matching records one read keeps; a log with more reads as
 /// [`SessionHistoryRead::Truncated`].
@@ -75,6 +75,11 @@ pub enum LockHistory {
 pub trait SessionBoundaryLog {
     /// Ledger origin of what this log records, e.g. "windows-session-history".
     fn origin(&self) -> &'static str;
+    /// The log a failed read names in its reason, e.g. "windows-winlogon-log": the origin
+    /// unless the log has a name of its own.
+    fn log_name(&self) -> &'static str {
+        self.origin()
+    }
     fn lock_history(&self) -> LockHistory;
     /// The boundaries at `since` or later.
     fn read(
@@ -89,6 +94,10 @@ impl<L: SessionBoundaryLog + ?Sized> SessionBoundaryLog for Box<L> {
         (**self).origin()
     }
 
+    fn log_name(&self) -> &'static str {
+        (**self).log_name()
+    }
+
     fn lock_history(&self) -> LockHistory {
         (**self).lock_history()
     }
@@ -99,6 +108,15 @@ impl<L: SessionBoundaryLog + ?Sized> SessionBoundaryLog for Box<L> {
         record_limit: usize,
     ) -> Result<SessionBoundaries, HistoryUnavailable> {
         (**self).read(since, record_limit)
+    }
+}
+
+impl HistoryNames {
+    pub fn of_session(log: &(impl SessionBoundaryLog + ?Sized)) -> Self {
+        Self {
+            log: log.log_name(),
+            history: log.origin(),
+        }
     }
 }
 
@@ -131,18 +149,20 @@ pub enum SessionHistoryRead {
 }
 
 impl SessionHistoryRead {
-    /// The reason to log when the read carries no history.
-    pub fn reason(&self) -> Option<&'static str> {
+    /// The reason to log when the read carries no history, which names the log or the history
+    /// of `names`.
+    pub fn reason(&self, names: HistoryNames) -> Option<String> {
         use SessionHistoryUnavailable::*;
-        Some(match self {
+        let (read_failed, reason) = match self {
             Self::Complete(_) => return None,
-            Self::Truncated => "windows-winlogon-log-record-limit",
-            Self::Unavailable(MalformedEvent) => "windows-winlogon-log-malformed-event",
-            Self::Unavailable(LogUnavailable) => "windows-winlogon-log-unavailable",
-            Self::Unavailable(Timeout) => "windows-winlogon-log-timeout",
-            Self::Unavailable(PersistenceFailed) => "windows-session-history-persistence-failed",
-            Self::Unavailable(RecoveryFailed) => "windows-session-history-recovery-failed",
-        })
+            Self::Truncated => (true, "record-limit"),
+            Self::Unavailable(MalformedEvent) => (true, "malformed-event"),
+            Self::Unavailable(LogUnavailable) => (true, "unavailable"),
+            Self::Unavailable(Timeout) => (true, "timeout"),
+            Self::Unavailable(PersistenceFailed) => (false, "persistence-failed"),
+            Self::Unavailable(RecoveryFailed) => (false, "recovery-failed"),
+        };
+        Some(names.reason(read_failed, reason))
     }
 }
 

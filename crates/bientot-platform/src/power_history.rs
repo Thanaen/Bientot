@@ -60,10 +60,41 @@ pub enum HistoryUnavailable {
     Failed(String),
 }
 
+/// What the reason of a history that carries nothing names: the log a read failed on, and the
+/// history that failed to record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HistoryNames {
+    /// E.g. "windows-system-log".
+    pub log: &'static str,
+    /// The ledger origin, e.g. "windows-power-history".
+    pub history: &'static str,
+}
+
+impl HistoryNames {
+    pub fn of_power(log: &(impl PowerBoundaryLog + ?Sized)) -> Self {
+        Self {
+            log: log.log_name(),
+            history: log.origin(),
+        }
+    }
+
+    /// `<log>-<reason>` for a read that failed, `<history>-<reason>` for one that failed to
+    /// record.
+    pub(crate) fn reason(self, read_failed: bool, reason: &str) -> String {
+        let name = if read_failed { self.log } else { self.history };
+        format!("{name}-{reason}")
+    }
+}
+
 /// The boundaries a log of the system recorded.
 pub trait PowerBoundaryLog {
     /// Ledger origin of what this log records, e.g. "windows-power-history".
     fn origin(&self) -> &'static str;
+    /// The log a failed read names in its reason, e.g. "windows-system-log": the origin unless
+    /// the log has a name of its own.
+    fn log_name(&self) -> &'static str {
+        self.origin()
+    }
     fn read(
         &self,
         since: Timestamp,
@@ -74,6 +105,10 @@ pub trait PowerBoundaryLog {
 impl<L: PowerBoundaryLog + ?Sized> PowerBoundaryLog for Box<L> {
     fn origin(&self) -> &'static str {
         (**self).origin()
+    }
+
+    fn log_name(&self) -> &'static str {
+        (**self).log_name()
     }
 
     fn read(
@@ -168,18 +203,20 @@ pub enum PowerHistoryRead {
 }
 
 impl PowerHistoryRead {
-    /// The reason the .NET app logs with `power_history.recovery_unavailable`.
-    pub fn reason(&self) -> Option<&'static str> {
+    /// The reason logged with `power_history.recovery_unavailable`, which names the log or the
+    /// history of `names`: on Windows, those the .NET app logs.
+    pub fn reason(&self, names: HistoryNames) -> Option<String> {
         use PowerHistoryUnavailable::*;
-        Some(match self {
+        let (read_failed, reason) = match self {
             Self::Complete(_) => return None,
-            Self::Truncated => "windows-system-log-record-limit",
-            Self::Unavailable(MalformedEvent) => "windows-system-log-malformed-event",
-            Self::Unavailable(LogUnavailable) => "windows-system-log-unavailable",
-            Self::Unavailable(Timeout) => "windows-system-log-timeout",
-            Self::Unavailable(PersistenceFailed) => "windows-power-history-persistence-failed",
-            Self::Unavailable(RecoveryFailed) => "windows-power-history-recovery-failed",
-        })
+            Self::Truncated => (true, "record-limit"),
+            Self::Unavailable(MalformedEvent) => (true, "malformed-event"),
+            Self::Unavailable(LogUnavailable) => (true, "unavailable"),
+            Self::Unavailable(Timeout) => (true, "timeout"),
+            Self::Unavailable(PersistenceFailed) => (false, "persistence-failed"),
+            Self::Unavailable(RecoveryFailed) => (false, "recovery-failed"),
+        };
+        Some(names.reason(read_failed, reason))
     }
 }
 

@@ -2,8 +2,8 @@ use std::cell::Cell;
 
 use bientot_domain::intervals::UtcInterval;
 use bientot_platform::power_history::{
-    PowerBoundary, PowerHistory, PowerHistoryInterval, PowerHistoryIntervalKind, PowerHistoryRead,
-    PowerHistoryReader, PowerHistoryUnavailable,
+    HistoryNames, PowerBoundary, PowerHistory, PowerHistoryInterval, PowerHistoryIntervalKind,
+    PowerHistoryRead, PowerHistoryReader, PowerHistoryUnavailable,
 };
 use jiff::SignedDuration;
 use jiff::civil::date;
@@ -384,9 +384,14 @@ fn a_truncated_malformed_or_unreadable_log_returns_no_evidence_and_its_reason() 
         PowerHistoryReader::new(SystemLogBoundaries(&malformed), 8).read(hours(0, 12)),
         PowerHistoryReader::new(SystemLogBoundaries(&denied), 8).read(hours(0, 12)),
     ];
+    let names = HistoryNames::of_power(&SystemLogBoundaries(&denied));
 
     assert_eq!(
-        reads.each_ref().map(PowerHistoryRead::reason),
+        reads
+            .each_ref()
+            .map(|read| read.reason(names))
+            .each_ref()
+            .map(Option::as_deref),
         [
             Some("windows-system-log-record-limit"),
             Some("windows-system-log-malformed-event"),

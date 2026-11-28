@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use bientot_platform::power_history::{
-    HistoryUnavailable, PowerBoundaries, PowerBoundary, PowerBoundaryKind, PowerBoundaryLog,
+    HistoryNames, HistoryUnavailable, PowerBoundaries, PowerBoundary, PowerBoundaryKind,
+    PowerBoundaryLog,
 };
 use jiff::Timestamp;
 
@@ -67,6 +68,17 @@ fn a_boot_without_sleep_is_the_whole_history_since_it() {
             boundaries: vec![boot()],
             complete: true,
         })
+    );
+}
+
+#[test]
+fn a_reason_names_the_boot_time() {
+    assert_eq!(
+        HistoryNames::of_power(&log(Duration::ZERO)),
+        HistoryNames {
+            log: "linux-boot-time",
+            history: "linux-boot-time",
+        }
     );
 }
 

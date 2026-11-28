@@ -18,6 +18,16 @@ use crate::tray_model::{self, MenuEntry, MenuState};
 use crate::week::{Answer, Gains, Lock, Recorded, SegmentId, SegmentKind, WeekState};
 use crate::workday::SourceHint;
 
+/// The names the Windows logs give the reasons, as the .NET app logged them.
+const SYSTEM_LOG: HistoryNames = HistoryNames {
+    log: "windows-system-log",
+    history: "windows-power-history",
+};
+const WINLOGON_LOG: HistoryNames = HistoryNames {
+    log: "windows-winlogon-log",
+    history: "windows-session-history",
+};
+
 struct Machine {
     folder: tempfile::TempDir,
     connection: Connection,
@@ -261,7 +271,7 @@ fn a_start_shortly_after_a_recovered_boot_reports_no_unrecorded_time() {
         boot.clone(),
     )
     .unwrap();
-    host.recover_power_history(move |_| {
+    host.recover_power_history(SYSTEM_LOG, move |_| {
         PowerHistoryRead::Complete(PowerHistory {
             intervals: vec![night],
             boots: vec![boot],
@@ -363,10 +373,24 @@ fn pause_resume_and_finish_are_recorded_then_shown() {
 }
 
 #[test]
+fn a_linux_power_history_names_its_own_log() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    let boot_time = HistoryNames {
+        log: "linux-boot-time",
+        history: "linux-boot-time",
+    };
+    host.recover_power_history(boot_time, |_| PowerHistoryRead::Truncated)
+        .unwrap();
+    let log = machine.log();
+    assert!(log.contains(r#""Event":"power_history.recovery_unavailable","Properties":{"status":"Truncated","reason":"linux-boot-time-record-limit"}"#), "{log}");
+}
+
+#[test]
 fn a_power_history_that_could_not_be_read_is_logged() {
     let machine = Machine::new();
     let mut host = machine.start();
-    host.recover_power_history(|_| PowerHistoryRead::Truncated)
+    host.recover_power_history(SYSTEM_LOG, |_| PowerHistoryRead::Truncated)
         .unwrap();
     let log = machine.log();
     assert!(log.contains(r#""Level":"Warning","Event":"power_history.recovery_unavailable","Properties":{"status":"Truncated","reason":"windows-system-log-record-limit"}"#), "{log}");
@@ -388,7 +412,8 @@ fn unlocked_at_six(_: UtcInterval) -> SessionHistoryRead {
 fn the_session_before_the_first_start_is_rebuilt_to_review() {
     let machine = Machine::new();
     let mut host = machine.start();
-    host.recover_session_history(unlocked_at_six).unwrap();
+    host.recover_session_history(WINLOGON_LOG, unlocked_at_six)
+        .unwrap();
     host.prepare_lifecycle(|| Some(SessionState::Unlocked), std::iter::empty());
     host.poll();
     machine.work(&mut host, SignedDuration::from_mins(5));
@@ -413,7 +438,7 @@ fn the_session_history_is_read_only_before_bientot_watched_the_session() {
     let mut host = machine.start();
     host.prepare_lifecycle(|| Some(SessionState::Locked), std::iter::empty());
 
-    host.recover_session_history(|_| panic!("read on a later start"))
+    host.recover_session_history(WINLOGON_LOG, |_| panic!("read on a later start"))
         .unwrap();
 
     assert_eq!(machine.log(), "");
@@ -423,7 +448,7 @@ fn the_session_history_is_read_only_before_bientot_watched_the_session() {
 fn a_session_history_that_could_not_be_read_is_logged() {
     let machine = Machine::new();
     let mut host = machine.start();
-    host.recover_session_history(|_| {
+    host.recover_session_history(WINLOGON_LOG, |_| {
         SessionHistoryRead::Unavailable(SessionHistoryUnavailable::LogUnavailable)
     })
     .unwrap();

@@ -30,7 +30,7 @@ use bientot_platform::lifecycle::{
 use bientot_platform::motion::ReducedMotion;
 use bientot_platform::notifications::Notifier;
 use bientot_platform::placement::Desktop;
-use bientot_platform::power_history::{PowerHistoryReader, RECORD_LIMIT};
+use bientot_platform::power_history::{HistoryNames, PowerHistoryReader, RECORD_LIMIT};
 use bientot_platform::session_history::{self, SessionHistoryReader};
 use bientot_platform::single_instance::{Acquired, InstanceLock};
 use bientot_platform::startup::LaunchIntent;
@@ -424,10 +424,10 @@ fn start(
                 notification_clicks,
                 ..
             } = platform;
-            host.recover_power_history(move |window| {
+            host.recover_power_history(HistoryNames::of_power(&power_log), move |window| {
                 PowerHistoryReader::new(power_log, RECORD_LIMIT).read(window)
             })?;
-            host.recover_session_history(move |window| {
+            host.recover_session_history(HistoryNames::of_session(&session_log), move |window| {
                 SessionHistoryReader::new(session_log, session_history::RECORD_LIMIT).read(window)
             })?;
             catch_up(&mut host, source, &mut watching);

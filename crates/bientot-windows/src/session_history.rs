@@ -41,6 +41,9 @@ pub(crate) trait WinlogonEventLog {
     ) -> Result<CollectedRecords, LogUnavailable>;
 }
 
+/// The log a failed read names in its reason, as the .NET app named it.
+pub const WINLOGON_LOG_NAME: &str = "windows-winlogon-log";
+
 /// The session boundaries the records of a [`WinlogonEventLog`] describe for its user.
 /// Notifications of other users are left out.
 pub(crate) struct WinlogonBoundaries<L>(pub(crate) L);
@@ -48,6 +51,10 @@ pub(crate) struct WinlogonBoundaries<L>(pub(crate) L);
 impl<L: WinlogonEventLog> SessionBoundaryLog for WinlogonBoundaries<L> {
     fn origin(&self) -> &'static str {
         SESSION_HISTORY_SOURCE_ID
+    }
+
+    fn log_name(&self) -> &'static str {
+        WINLOGON_LOG_NAME
     }
 
     fn lock_history(&self) -> LockHistory {
