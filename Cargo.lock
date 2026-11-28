@@ -610,6 +610,7 @@ dependencies = [
  "raw-window-handle",
  "rusqlite",
  "rustix",
+ "serde_json",
  "tempfile",
  "wayland-client",
  "wayland-protocols",

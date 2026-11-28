@@ -25,6 +25,7 @@ use bientot_core::notifications::NotificationError;
 use bientot_domain::time::SystemClock;
 use bientot_linux::autostart::{Autostart, XdgAutostart};
 use bientot_linux::idle::{Backend, IdleNote, IdleWatch};
+use bientot_linux::journal;
 use bientot_linux::launcher::LauncherEntry;
 use bientot_linux::logind::LogindSource;
 use bientot_linux::notifications::{DesktopNotifications, Service, Unavailable};
@@ -206,8 +207,12 @@ pub fn build(ctx: &PlatformContext<'_>) -> anyhow::Result<Platform> {
             Some(source) => Arc::new(source) as Arc<dyn LifecycleSource + Send + Sync>,
             None => null.lifecycle,
         },
-        // Until the journal reader, the boot of this system and whether it slept since.
-        power_log: Box::new(bientot_linux::journal::BootTimeLog::of_this_system()),
+        // The system journal, or the boot of this system and whether it slept since where the
+        // journal cannot be read, as in a Flatpak, whose sandbox holds none.
+        power_log: match kind {
+            InstallKind::Flatpak => Box::new(journal::BootTimeLog::of_this_system()),
+            _ => Box::new(journal::JournalOrBootTime::of_this_system()),
+        },
         notifier,
         startup,
         launcher,
