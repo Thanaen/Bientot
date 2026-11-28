@@ -1,11 +1,10 @@
-//! The version resource of `worktime.exe`: Task Manager, the Startup apps page and the file's
-//! Properties name the app from its `FileDescription` and `ProductName`, not from the exe's name,
-//! which stays `worktime.exe` for the Run value and Velopack's `mainExe`.
+//! The version resource of `bientot.exe`: Task Manager, the Startup apps page and the file's
+//! Properties name the app from its `FileDescription` and `ProductName`, not from the exe's name.
 
 const NAME: &str = "Bientôt";
 const COMPANY: &str = "Thanaen";
 pub const COPYRIGHT: &str = "Copyright (c) 2026 Thanaen";
-const ORIGINAL_FILENAME: &str = "worktime.exe";
+const ORIGINAL_FILENAME: &str = "bientot.exe";
 
 /// The `.rc` source for `version`, `1.0.0` or a release's `1.0.<commit count>`.
 pub fn rc(version: &str) -> Result<String, String> {
@@ -15,7 +14,7 @@ pub fn rc(version: &str) -> Result<String, String> {
         ("CompanyName", COMPANY),
         ("FileDescription", NAME),
         ("FileVersion", version),
-        ("InternalName", "worktime"),
+        ("InternalName", "bientot"),
         ("LegalCopyright", COPYRIGHT),
         ("OriginalFilename", ORIGINAL_FILENAME),
         ("ProductName", NAME),

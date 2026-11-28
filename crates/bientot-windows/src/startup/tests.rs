@@ -110,6 +110,15 @@ impl Executable {
         format!("\"{}\" --worktime-windows-startup", self.path.display())
     }
 
+    /// The commands of the executable's previous name in the same folder: canonical, then legacy.
+    fn previous(&self) -> [String; 2] {
+        let path = self.path.with_file_name("worktime.exe");
+        [
+            format!("\"{}\" --worktime-windows-startup", path.display()),
+            format!("\"{}\"", path.display()),
+        ]
+    }
+
     fn registration<'a>(&self, key: &'a FakeRunKey) -> PortableStartupRegistration<&'a FakeRunKey> {
         PortableStartupRegistration::new(key, "WorkTime.Test", Some(&self.path))
     }
@@ -270,6 +279,86 @@ fn migration_does_not_claim_another_executables_command() {
 
     assert_eq!(key.run_value().as_deref(), Some(other));
     assert_eq!(key.set_count.get(), 0);
+}
+
+#[test]
+fn migration_moves_the_previous_executable_name_to_the_canonical_command() {
+    let executable = Executable::new();
+    for previous in executable.previous() {
+        for approval in [
+            StartupApproval::None,
+            StartupApproval::Enabled,
+            StartupApproval::DisabledByUser,
+        ] {
+            let key = FakeRunKey::with(&previous, approval);
+            let registration = executable.registration(&key);
+
+            registration.migrate_owned_legacy_registration();
+            registration.migrate_owned_legacy_registration();
+
+            assert_eq!(
+                key.run_value(),
+                Some(executable.canonical()),
+                "{previous} {approval:?}"
+            );
+            assert_eq!(key.set_count.get(), 1, "{previous} {approval:?}");
+            assert_eq!(key.delete_count.get(), 0, "{previous} {approval:?}");
+        }
+    }
+}
+
+#[test]
+fn migration_keeps_the_previous_executable_name_when_the_approval_is_not_understood() {
+    let executable = Executable::new();
+    for previous in executable.previous() {
+        let key = FakeRunKey::with(&previous, StartupApproval::Unknown);
+
+        executable
+            .registration(&key)
+            .migrate_owned_legacy_registration();
+
+        assert_eq!(key.run_value(), Some(previous.clone()));
+        assert_eq!(key.set_count.get(), 0);
+    }
+}
+
+#[test]
+fn the_previous_executable_name_reads_as_this_install() {
+    let executable = Executable::new();
+    for previous in executable.previous() {
+        let disabled = FakeRunKey::with(&previous, StartupApproval::DisabledByUser);
+        assert_eq!(
+            executable.registration(&disabled).state(),
+            StartupRegistrationState::DisabledByUser,
+            "{previous}"
+        );
+
+        let key = FakeRunKey::with(&previous, StartupApproval::None);
+        assert_eq!(
+            executable.registration(&key).set_enabled(false),
+            StartupRegistrationState::Disabled,
+            "{previous}"
+        );
+        assert_eq!(key.run_value(), None, "{previous}");
+        assert_eq!(key.delete_count.get(), 1, "{previous}");
+    }
+}
+
+#[test]
+fn the_previous_name_in_another_folder_is_another_copy() {
+    let executable = Executable::new();
+    let other = r#""C:\Other\worktime.exe" --worktime-windows-startup"#;
+    let key = FakeRunKey::with(other, StartupApproval::Enabled);
+    let registration = executable.registration(&key);
+
+    registration.migrate_owned_legacy_registration();
+
+    assert_eq!(key.run_value().as_deref(), Some(other));
+    assert_eq!(
+        registration.set_enabled(false),
+        StartupRegistrationState::RegistrationMismatch
+    );
+    assert_eq!(key.run_value().as_deref(), Some(other));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Measures startup, idle CPU and idle working set of worktime.exe.
+Measures startup, idle CPU and idle working set of bientot.exe.
 
 .DESCRIPTION
 SC-007 budgets startup with the built-in activity source, and with ActivityWatch already available when it
@@ -10,7 +10,7 @@ aw-server returns. The summary lists each log event, and each stub request,
 between process start and startup.tray_ready.
 
 .PARAMETER ExecutablePath
-The release worktime.exe, for example target\release\worktime.exe.
+The release bientot.exe, for example target\release\bientot.exe.
 
 .PARAMETER ActivityWatch
 Selects ActivityWatch instead of the built-in source, served by the stub unless ActivityWatchUrl is given.
@@ -178,8 +178,8 @@ if ($Release) {
 }
 
 $executablePath = (Resolve-Path -LiteralPath $ExecutablePath).Path
-if ([IO.Path]::GetFileName($executablePath) -ne 'worktime.exe') {
-    throw 'Expected worktime.exe.'
+if ([IO.Path]::GetFileName($executablePath) -ne 'bientot.exe') {
+    throw 'Expected bientot.exe.'
 }
 
 $harness = [Diagnostics.Stopwatch]::StartNew()
@@ -189,7 +189,7 @@ New-Item -ItemType Directory -Path $dataDirectory | Out-Null
 
 function Assert-Running {
     if ($process.HasExited) {
-        throw "worktime.exe exited with code $($process.ExitCode). Evidence: $dataDirectory"
+        throw "bientot.exe exited with code $($process.ExitCode). Evidence: $dataDirectory"
     }
 }
 

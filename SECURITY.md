@@ -23,7 +23,7 @@ credits you unless you ask otherwise.
 
 In scope:
 
-- the Windows app (`worktime.exe`) and its installer and update process;
+- the Windows app (`bientot.exe`) and its installer and update process;
 - the plugin host (`crates/bientot-plugins`, `crates/bientot-plugin-api`): a
   plugin that escapes its sandbox, reads or writes what it was not granted,
   stops or slows the app beyond its budgets, or passes as signed by a key that

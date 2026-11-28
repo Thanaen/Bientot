@@ -10,7 +10,7 @@ Reasons are in `research.md`, R13 and R15.
 | Desktop entry | `dev.bientot.Bientot.desktop`, `Name=Bientôt`, `Categories=Office;Utility;`, `StartupWMClass=dev.bientot.Bientot`, `Exec=bientot` |
 | Metainfo | `dev.bientot.Bientot.metainfo.xml`, summary and description in `en` and `fr`, screenshots at stable URLs under `bientot.dev`, `<releases>` generated from the release summaries, OARS content rating, `<url type="vcs-browser">` |
 | Icons | `hicolor/{64x64,128x128,256x256}/apps/dev.bientot.Bientot.png`, `hicolor/scalable/apps/dev.bientot.Bientot.svg` |
-| Executable name | `bientot` on Linux (Q11). Windows keeps `worktime.exe`, which installed copies and the Store package depend on |
+| Executable name | `bientot` on Linux (Q11), `bientot.exe` on Windows (#269). Velopack restarts an updated install on the new `mainExe` and retargets its shortcuts; the Store package keeps its identity and changes only `Executable` |
 
 Sources live in `packaging/linux/`.
 
@@ -47,7 +47,7 @@ No `--filesystem`, no `--socket=session-bus`, no `--device=all`.
 | Features | `direct` (Velopack updater) |
 | Updates | As `Setup.exe` (`platform/direct.rs`), only when the app runs as an AppImage (`APPIMAGE` set, not a Flatpak): a daily check of `releases.<channel>.json` under the feed, the package downloaded to `/var/tmp/velopack/Thanaen.WorkTime/packages`, installed at the next start or with « Redémarrer maintenant »; `UpdateNix` replaces the file `$APPIMAGE` names and starts it again (T143) |
 | Build host | `ubuntu-22.04` and `ubuntu-22.04-arm` runners, or a `debian:12` container (A-19). CI: `Rust on Linux` and `Rust on Linux (aarch64)` |
-| Contents | `AppRun` (a shell script that `exec`s the `Exec=` of the desktop file), `Thanaen.WorkTime.desktop` (`Name=Bientôt`, `Exec=worktime`, `Icon=Thanaen.WorkTime`, `StartupWMClass=Thanaen.WorkTime`, `Categories=Office;Utility;`), the icon as `.DirIcon` and `Thanaen.WorkTime.png` (256 × 256), and `usr/bin/`: `worktime`, Velopack's static `UpdateNix`, `sq.version`, the license files and `THIRD-PARTY-NOTICES.txt`. `AppRun` also copies the icon into `~/.cache/thumbnails/` |
+| Contents | `AppRun` (a shell script that `exec`s the `Exec=` of the desktop file), `Thanaen.WorkTime.desktop` (`Name=Bientôt`, `Exec=bientot`, `Icon=Thanaen.WorkTime`, `StartupWMClass=Thanaen.WorkTime`, `Categories=Office;Utility;`), the icon as `.DirIcon` and `Thanaen.WorkTime.png` (256 × 256), and `usr/bin/`: `bientot`, Velopack's static `UpdateNix`, `sq.version`, the license files and `THIRD-PARTY-NOTICES.txt`. `AppRun` also copies the icon into `~/.cache/thumbnails/` |
 | Runtime | AppImage type 2, static; mounts through FUSE (`fusermount3` where tried). Without a `fusermount` it says so on standard output, and the app still starts |
 | glibc | Highest `GLIBC_` symbol version ≤ 2.35, checked with `objdump -T`. Measured 27 November 2026: 2.35 (`hypotf` only), 2.34 for every other symbol |
 | Dynamic libraries allowed | `libc`, `libm`, `libgcc_s`, `libdl`, `libpthread`, `librt`, and those GPUI loads at run time (`libwayland-client`, `libxkbcommon`, `libxcb*`, `libvulkan`); **not** `libssl`, `libcrypto`. Linked on 27 November 2026 (`DT_NEEDED`): `libxkbcommon`, `libxkbcommon-x11`, `libxcb`, `libgcc_s`, `libm`, `libc` |
@@ -86,7 +86,7 @@ Service routes (`services/bientot/src/releases.ts`):
 | Windows cross-lint | `Rust` | `cargo clippy --target x86_64-pc-windows-msvc --all-targets --all-features -- -D warnings` fails |
 | Platform conditions | `Rust` | `scripts/check-platform-cfg.sh` finds one outside the allowed places |
 | Size | `Rust on Linux` | `stat -c %s` of the stripped `bientot` (`release`, then `direct`) > 20 000 000 |
-| glibc | `Rust on Linux` | highest `GLIBC_` version > 2.35, in the release executable or in `worktime` or `UpdateNix` inside the AppImage |
+| glibc | `Rust on Linux` | highest `GLIBC_` version > 2.35, in the release executable or in `bientot` or `UpdateNix` inside the AppImage |
 | No OpenSSL | `Rust on Linux` | `ldd` lists `libssl` or `libcrypto` |
 | Headless start | `Rust on Linux` | no ready file within 10 s under `Xvfb` and under `sway` headless, or anything on standard error; under `Xvfb`, the release executable and the AppImage |
 | AppImage build | `Rust on Linux` | `scripts/release-direct.sh --target linux-x64` fails |

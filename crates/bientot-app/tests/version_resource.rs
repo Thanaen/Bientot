@@ -1,4 +1,4 @@
-//! The version resource build.rs compiles into `worktime.exe`, which Windows reads for the app's
+//! The version resource build.rs compiles into `bientot.exe`, which Windows reads for the app's
 //! name in Task Manager and the Startup apps page. CI reads it back from the built exe on Windows.
 
 #[path = "../build/version_resource.rs"]
@@ -23,7 +23,7 @@ fn windows_names_the_exe_bientot_from_its_description_and_product() {
     assert_eq!(value(&source, "FileDescription"), r#"L"Bient\x00F4t""#);
     assert_eq!(value(&source, "ProductName"), r#"L"Bient\x00F4t""#);
     assert_eq!(value(&source, "CompanyName"), r#"L"Thanaen""#);
-    assert_eq!(value(&source, "OriginalFilename"), r#"L"worktime.exe""#);
+    assert_eq!(value(&source, "OriginalFilename"), r#"L"bientot.exe""#);
 }
 
 #[test]

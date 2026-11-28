@@ -102,12 +102,12 @@ export BIENTOT_CHANNEL=direct BIENTOT_VERSION=$version BIENTOT_RELEASE_DATE=$rel
 cargo_build=(cargo xwin build)
 [[ $OSTYPE == msys || $OSTYPE == cygwin ]] && cargo_build=(cargo build)
 build() {
-    "${cargo_build[@]}" --release --locked -p bientot-app --bin worktime --features direct \
+    "${cargo_build[@]}" --release --locked -p bientot-app --bin bientot --features direct \
         --target "$target" --manifest-path "$root/Cargo.toml"
 }
 if [[ $platform == linux-* ]]; then
     # The host's target, in target/release, where CI's other Linux builds share the dependencies.
-    cargo build --release --locked -p bientot-app --bin worktime --features direct \
+    cargo build --release --locked -p bientot-app --bin bientot --features direct \
         --manifest-path "$root/Cargo.toml"
 elif ! build; then
     compgen -G "$target_dir/$target/release/build/gpui-pre-windows-*/out" >/dev/null ||
@@ -127,11 +127,11 @@ trap 'rm -rf "$staging"' EXIT
 pack="$staging/pack"
 mkdir -p "$pack"
 if [[ $platform == win-x64 ]]; then
-    cp "$target_dir/$target/release/worktime.exe" "$pack/"
+    cp "$target_dir/$target/release/bientot.exe" "$pack/"
     # PORTABLE_ICON in crates/bientot-windows/src/notifications/native.rs: the toasts' icon.
     cp "$root/packaging/msix/worktime.png" "$pack/"
 else
-    cp "$target_dir/release/worktime" "$pack/"
+    cp "$target_dir/release/bientot" "$pack/"
 fi
 cp "$root/LICENSE" "$pack/LICENSE.txt"
 cp "$root/crates/bientot-app/assets/icons/LICENSE" "$pack/LICENSE-icons.txt"
@@ -159,17 +159,18 @@ else
 fi
 if [[ $platform == win-x64 ]]; then
     # The title names the Start menu shortcut and the Apps entry: an update renames both when it
-    # changes (Velopack's shortcuts.rs and registry.rs). The id and the exe stay: a new id installs a
-    # second copy, and a new exe name leaves the Run value on a missing file.
+    # changes (Velopack's shortcuts.rs and registry.rs). The id stays: a new id installs a second
+    # copy. A new main exe is what an update starts, and its shortcuts follow it; the app rewrites
+    # a Run value that names the previous one (bientot_windows::startup::PREVIOUS_EXECUTABLE_NAME).
     "$vpk" "[win]" pack --runtime win-x64 \
         --packId Thanaen.WorkTime --packVersion "$version" --packTitle "Bientôt" --packAuthors Thanaen \
-        --packDir "$pack" --mainExe worktime.exe --icon "$staging/worktime.ico" \
+        --packDir "$pack" --mainExe bientot.exe --icon "$staging/worktime.ico" \
         --shortcuts StartMenuRoot --outputDir "$output"
 else
     # The same id as on Windows: the channel keeps the two platforms' feeds and packages apart.
     "$vpk" "[linux]" pack --runtime "$platform" --channel "$channel" \
         --packId Thanaen.WorkTime --packVersion "$version" --packTitle "Bientôt" --packAuthors Thanaen \
-        --packDir "$pack" --mainExe worktime --icon "$staging/worktime.png" \
+        --packDir "$pack" --mainExe bientot --icon "$staging/worktime.png" \
         --categories "Office;Utility" --outputDir "$output"
 fi
 # The sample plugin, which the Store's notes for certification (packaging/store/

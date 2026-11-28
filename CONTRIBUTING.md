@@ -75,7 +75,7 @@ BIENTOT_UPDATE_STRINGS=1 cargo test -p bientot-app strings
 ```
 
 To try the app with scripted activity and temporary data, on Windows or in a Linux desktop
-session, run `cargo run -p bientot-app --bin worktime -- --demo`, with `--english`,
+session, run `cargo run -p bientot-app --bin bientot -- --demo`, with `--english`,
 `--light` or `--data-dir <folder>` as needed.
 
 For the web service:
@@ -132,7 +132,7 @@ runs:
 
 ```bash
 scripts/linux-desktop-harness.sh x11 cargo test -p bientot-linux -- --ignored desktop_harness
-scripts/linux-desktop-harness.sh x11 scripts/measure-performance.sh target/release/worktime
+scripts/linux-desktop-harness.sh x11 scripts/measure-performance.sh target/release/bientot
 ```
 
 Then check the Windows-only code from Linux: the DPAPI secret store, the Win32 calls of the

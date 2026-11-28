@@ -17,7 +17,7 @@ Bientôt registers the quoted full executable path in the current user's
 marker `--worktime-windows-startup`. For example:
 
 ```text
-"C:\Apps\Bientot\worktime.exe" --worktime-windows-startup
+"C:\Apps\Bientot\bientot.exe" --worktime-windows-startup
 ```
 
 The marker tells Bientôt to start accounting, notifications, and the tray
@@ -137,11 +137,11 @@ the settings rows. The registry tests run only on Windows (`cargo test -p
 bientot-windows`).
 
 To observe window visibility without changing startup registration, build
-`worktime.exe` with `cargo build --release -p bientot-app --bin worktime` and run:
+`bientot.exe` with `cargo build --release -p bientot-app --bin bientot` and run:
 
 ```powershell
 .\scripts\verify-startup-visibility.ps1 `
-    -ExecutablePath target\release\worktime.exe `
+    -ExecutablePath target\release\bientot.exe `
     -Mode Startup `
     -OutputDirectory <fresh-output-directory>
 ```

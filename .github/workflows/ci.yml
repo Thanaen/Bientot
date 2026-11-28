@@ -327,28 +327,28 @@ jobs:
       # Kept aside for the upload: the Velopack build below writes the same path.
       - name: Build release executable
         run: |
-          cargo build --release --locked -p bientot-app --bin worktime --features release
+          cargo build --release --locked -p bientot-app --bin bientot --features release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path artifacts/release | Out-Null
-          Copy-Item target/release/worktime.exe artifacts/release/worktime.exe
+          Copy-Item target/release/bientot.exe artifacts/release/bientot.exe
 
       # Task Manager and the Startup apps page name the app from the exe's version resource.
       - name: Check the version resource
         shell: pwsh
         run: |
-          $info = (Get-Item target/release/worktime.exe).VersionInfo
+          $info = (Get-Item target/release/bientot.exe).VersionInfo
           $name = "Bient$([char]0xF4)t"
           if ($info.FileDescription -ne $name -or $info.ProductName -ne $name) {
             throw "The exe is named '$($info.FileDescription)' / '$($info.ProductName)', not $name."
           }
-          Write-Host "worktime.exe: $($info.FileDescription) $($info.ProductVersion), $($info.LegalCopyright)"
+          Write-Host "bientot.exe: $($info.FileDescription) $($info.ProductVersion), $($info.LegalCopyright)"
 
       # The gates are 20 MB, 1 s and 60 MB (issue #147). Only the size fails the job: a hosted
       # runner has no GPU and noisy neighbours, so its time and memory are indications.
       - name: Measure the gates
         shell: pwsh
         run: |
-          $exe = Resolve-Path target/release/worktime.exe
+          $exe = Resolve-Path target/release/bientot.exe
           $sizeMb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
 
           # `--data-dir` keeps the measured run from sending the usage signal. Saved settings
@@ -395,7 +395,7 @@ jobs:
       - name: Measure performance
         continue-on-error: true
         shell: pwsh
-        run: ./scripts/measure-performance.ps1 -ExecutablePath target/release/worktime.exe
+        run: ./scripts/measure-performance.ps1 -ExecutablePath target/release/bientot.exe
 
       # R8 (#5): the portable ZIP and the MSIX build from this exe and stay under the size gate,
       # and the MSIX installs and uninstalls. The unsigned-package OID in the publisher lets
@@ -406,14 +406,14 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'packages'
-          ./scripts/package-rust.ps1 -Exe target/release/worktime.exe -Channel zip -OutDir $out -MaxSizeMB 20
-          ./scripts/package-rust.ps1 -Exe target/release/worktime.exe -Channel store -OutDir $out -MaxSizeMB 20 `
+          ./scripts/package-rust.ps1 -Exe target/release/bientot.exe -Channel zip -OutDir $out -MaxSizeMB 20
+          ./scripts/package-rust.ps1 -Exe target/release/bientot.exe -Channel store -OutDir $out -MaxSizeMB 20 `
             -Publisher 'CN=3BB427EF-EC1A-406C-8D5D-D9761E46D4FC, OID.2.25.311729368913984317654407730594956997722=1'
           Add-AppxPackage -Path (Join-Path $out 'WorkTime-win-x64-unsigned.msix') -AllowUnsigned
           $package = Get-AppxPackage -Name 'Thanaen.Bientt'
           if (-not $package) { throw 'The MSIX did not install.' }
           Write-Host "Installed $($package.PackageFullName) at $($package.InstallLocation)"
-          if (-not (Test-Path (Join-Path $package.InstallLocation 'worktime.exe'))) { throw 'The installed package has no worktime.exe.' }
+          if (-not (Test-Path (Join-Path $package.InstallLocation 'bientot.exe'))) { throw 'The installed package has no bientot.exe.' }
           ./scripts/verify-package-data.ps1 -Package $package
           Remove-AppxPackage -Package $package.PackageFullName
           if (Get-AppxPackage -Name 'Thanaen.Bientt') { throw 'The MSIX did not uninstall.' }
@@ -425,9 +425,9 @@ jobs:
       - name: Measure the Velopack build
         shell: pwsh
         run: |
-          cargo build --release --locked -p bientot-app --bin worktime --features direct
+          cargo build --release --locked -p bientot-app --bin bientot --features direct
           if ($LASTEXITCODE -ne 0) { throw 'The Velopack build failed.' }
-          $sizeMb = [math]::Round((Get-Item target/release/worktime.exe).Length / 1MB, 2)
+          $sizeMb = [math]::Round((Get-Item target/release/bientot.exe).Length / 1MB, 2)
           $table = @(
             ''
             '| Gate | Measured | Target |'
@@ -441,16 +441,16 @@ jobs:
       # SC-001 to SC-003 of specs/003-plugin-runtime: what the plugin runtime adds to the release
       # executable, then idle with no plugin and with the sample plugin « Concentration ».
       # Reported, not enforced, for the same reason as the measures above. It builds the release
-      # features without `plugins` over worktime.exe, so it comes after every step that uses it.
+      # features without `plugins` over bientot.exe, so it comes after every step that uses it.
       - name: Measure the plugin runtime
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = 'artifacts/release/worktime.exe'
+          $exe = 'artifacts/release/bientot.exe'
           $pluginsMb = (Get-Item $exe).Length / 1MB
-          cargo build --release --locked -p bientot-app --bin worktime --features usage-ping
+          cargo build --release --locked -p bientot-app --bin bientot --features usage-ping
           if ($LASTEXITCODE -ne 0) { throw 'The build without the plugin runtime failed.' }
-          $releaseMb = (Get-Item target/release/worktime.exe).Length / 1MB
+          $releaseMb = (Get-Item target/release/bientot.exe).Length / 1MB
           $table = @(
             ''
             '| Gate | Measured | Target |'
@@ -480,7 +480,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: worktime-rust-windows-${{ github.run_attempt }}
-          path: artifacts/release/worktime.exe
+          path: artifacts/release/bientot.exe
           retention-days: 7
           if-no-files-found: error
 
@@ -538,9 +538,9 @@ jobs:
       # The features of the Store package and the ZIP on Windows, and of the Flatpak.
       - name: Build release executable
         run: |
-          cargo build --release --locked -p bientot-app --bin worktime --features release
+          cargo build --release --locked -p bientot-app --bin bientot --features release
           mkdir -p artifacts/linux
-          cp target/release/worktime artifacts/linux/worktime
+          cp target/release/bientot artifacts/linux/bientot
 
       # Its version must be the velopack crate's (crates/bientot-app/Cargo.toml), as in the
       # Release workflow. The runner image has .NET.
@@ -567,7 +567,7 @@ jobs:
       # (specs/005-linux-support/contracts/packaging.md).
       - name: Check that OpenSSL is not linked
         run: |
-          for executable in artifacts/linux/worktime "$RUNNER_TEMP/squashfs-root/usr/bin/worktime"; do
+          for executable in artifacts/linux/bientot "$RUNNER_TEMP/squashfs-root/usr/bin/bientot"; do
             libraries=$(ldd "$executable")
             if grep -E 'lib(ssl|crypto)\.' <<< "$libraries"; then
               echo "::error::$executable links OpenSSL."
@@ -581,7 +581,7 @@ jobs:
         env:
           GLIBC_MAX: "2.35"
         run: |
-          for executable in artifacts/linux/worktime "$RUNNER_TEMP"/squashfs-root/usr/bin/{worktime,UpdateNix}; do
+          for executable in artifacts/linux/bientot "$RUNNER_TEMP"/squashfs-root/usr/bin/{bientot,UpdateNix}; do
             needed=$(objdump -T "$executable" | grep -o 'GLIBC_[0-9.]*' | cut -d_ -f2 | sort -uV | tail -n 1)
             echo "$executable: glibc ${needed:-not linked}"
             if [ -n "$needed" ] && [ "$(printf '%s\n' "$needed" "$GLIBC_MAX" | sort -V | tail -n 1)" != "$GLIBC_MAX" ]; then
@@ -600,8 +600,8 @@ jobs:
           OVER_BUDGET: warning
         run: |
           megabytes() { awk -v bytes="$1" 'BEGIN { printf "%.2f", bytes / 1000000 }'; }
-          release=$(stat -c %s artifacts/linux/worktime)
-          direct=$(stat -c %s "$RUNNER_TEMP/squashfs-root/usr/bin/worktime")
+          release=$(stat -c %s artifacts/linux/bientot)
+          direct=$(stat -c %s "$RUNNER_TEMP/squashfs-root/usr/bin/bientot")
           appimage=$(stat -c %s artifacts/linux/Bientot-*.AppImage)
           table=$(printf '## Rust on Linux, %s\n\n| Gate | Measured | Target |\n| --- | --- | --- |\n' "$PLATFORM"
             printf '| Executable size | %s MB (%s bytes) | < %s MB |\n' "$(megabytes "$release")" "$release" "$((BUDGET_BYTES / 1000000))"
@@ -630,7 +630,7 @@ jobs:
           VK_ICD_FILENAMES=$(echo /usr/share/vulkan/icd.d/lvp_icd*.json)
           export VK_ICD_FILENAMES
           echo >> "$GITHUB_STEP_SUMMARY"
-          for executable in artifacts/linux/worktime artifacts/linux/Bientot-*.AppImage; do
+          for executable in artifacts/linux/bientot artifacts/linux/Bientot-*.AppImage; do
             printf '\n%s:\n\n' "${executable##*/}" | tee -a "$GITHUB_STEP_SUMMARY"
             scripts/linux-desktop-harness.sh x11 scripts/measure-performance.sh "$executable" \
               | tee -a "$GITHUB_STEP_SUMMARY"
@@ -700,11 +700,11 @@ jobs:
           EGL_LOG_LEVEL: fatal
         shell: bash
         run: |
-          chmod +x artifacts/linux/worktime artifacts/linux/Bientot-*.AppImage
+          chmod +x artifacts/linux/bientot artifacts/linux/Bientot-*.AppImage
           VK_ICD_FILENAMES=$(echo /usr/share/vulkan/icd.d/lvp_icd*.json)
           export VK_ICD_FILENAMES
           scripts/linux-desktop-harness.sh x11 \
-            scripts/measure-performance.sh artifacts/linux/worktime --screenshot screenshots/flyout.png
+            scripts/measure-performance.sh artifacts/linux/bientot --screenshot screenshots/flyout.png
           scripts/linux-desktop-harness.sh x11 \
             scripts/measure-performance.sh artifacts/linux/Bientot-*.AppImage --screenshot screenshots/flyout-appimage.png
 

@@ -11,7 +11,7 @@ param(
     [ValidateRange('NonNegative')][double]$MaxSizeMB = 0
 )
 
-# Packages a release build of worktime.exe. The channel only picks the download: the exe already
+# Packages a release build of bientot.exe. The channel only picks the download: the exe already
 # carries its own, fixed by BIENTOT_CHANNEL when it was compiled. The identity overrides, for the
 # Partner Center values, apply to the MSIX only.
 $ErrorActionPreference = 'Stop'

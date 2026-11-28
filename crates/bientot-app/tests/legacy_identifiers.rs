@@ -4,19 +4,14 @@
 
 const PINNED: &[(&str, &str, &str)] = &[
     (
-        "the exe that the Start menu shortcut, the Run value and Velopack's mainExe name",
-        include_str!("../Cargo.toml"),
-        "name = \"worktime\"\npath = \"src/main.rs\"",
+        "the exe's name before bientot.exe, which Run values of earlier versions still name",
+        include_str!("../../bientot-windows/src/startup.rs"),
+        "pub const PREVIOUS_EXECUTABLE_NAME: &str = \"worktime.exe\";",
     ),
     (
         "the Velopack pack id and main exe installed copies update by",
         include_str!("../../../scripts/release-direct.sh"),
         "--packId Thanaen.WorkTime ",
-    ),
-    (
-        "the exe Velopack starts after an update",
-        include_str!("../../../scripts/release-direct.sh"),
-        "--mainExe worktime.exe ",
     ),
     (
         "the update feed installed copies read",

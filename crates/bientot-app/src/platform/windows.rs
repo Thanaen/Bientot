@@ -191,7 +191,14 @@ pub fn take_input_within(_window: &gpui::Window, _panel: gpui::Bounds<i32>) {}
 #[cfg(feature = "updates")]
 pub fn run_update_hooks() -> bool {
     direct::run_hooks(
-        velopack::VelopackApp::build().on_before_uninstall_fast_callback(|_| unregister()),
+        velopack::VelopackApp::build()
+            .on_before_uninstall_fast_callback(|_| unregister())
+            .on_after_update_fast_callback(|_| {
+                // The new version's first job: a start-with-Windows value that names the exe's
+                // previous name would start nothing should the restart after the update fail.
+                bientot_windows::startup::PortableStartupRegistration::for_current_process()
+                    .migrate_owned_legacy_registration();
+            }),
     )
 }
 

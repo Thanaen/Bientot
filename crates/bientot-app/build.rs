@@ -14,9 +14,9 @@ fn main() {
     let version = env::var("BIENTOT_VERSION")
         .unwrap_or_else(|_| env::var("CARGO_PKG_VERSION").expect("Cargo sets the version"));
     let source = version_resource::rc(&version).unwrap_or_else(|error| panic!("{error}"));
-    let rc = Path::new(&env::var("OUT_DIR").expect("Cargo sets OUT_DIR")).join("worktime.rc");
+    let rc = Path::new(&env::var("OUT_DIR").expect("Cargo sets OUT_DIR")).join("bientot.rc");
     std::fs::write(&rc, source).expect("the version resource is written to OUT_DIR");
-    embed_resource::compile_for(&rc, ["worktime"], embed_resource::NONE)
+    embed_resource::compile_for(&rc, ["bientot"], embed_resource::NONE)
         .manifest_required()
         .expect("the version resource compiles");
 }

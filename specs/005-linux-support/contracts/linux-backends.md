@@ -317,8 +317,7 @@ diagnostic log gets the warning `lifecycle.watch_failed` (`kind`:
 
   The path is quoted by the `Exec` rules (`"`, `` ` ``, `$` and `\`
   escaped, `%` doubled), then written as a string value (`\` doubled).
-  Until T114 the executable is `worktime`, so the entry names
-  `…/worktime`; the file and its id do not depend on that name.
+  The file and its id do not depend on the executable's name.
   States: file absent, or `Hidden=true`, or
   `X-GNOME-Autostart-enabled=false` → `Disabled`; `Exec`'s program is this
   install → `Enabled`; on an AppImage, `Exec`'s program is another absolute

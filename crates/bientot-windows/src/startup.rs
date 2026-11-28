@@ -34,6 +34,11 @@ pub const STARTUP_APPS: SystemPage = SystemPage {
     uri: "ms-settings:startupapps",
 };
 
+/// The name of the executable before it became `bientot.exe`. A `Run` value that names this file
+/// beside the running executable was written by an earlier version of the same install, which
+/// the first start of the renamed one rewrites.
+pub const PREVIOUS_EXECUTABLE_NAME: &str = "worktime.exe";
+
 /// The `TaskId` of the startup task in `packaging/msix/AppxManifest.xml`, which ships it disabled.
 pub const PACKAGED_TASK_ID: &str = "WorkTimeStartupTask";
 
@@ -133,14 +138,16 @@ fn decode_approval(value: Option<ApprovalValue>) -> StartupApproval {
     }
 }
 
-/// The command WorkTime registers, and the one it registered before launches from the `Run` key
-/// were marked.
+/// The command WorkTime registers, the one it registered before launches from the `Run` key
+/// were marked, and both for the executable's previous name in the same folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct StartupCommands {
     /// `"<executable>" --worktime-windows-startup`.
     canonical: String,
     /// `"<executable>"`.
     legacy: String,
+    /// The canonical and legacy commands of [`PREVIOUS_EXECUTABLE_NAME`] beside the executable.
+    previous: [String; 2],
 }
 
 impl StartupCommands {
@@ -162,11 +169,31 @@ impl StartupCommands {
         if !executable.is_absolute() || !is_exe || is_host || !executable.is_file() {
             return None;
         }
-        let legacy = format!("\"{}\"", std::path::absolute(executable).ok()?.to_str()?);
+        let absolute = std::path::absolute(executable).ok()?;
+        let legacy = format!("\"{}\"", absolute.to_str()?);
+        let previous = format!(
+            "\"{}\"",
+            absolute.with_file_name(PREVIOUS_EXECUTABLE_NAME).to_str()?
+        );
         Some(Self {
             canonical: format!("{legacy} {WINDOWS_STARTUP_ARGUMENT}"),
             legacy,
+            previous: [format!("{previous} {WINDOWS_STARTUP_ARGUMENT}"), previous],
         })
+    }
+
+    /// Whether `registered` names the executable under its previous name.
+    fn is_previous(&self, registered: &str) -> bool {
+        self.previous
+            .iter()
+            .any(|previous| same_text(registered, previous))
+    }
+
+    /// Whether `registered` is one of this install's commands, under either name.
+    fn owns(&self, registered: &str) -> bool {
+        same_text(registered, &self.canonical)
+            || same_text(registered, &self.legacy)
+            || self.is_previous(registered)
     }
 }
 
@@ -201,16 +228,18 @@ impl<K: RunKey> PortableStartupRegistration<K> {
     }
 
     /// Enabling writes the canonical command unless it is already there, repairing a mismatch.
-    /// Disabling deletes only this executable's own value, canonical or legacy, and reports
-    /// another executable's as a mismatch.
+    /// Disabling deletes only this install's own value, canonical or legacy, under the
+    /// executable's name or its previous one, and reports another executable's as a mismatch.
     pub fn set_enabled(&self, enabled: bool) -> StartupRegistrationState {
         self.try_set_enabled(enabled)
             .unwrap_or(StartupRegistrationState::Unavailable)
     }
 
     /// Rewrites this executable's legacy command to the canonical one, unless the user disabled
-    /// it in Windows or its approval is not understood. Failures are ignored: the next start
-    /// tries again.
+    /// it in Windows or its approval is not understood. A command that names the executable's
+    /// previous name is rewritten even when the user disabled it, since the file it names is
+    /// gone and Windows keeps the user's choice under the value's name. Failures are ignored: the
+    /// next start tries again.
     pub fn migrate_owned_legacy_registration(&self) {
         let _ = self.try_migrate();
     }
@@ -225,9 +254,7 @@ impl<K: RunKey> PortableStartupRegistration<K> {
         let canonical = same_text(&registered, &commands.canonical);
         let approval = self.key.read_approval(&self.name)?;
         Ok(
-            if approval == StartupApproval::DisabledByUser
-                && (canonical || same_text(&registered, &commands.legacy))
-            {
+            if approval == StartupApproval::DisabledByUser && commands.owns(&registered) {
                 StartupRegistrationState::DisabledByUser
             } else if !canonical {
                 StartupRegistrationState::RegistrationMismatch
@@ -252,9 +279,7 @@ impl<K: RunKey> PortableStartupRegistration<K> {
             let Some(registered) = registered else {
                 return Ok(StartupRegistrationState::Disabled);
             };
-            if !same_text(&registered, &commands.canonical)
-                && !same_text(&registered, &commands.legacy)
-            {
+            if !commands.owns(&registered) {
                 return Ok(StartupRegistrationState::RegistrationMismatch);
             }
             self.key.delete_run_value(&self.name)?;
@@ -266,16 +291,19 @@ impl<K: RunKey> PortableStartupRegistration<K> {
         let Some(commands) = &self.commands else {
             return Ok(());
         };
-        let owned_legacy = self
-            .key
-            .read_run_value(&self.name)?
-            .is_some_and(|registered| same_text(&registered, &commands.legacy));
-        if owned_legacy
-            && matches!(
-                self.key.read_approval(&self.name)?,
-                StartupApproval::None | StartupApproval::Enabled
-            )
-        {
+        let Some(registered) = self.key.read_run_value(&self.name)? else {
+            return Ok(());
+        };
+        let rewritable = if commands.is_previous(&registered) {
+            StartupApproval::Unknown != self.key.read_approval(&self.name)?
+        } else {
+            same_text(&registered, &commands.legacy)
+                && matches!(
+                    self.key.read_approval(&self.name)?,
+                    StartupApproval::None | StartupApproval::Enabled
+                )
+        };
+        if rewritable {
             self.key.set_run_value(&self.name, &commands.canonical)?;
         }
         Ok(())

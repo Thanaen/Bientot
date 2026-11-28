@@ -19,7 +19,7 @@ v1 ships through the Store ([D-016](product-decisions.md)).
 | --- | --- | --- | --- |
 | Microsoft Store | Microsoft Store | Microsoft, after certification | Nothing: the Store installs it. |
 | `Bientot-Setup.exe` | GitHub Releases, `bientot.dev/download` | Nobody | SmartScreen may ask to confirm with **More info › Run anyway**. |
-| `Bientot-Portable.zip` | GitHub Releases | Nobody | SmartScreen may warn the first time `worktime.exe` starts. |
+| `Bientot-Portable.zip` | GitHub Releases | Nobody | SmartScreen may warn the first time `bientot.exe` starts. |
 | `Bientot-<version>.msix` | The **Store package** workflow | Nobody | Not installable as is: it only goes to Partner Center, which signs it. The workflow submits it, or it is uploaded by hand. |
 | CI MSIX | The `Rust on Windows` job | Nobody | Installed with `-AllowUnsigned` to test the package, then removed. |
 
@@ -118,12 +118,12 @@ the app makes and every file it stores.
 ## If this changes
 
 A certificate from the SignPath Foundation, or Azure Artifact Signing through a
-company, would let the `Release` workflow sign `worktime.exe` and
-`Bientot-Setup.exe`, and the **Store package** workflow sign the `worktime.exe`
+company, would let the `Release` workflow sign `bientot.exe` and
+`Bientot-Setup.exe`, and the **Store package** workflow sign the `bientot.exe`
 it packages. That would change this page, the download notes in the
 README, and D-016.
 
-A signed `worktime.exe` also lets the notification-area icon keep its place in
+A signed `bientot.exe` also lets the notification-area icon keep its place in
 the taskbar across Store updates: Windows binds an icon's settings to the
 executable's path unless the executable is signed by the same publisher in both
 versions, and the Store installs each version in a new folder

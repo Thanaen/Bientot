@@ -2,7 +2,7 @@
 //! outside the workspace (a registry or a git source), with its license and the license texts it
 //! ships.
 //!
-//! The crate set is `cargo tree` for a target, the Windows one (worktime.exe) unless another is
+//! The crate set is `cargo tree` for a target, the Windows one (bientot.exe) unless another is
 //! given (a Linux one for the AppImage), with a feature of bientot-app, `release` for the Store
 //! package and the ZIP unless another is given (`direct` for the Velopack release), over normal
 //! edges only: build scripts and proc-macros run on the build machine and are not in the exe.
@@ -185,9 +185,9 @@ fn generate(output: &Path, feature: &str, target: &str) -> Result<usize, String>
 
     let count = crates.len();
     let executable = if target.contains("-windows-") {
-        "worktime.exe"
+        "bientot.exe"
     } else {
-        "worktime"
+        "bientot"
     };
     fs::write(output, render(crates, executable))
         .map_err(|error| format!("{}: {error}", output.display()))?;
@@ -410,7 +410,7 @@ mod tests {
                 package("a", "0.10.0", &["A\n"]),
                 package("a", "0.9.1", &["A\n"]),
             ],
-            "worktime.exe",
+            "bientot.exe",
         );
         let lines: Vec<&str> = out.lines().filter(|line| line.contains(" — ")).collect();
         assert_eq!(
@@ -430,7 +430,7 @@ mod tests {
                 package("one", "1.0.0", &["SHARED TEXT\n", "OWN\n"]),
                 package("two", "2.0.0", &["SHARED\n   TEXT\n"]),
             ],
-            "worktime.exe",
+            "bientot.exe",
         );
         assert_eq!(out.matches("SHARED").count(), 1);
         assert!(out.contains(&format!(
@@ -455,14 +455,14 @@ mod tests {
         assert!(
             !render(
                 vec![package("rusqlite", "0.40.2", &["MIT\n"])],
-                "worktime.exe"
+                "bientot.exe"
             )
             .contains("SQLite")
         );
         assert!(
             render(
                 vec![package("libsqlite3-sys", "0.38.0", &["MIT\n"])],
-                "worktime.exe"
+                "bientot.exe"
             )
             .contains("public domain")
         );
@@ -471,12 +471,12 @@ mod tests {
     #[test]
     fn names_the_executable_of_the_target() {
         let crates = || vec![package("libsqlite3-sys", "0.38.0", &["MIT\n"])];
-        let windows = render(crates(), "worktime.exe");
-        assert!(windows.contains("\nworktime.exe, the Bientôt app, contains"));
-        assert!(windows.contains("bundles into worktime.exe. SQLite is\nin the public domain"));
-        let linux = render(crates(), "worktime");
-        assert!(linux.contains("\nworktime, the Bientôt app, contains"));
-        assert!(linux.contains("bundles into worktime. SQLite is\nin the public domain"));
+        let windows = render(crates(), "bientot.exe");
+        assert!(windows.contains("\nbientot.exe, the Bientôt app, contains"));
+        assert!(windows.contains("bundles into bientot.exe. SQLite is\nin the public domain"));
+        let linux = render(crates(), "bientot");
+        assert!(linux.contains("\nbientot, the Bientôt app, contains"));
+        assert!(linux.contains("bundles into bientot. SQLite is\nin the public domain"));
     }
 
     #[test]
@@ -485,7 +485,7 @@ mod tests {
         covered.copyright = Some("Jane Doe <jane@example.com>".to_owned());
         let out = render(
             vec![package("a", "1.0.0", &["MIT\n"]), covered],
-            "worktime.exe",
+            "bientot.exe",
         );
         assert!(out.contains(
             "a 1.0.0 — MIT — no repository listed\n\
