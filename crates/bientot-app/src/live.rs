@@ -34,7 +34,7 @@ use bientot_domain::time::{Clock, LocalWorkday, TimeZoneProvider, WorkdayCalenda
 use bientot_platform::PowerState;
 use bientot_platform::activity::{BuiltInActivitySource, LastInputProbe};
 use bientot_platform::lifecycle::{LifecycleEventRecorder, LifecycleHooks, LifecycleTransition};
-use bientot_platform::power_history::{PowerHistoryRead, PowerHistoryRecovery};
+use bientot_platform::power_history::{HistoryNames, PowerHistoryRead, PowerHistoryRecovery};
 use bientot_platform::session_history::{SessionHistoryRead, SessionHistoryRecovery};
 use bientot_store::activity::{
     ActivityError, ActivitySourceSelectionRepository, ActivitySpanRepository,
@@ -509,6 +509,7 @@ impl<'a> LiveHost<'a> {
     /// thread of its own and is given up after [`PowerHistoryRecovery::READ_TIMEOUT`].
     pub fn recover_power_history(
         &mut self,
+        names: HistoryNames,
         read: impl FnOnce(UtcInterval) -> PowerHistoryRead + Send + 'static,
     ) -> anyhow::Result<()> {
         let calendar = WorkdayCalendar::new(self.zones);
@@ -518,7 +519,7 @@ impl<'a> LiveHost<'a> {
             PowerHistoryRecovery::READ_TIMEOUT,
         )
         .recover(&window, read)?;
-        if let Some(reason) = history.reason() {
+        if let Some(reason) = history.reason(names) {
             let status = match history {
                 PowerHistoryRead::Truncated => "Truncated",
                 _ => "Unavailable",
@@ -526,7 +527,7 @@ impl<'a> LiveHost<'a> {
             self.log(
                 DiagnosticLogLevel::Warning,
                 "power_history.recovery_unavailable",
-                &[("status", status.into()), ("reason", reason.into())],
+                &[("status", status.into()), ("reason", reason.as_str().into())],
             );
         }
         Ok(())
@@ -538,6 +539,7 @@ impl<'a> LiveHost<'a> {
     /// time the session was open meanwhile counts provisionally, to review.
     pub fn recover_session_history(
         &mut self,
+        names: HistoryNames,
         read: impl FnOnce(UtcInterval) -> SessionHistoryRead + Send + 'static,
     ) -> anyhow::Result<()> {
         let events = SessionEventRepository::new(self.connection, self.clock);
@@ -549,11 +551,11 @@ impl<'a> LiveHost<'a> {
         let window = calendar.window(&calendar.workday(now))?;
         let history = SessionHistoryRecovery::new(events, SessionHistoryRecovery::READ_TIMEOUT)
             .recover(&window, now, read);
-        if let Some(reason) = history.reason() {
+        if let Some(reason) = history.reason(names) {
             self.log(
                 DiagnosticLogLevel::Warning,
                 "session_history.recovery_unavailable",
-                &[("reason", reason.into())],
+                &[("reason", reason.as_str().into())],
             );
         }
         Ok(())

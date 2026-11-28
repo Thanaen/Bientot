@@ -65,12 +65,19 @@ pub(crate) trait SystemEventLog {
     fn read(&self, record_limit: usize) -> Result<CollectedRecords, SystemLogUnavailable>;
 }
 
+/// The log a failed read names in its reason, as the .NET app named it.
+pub const SYSTEM_LOG_NAME: &str = "windows-system-log";
+
 /// The power boundaries the records of a [`SystemEventLog`] describe.
 pub(crate) struct SystemLogBoundaries<L>(pub(crate) L);
 
 impl<L: SystemEventLog> PowerBoundaryLog for SystemLogBoundaries<L> {
     fn origin(&self) -> &'static str {
         "windows-power-history"
+    }
+
+    fn log_name(&self) -> &'static str {
+        SYSTEM_LOG_NAME
     }
 
     /// The whole log, whatever `since`: a boot or shutdown happens at an instant of its event

@@ -33,7 +33,7 @@ use bientot_windows::diagnostics::{directory_is_final, file_is_in};
 use bientot_windows::lifecycle::{LifecycleWindow, current_session_state};
 use bientot_windows::notifications::{Sender, Toasts};
 use bientot_windows::power_history::system_log;
-use bientot_windows::session_history::current_user_log;
+use bientot_windows::session_history::{WINLOGON_LOG_NAME, current_user_log};
 use bientot_windows::startup::{StartupRegistration, current_activation, launch_intent};
 use bientot_windows::updates::StoreUpdates;
 use futures::channel::mpsc;
@@ -141,6 +141,10 @@ struct CurrentUserLog;
 impl SessionBoundaryLog for CurrentUserLog {
     fn origin(&self) -> &'static str {
         SESSION_HISTORY_SOURCE_ID
+    }
+
+    fn log_name(&self) -> &'static str {
+        WINLOGON_LOG_NAME
     }
 
     fn lock_history(&self) -> LockHistory {

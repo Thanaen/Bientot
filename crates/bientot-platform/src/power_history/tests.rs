@@ -15,6 +15,11 @@ use super::*;
 
 use PowerBoundaryKind::{Boot, Resume, Shutdown, Suspend};
 
+const SYSTEM_LOG: HistoryNames = HistoryNames {
+    log: "windows-system-log",
+    history: "windows-power-history",
+};
+
 fn at_ms(hour: i64, minute: i64, second: i64, millisecond: i64) -> Timestamp {
     date(2026, 9, 7)
         .at(0, 0, 0, 0)
@@ -484,7 +489,10 @@ fn a_read_that_times_out_returns_after_recording_the_unknown_states_at_the_windo
     let waited = started.elapsed();
     drop(release);
 
-    assert_eq!(read.reason(), Some("windows-system-log-timeout"));
+    assert_eq!(
+        read.reason(SYSTEM_LOG).as_deref(),
+        Some("windows-system-log-timeout")
+    );
     assert!(waited < Duration::from_secs(2), "waited {waited:?}");
     assert_eq!(database.event_count(), 2);
 }
@@ -498,7 +506,10 @@ fn a_read_that_panics_is_a_failed_recovery_and_still_records_the_unknown_states(
         .recover(&window(), |_| panic!("the log reader failed"))
         .unwrap();
 
-    assert_eq!(read.reason(), Some("windows-power-history-recovery-failed"));
+    assert_eq!(
+        read.reason(SYSTEM_LOG).as_deref(),
+        Some("windows-power-history-recovery-failed")
+    );
     assert_eq!(database.event_count(), 2);
 }
 
@@ -735,8 +746,73 @@ fn a_history_that_fails_to_record_is_returned_as_unavailable() {
         .unwrap();
 
     assert_eq!(
-        returned.reason(),
+        returned.reason(SYSTEM_LOG).as_deref(),
         Some("windows-power-history-persistence-failed")
     );
     assert_eq!(database.event_count(), 3);
+}
+
+/// Names its log as the Windows System log does.
+struct NamedLog;
+
+impl PowerBoundaryLog for NamedLog {
+    fn origin(&self) -> &'static str {
+        "windows-power-history"
+    }
+
+    fn log_name(&self) -> &'static str {
+        "windows-system-log"
+    }
+
+    fn read(&self, _: Timestamp, _: usize) -> Result<PowerBoundaries, HistoryUnavailable> {
+        Err(HistoryUnavailable::NoSource)
+    }
+}
+
+/// A log with no name of its own.
+struct PlainLog;
+
+impl PowerBoundaryLog for PlainLog {
+    fn origin(&self) -> &'static str {
+        "linux-boot-time"
+    }
+
+    fn read(&self, _: Timestamp, _: usize) -> Result<PowerBoundaries, HistoryUnavailable> {
+        Err(HistoryUnavailable::NoSource)
+    }
+}
+
+#[test]
+fn a_reason_names_the_log_a_read_failed_on_or_the_history_that_failed_to_record() {
+    let boxed: Box<dyn PowerBoundaryLog> = Box::new(NamedLog);
+    assert_eq!(HistoryNames::of_power(&boxed), SYSTEM_LOG);
+    let plain = HistoryNames::of_power(&PlainLog);
+    assert_eq!(
+        plain,
+        HistoryNames {
+            log: "linux-boot-time",
+            history: "linux-boot-time",
+        }
+    );
+
+    assert_eq!(
+        PowerHistoryRead::Truncated.reason(plain).as_deref(),
+        Some("linux-boot-time-record-limit")
+    );
+    assert_eq!(
+        PowerHistoryRead::Unavailable(PowerHistoryUnavailable::LogUnavailable)
+            .reason(SYSTEM_LOG)
+            .as_deref(),
+        Some("windows-system-log-unavailable")
+    );
+    assert_eq!(
+        PowerHistoryRead::Unavailable(PowerHistoryUnavailable::PersistenceFailed)
+            .reason(SYSTEM_LOG)
+            .as_deref(),
+        Some("windows-power-history-persistence-failed")
+    );
+    assert_eq!(
+        PowerHistoryRead::Complete(PowerHistory::default()).reason(plain),
+        None
+    );
 }

@@ -260,11 +260,14 @@ mod recovery {
         ];
 
         assert_eq!(
-            reads.each_ref().map(SessionHistoryRead::reason),
+            reads.each_ref().map(|read| read.reason(HistoryNames {
+                log: "windows-winlogon-log",
+                history: "windows-session-history",
+            })),
             [
-                Some("windows-winlogon-log-record-limit"),
-                Some("windows-winlogon-log-timeout"),
-                Some("windows-session-history-recovery-failed"),
+                Some("windows-winlogon-log-record-limit".to_owned()),
+                Some("windows-winlogon-log-timeout".to_owned()),
+                Some("windows-session-history-recovery-failed".to_owned()),
             ]
         );
         assert_eq!(database.event_count(), 0);
