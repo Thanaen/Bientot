@@ -206,6 +206,8 @@ pub fn build(ctx: &PlatformContext<'_>) -> anyhow::Result<Platform> {
             Some(source) => Arc::new(source) as Arc<dyn LifecycleSource + Send + Sync>,
             None => null.lifecycle,
         },
+        // Until the journal reader, the boot of this system and whether it slept since.
+        power_log: Box::new(bientot_linux::journal::BootTimeLog::of_this_system()),
         notifier,
         startup,
         launcher,

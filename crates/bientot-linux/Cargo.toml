@@ -10,6 +10,8 @@ license.workspace = true
 [dependencies]
 bientot-domain = { path = "../bientot-domain" }
 bientot-platform = { path = "../bientot-platform" }
+# The instants of the power history's boundaries.
+jiff = "1.0.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The data folder whose instance key names the single instance's lock and socket.
@@ -35,7 +37,6 @@ wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"] }
 
 [dev-dependencies]
-jiff = "1.0.0"
 # The golden ledger test runs the Windows decoder, whose decoding half builds on any OS, beside
 # the logind mapping (tests/golden_ledger.rs).
 bientot-store = { path = "../bientot-store" }

@@ -8,6 +8,7 @@ pub mod autostart;
 mod dbus;
 mod desktop_entry;
 pub mod idle;
+pub mod journal;
 pub mod launcher;
 pub mod locale;
 pub mod logind;
