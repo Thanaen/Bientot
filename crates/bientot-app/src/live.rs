@@ -527,7 +527,10 @@ impl<'a> LiveHost<'a> {
             self.log(
                 DiagnosticLogLevel::Warning,
                 "power_history.recovery_unavailable",
-                &[("status", status.into()), ("reason", reason.as_str().into())],
+                &[
+                    ("status", status.into()),
+                    ("reason", reason.as_str().into()),
+                ],
             );
         }
         Ok(())
