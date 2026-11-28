@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The MSIX manifest of worktime.exe. It has no Windows App SDK runtime to depend on, and
+  The MSIX manifest of bientot.exe. It has no Windows App SDK runtime to depend on, and
   crates/bientot-app/tests/msix_manifest.rs holds it to the Rust constants.
 
   The identity is the one Partner Center assigned to the reserved Store name Bientot (Store ID
@@ -43,7 +43,7 @@
   <Applications>
     <Application
       Id="App"
-      Executable="worktime.exe"
+      Executable="bientot.exe"
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="Bient&#xF4;t"
@@ -54,7 +54,7 @@
       <Extensions>
         <desktop:Extension
           Category="windows.startupTask"
-          Executable="worktime.exe"
+          Executable="bientot.exe"
           EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask
             TaskId="WorkTimeStartupTask"
@@ -66,7 +66,7 @@
         </desktop:Extension>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="worktime.exe" Arguments="--toast-activated" DisplayName="Bient&#xF4;t">
+            <com:ExeServer Executable="bientot.exe" Arguments="--toast-activated" DisplayName="Bient&#xF4;t">
               <com:Class Id="6CB667AA-56D8-4F29-B21C-7D6F329B4463" DisplayName="Bient&#xF4;t" />
             </com:ExeServer>
           </com:ComServer>

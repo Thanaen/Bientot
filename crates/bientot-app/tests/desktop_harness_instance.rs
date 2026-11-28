@@ -53,7 +53,7 @@ impl Folder {
     }
 
     fn command(&self, arguments: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_worktime"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_bientot"));
         command
             .args(arguments)
             .arg("--data-dir")

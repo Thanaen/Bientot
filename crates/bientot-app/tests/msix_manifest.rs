@@ -42,7 +42,7 @@ fn every_executable_is_the_rust_app_run_as_a_full_trust_desktop_app() {
             .descendants()
             .filter_map(|node| node.attribute("Executable"))
             .collect();
-        assert_eq!(executables, ["worktime.exe"; 3]);
+        assert_eq!(executables, ["bientot.exe"; 3]);
         let entry_points: Vec<_> = root
             .descendants()
             .filter_map(|node| node.attribute("EntryPoint"))

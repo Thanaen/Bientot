@@ -1,6 +1,6 @@
 [package]
 name = "bientot-notices"
-description = "Writes THIRD-PARTY-NOTICES.txt: the licenses of the crates linked into worktime.exe."
+description = "Writes THIRD-PARTY-NOTICES.txt: the licenses of the crates linked into bientot.exe."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

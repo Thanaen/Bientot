@@ -82,7 +82,7 @@ impl App {
         )
         .unwrap();
         let ready = folder.path().join("ready");
-        let child = Command::new(env!("CARGO_BIN_EXE_worktime"))
+        let child = Command::new(env!("CARGO_BIN_EXE_bientot"))
             .args(["--worktime-windows-startup", "--data-dir"])
             .arg(&data)
             .env("BIENTOT_READY_FILE", &ready)

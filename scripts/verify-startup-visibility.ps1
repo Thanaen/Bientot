@@ -10,7 +10,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ExecutablePath = (Resolve-Path -LiteralPath $ExecutablePath).Path
-if ([IO.Path]::GetFileName($ExecutablePath) -ne 'worktime.exe') { throw 'Expected worktime.exe.' }
+if ([IO.Path]::GetFileName($ExecutablePath) -ne 'bientot.exe') { throw 'Expected bientot.exe.' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $dataDirectory = Join-Path $OutputDirectory 'data'

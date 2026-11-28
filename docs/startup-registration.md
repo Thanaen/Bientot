@@ -17,7 +17,7 @@ Bientôt registers the quoted full executable path in the current user's
 marker `--worktime-windows-startup`. For example:
 
 ```text
-"C:\Apps\Bientot\worktime.exe" --worktime-windows-startup
+"C:\Apps\Bientot\bientot.exe" --worktime-windows-startup
 ```
 
 The marker tells Bientôt to start accounting, notifications, and the tray
@@ -48,6 +48,16 @@ that Windows reports as enabled or without an approval record. It leaves
 disabled and unknown approval states unchanged. A command for another
 executable remains a mismatch. The migration never writes or deletes the
 `StartupApproved\Run` value.
+
+The executable was called `worktime.exe` before it became `bientot.exe`. A
+command, with or without the marker, that names `worktime.exe` in the folder of
+the running executable belongs to this install: Settings read it as this
+install's state, and disabling startup deletes it. The first start of
+`bientot.exe`, and Velopack's after-update hook, rewrite it to the command for
+`bientot.exe`, also when Windows reports it as disabled: Windows keeps that
+choice under the value name `WorkTime`, which does not change, and the file the
+old command names no longer exists. Only an unknown approval state leaves it
+unchanged. A `worktime.exe` in another folder is another copy.
 
 The old path-only command cannot distinguish a sign-in launch from a manual
 launch. If that command starts the updated app before migration runs, Bientôt
@@ -137,11 +147,11 @@ the settings rows. The registry tests run only on Windows (`cargo test -p
 bientot-windows`).
 
 To observe window visibility without changing startup registration, build
-`worktime.exe` with `cargo build --release -p bientot-app --bin worktime` and run:
+`bientot.exe` with `cargo build --release -p bientot-app --bin bientot` and run:
 
 ```powershell
 .\scripts\verify-startup-visibility.ps1 `
-    -ExecutablePath target\release\worktime.exe `
+    -ExecutablePath target\release\bientot.exe `
     -Mode Startup `
     -OutputDirectory <fresh-output-directory>
 ```

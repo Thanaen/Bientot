@@ -150,13 +150,13 @@ jobs:
           BIENTOT_VERSION: ${{ steps.version.outputs.app }}
           BIENTOT_RELEASE_DATE: ${{ steps.version.outputs.released }}
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --locked -p bientot-app --bin worktime --features release
+        run: cargo build --release --locked -p bientot-app --bin bientot --features release
 
       - name: Package
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'store'
-          ./scripts/package-rust.ps1 -Exe target/release/worktime.exe -Channel store -OutDir $out -MaxSizeMB 20 `
+          ./scripts/package-rust.ps1 -Exe target/release/bientot.exe -Channel store -OutDir $out -MaxSizeMB 20 `
             -Version '${{ steps.version.outputs.package }}'
           Rename-Item (Join-Path $out 'WorkTime-win-x64-unsigned.msix') "Bientot-${{ steps.version.outputs.package }}.msix"
           "Store package Bientot-${{ steps.version.outputs.package }}.msix" >> $env:GITHUB_STEP_SUMMARY

@@ -448,7 +448,8 @@ extensions, domains).
   `%LOCALAPPDATA%\Bientot`. Exports are written as `.bientot`, and `.worktime`
   files stay importable.
 - The identifiers that installed copies depend on keep the old name: the
-  Velopack package id `Thanaen.WorkTime`, `worktime.exe`, the Run value
+  Velopack package id `Thanaen.WorkTime`, `worktime.exe` (renamed
+  `bientot.exe` on 2026-11-28, issue #269, with a migration), the Run value
   `WorkTime` and its `--worktime-windows-startup` marker, the portable
   AppUserModelID `Thanaen.WorkTime.Portable` and the toast activator CLSIDs,
   the update feed and usage-signal addresses on `worktime.thanaen.dev`, the

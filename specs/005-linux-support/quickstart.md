@@ -23,8 +23,8 @@ scripts/measure-performance.sh target/release/bientot
 The package list is indicative: the `Rust` CI job installs nothing today
 (the runner image already holds the libraries), and the screenshots job
 adds `mesa-vulkan-drivers`. Task T030 fixes the exact list in
-`CONTRIBUTING.md`. The executable is called `worktime` until Q11 is
-answered and task T114 renames the Linux one to `bientot`.
+`CONTRIBUTING.md`. The executable is called `bientot` (`bientot.exe` on
+Windows).
 
 Checking Windows from Linux (no Windows machine needed):
 
