@@ -49,6 +49,16 @@ disabled and unknown approval states unchanged. A command for another
 executable remains a mismatch. The migration never writes or deletes the
 `StartupApproved\Run` value.
 
+The executable was called `worktime.exe` before it became `bientot.exe`. A
+command, with or without the marker, that names `worktime.exe` in the folder of
+the running executable belongs to this install: Settings read it as this
+install's state, and disabling startup deletes it. The first start of
+`bientot.exe`, and Velopack's after-update hook, rewrite it to the command for
+`bientot.exe`, also when Windows reports it as disabled: Windows keeps that
+choice under the value name `WorkTime`, which does not change, and the file the
+old command names no longer exists. Only an unknown approval state leaves it
+unchanged. A `worktime.exe` in another folder is another copy.
+
 The old path-only command cannot distinguish a sign-in launch from a manual
 launch. If that command starts the updated app before migration runs, Bientôt
 opens the window once and updates the owned command for the next sign-in.
