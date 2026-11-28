@@ -2,8 +2,7 @@
 
 Bientôt has no code-signing certificate yet. Only the Microsoft Store package
 is signed, by Microsoft. This page lists what each build is, who signs it, and
-what Windows shows when it is installed. It is also the project's
-[code signing policy](#code-signing-policy).
+what Windows shows when it is installed.
 
 ## Why there is no certificate
 
@@ -12,6 +11,10 @@ Signing is not open to individuals there. An OV certificate costs money every
 year, and a newly signed installer still meets SmartScreen warnings until it
 builds a reputation. The Store signs the packages it distributes for free, so
 v1 ships through the Store ([D-016](product-decisions.md)).
+
+The [SignPath Foundation](https://signpath.org) signs open source projects for
+free. It declined Bientôt in November 2026 because the project is not yet
+widely known, and accepts a new application once it is.
 
 ## Builds
 
@@ -81,39 +84,6 @@ it; nothing in this repository or its CI holds one.
 
 See the [package contract](../specs/003-plugin-runtime/contracts/package.md)
 and the [revocation contract](../specs/003-plugin-runtime/contracts/revocations.md).
-
-## Code signing policy
-
-Bientôt has applied to the [SignPath Foundation](https://signpath.org) for
-free code signing of open source projects. If the application is accepted,
-this applies to the Windows builds:
-
-> Free code signing provided by [SignPath.io](https://about.signpath.io),
-> certificate by [SignPath Foundation](https://signpath.org).
-
-Until then, no build is signed this way, and the [Builds](#builds) table
-holds.
-
-### Team roles
-
-- **Committers and reviewers:** [Thanaen](https://github.com/Thanaen), the
-  maintainer. Every change reaches `main` through a pull request that passes
-  CI and an automated review. A pull request from anyone else is reviewed by
-  the maintainer before it is merged.
-- **Approvers:** [Thanaen](https://github.com/Thanaen). Each signing request
-  is approved by hand on SignPath.
-
-Signed files are built only by the GitHub Actions workflows of this
-repository, from a commit on `main`.
-
-### Privacy
-
-Bientôt checks for updates and sends an anonymous daily usage signal. The
-first start shows the usage signal with a switch to turn it off, and
-**Settings › General** turns either one off at any time. With plugins
-installed, it also fetches the plugin revocation list.
-[docs/privacy.md](privacy.md) is the privacy policy: it lists every request
-the app makes and every file it stores.
 
 ## If this changes
 
