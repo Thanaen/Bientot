@@ -136,7 +136,7 @@ pub struct JournalOutput {
 ///
 /// No boot is no journal: a journal that can be read holds the running boot. Nor is a boot list
 /// that is not JSON, the table an older `journalctl` prints whatever the output; the boot time
-/// stands in for both. Not complete when more than `record_limit` sleep entries or boundaries were read.
+/// stands in for both. Not complete when more than `record_limit` boundaries were read.
 pub fn journal_boundaries(
     output: &JournalOutput,
     since: Timestamp,
@@ -150,7 +150,6 @@ pub fn journal_boundaries(
         .filter(|line| !line.is_empty() && !line.starts_with("--"))
         .map(|line| sleep_boundary(line).ok_or(HistoryUnavailable::Malformed))
         .collect::<Result<Vec<_>, _>>()?;
-    let sleep_entries = sleeps.len();
     let mut boundaries = Vec::new();
     for (index, boot) in boots.iter().enumerate() {
         boundaries.push(PowerBoundary {
@@ -167,7 +166,7 @@ pub fn journal_boundaries(
         }
     }
     boundaries.extend(sleeps);
-    let complete = sleep_entries <= record_limit && boundaries.len() <= record_limit;
+    let complete = boundaries.len() <= record_limit;
     boundaries.retain(|boundary| boundary.at >= since);
     Ok(PowerBoundaries {
         boundaries,
