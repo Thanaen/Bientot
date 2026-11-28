@@ -24,6 +24,7 @@ crates/bientot-store/src/secrets.rs | #[cfg_attr(not(windows),allow(dead_code, r
 crates/bientot-store/src/data_migration/tests.rs | #[cfg(windows)] | 1 | A test of a ledger held open without delete sharing, which only Windows has.
 crates/bientot-store/src/data_directory/tests.rs | #[cfg(windows)] | 1 | A test of the Windows folder names of the .NET app.
 crates/bientot-store/src/data_directory/tests.rs | #[cfg(unix)] | 1 | A test that makes a symbolic link, which Windows restricts.
+crates/bientot-domain/src/usage_ping.rs | #[cfg(unix)] | 1 | A test of a DO_NOT_TRACK value that is not Unicode: only Unix builds such an OsStr from bytes.
 
 # Tools that are not the app
 crates/bientot-plugin-tool/src/keys.rs | #[cfg(unix)] | 2 | The private key's file is made readable by its owner only.
