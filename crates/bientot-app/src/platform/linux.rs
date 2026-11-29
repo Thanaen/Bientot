@@ -30,6 +30,7 @@ use bientot_linux::launcher::LauncherEntry;
 use bientot_linux::logind::LogindSource;
 use bientot_linux::notifications::{DesktopNotifications, Service, Unavailable};
 use bientot_linux::placement::LinuxDesktop;
+use bientot_linux::session_history;
 use bientot_linux::single_instance::{ActivationListener, InstanceNote, PrimaryInstance};
 use bientot_linux::tray::StatusNotifier;
 use bientot_platform::activity::LastInputProbe;
@@ -213,6 +214,9 @@ pub fn build(ctx: &PlatformContext<'_>) -> anyhow::Result<Platform> {
             InstallKind::Flatpak => Box::new(journal::BootTimeLog::of_this_system()),
             _ => Box::new(journal::JournalOrBootTime::of_this_system()),
         },
+        // The opening of this session, which logind tells a Flatpak too; past locks are never
+        // recorded on Linux (D-026).
+        session_log: Box::new(session_history::of_this_session(kind)),
         notifier,
         startup,
         launcher,

@@ -69,11 +69,11 @@ impl Platform {
                 "microsoft-windows-kernel-power:42:51207",
                 "microsoft-windows-kernel-power:107:51208",
             ],
-            // `_BOOT_ID` and `__CURSOR` (contracts/linux-backends.md); the journal reader (T092)
-            // may still change how it joins them.
+            // `journal:<_BOOT_ID>:<__MONOTONIC_TIMESTAMP>`, as the journal reader keys them; the
+            // monotonic clock stands still while the computer sleeps.
             Self::Linux => [
-                "3f2a9c1be8d54a7f9e0c6b5d4a3f2e1d:s=8c1d0e2f;i=1b2c3;b=3f2a9c1be8d54a7f9e0c6b5d4a3f2e1d;m=2a3b4c5d;t=6421f0e1d2c3b;x=9d8c7b6a",
-                "3f2a9c1be8d54a7f9e0c6b5d4a3f2e1d:s=8c1d0e2f;i=1b2c4;b=3f2a9c1be8d54a7f9e0c6b5d4a3f2e1d;m=2a3b4c5e;t=6421f0e1d2c3c;x=9d8c7b6b",
+                "journal:3f2a9c1be8d54a7f9e0c6b5d4a3f2e1d:189300000000",
+                "journal:3f2a9c1be8d54a7f9e0c6b5d4a3f2e1d:189302500000",
             ],
         }
     }

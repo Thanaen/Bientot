@@ -19,6 +19,8 @@ use bientot_platform::system::InstallKind;
 
 #[cfg(target_os = "linux")]
 pub use native::LogindSource;
+#[cfg(target_os = "linux")]
+pub(crate) use native::opening_reader;
 
 /// Where `LogindSource` starts looking for the session of this process; it then tries
 /// `XDG_SESSION_ID`, then the user's display session.
