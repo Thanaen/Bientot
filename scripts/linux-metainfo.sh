@@ -2,7 +2,8 @@
 # Prints the AppStream metainfo of the Linux packages: packaging/linux/dev.bientot.Bientot.metainfo.xml
 # as of <commit>, with its <releases/> replaced by the newest releases that <commit> contains, newest
 # first. Each release lists, in English then in French, the lines of the files added to
-# scripts/release-summary/ since the release before it, as release-notes.sh opens a release. A file
+# scripts/release-summary/ since the release before it, in the order they landed, as
+# store-release-notes.sh lists them. A file
 # whose first line is `platforms: windows` concerns Windows alone and is left out, and so is a file
 # that names Windows or Microsoft, which a Linux text never does. A release with no line left says
 # « Fixes and improvements. », as the Store's notes do.
@@ -50,7 +51,7 @@ release() {
                 "fr: "*) fr+=("$(french "${line#fr: }")") ;;
             esac
         done <<< "$summary"
-    done < <(git log --diff-filter=A --name-only --format= "$range" -- ':/scripts/release-summary' | sort -u)
+    done < <(git log --reverse --diff-filter=A --name-only --format= "$range" -- ':/scripts/release-summary/*.md' | awk '!seen[$0]++')
 
     date=$(git log -1 --format=%cs "$tag^{commit}")
     # The Store's notes for a release with nothing to tell.
