@@ -315,25 +315,44 @@ fn an_unseen_sleep_is_written_once_noted_and_read_back() {
 }
 
 #[test]
-fn a_later_start_in_the_same_boot_stretches_its_span_and_an_earlier_one_does_not() {
-    let mut state = AppState::default();
+fn an_unseen_sleep_is_kept_only_on_the_first_start_since_its_boot() {
+    let mut state = AppState {
+        last_start: Some(instant("2026-11-30T08:01:00Z")),
+        ..AppState::default()
+    };
     state.note_unseen_sleep(
         instant("2026-11-30T07:50:00Z"),
-        instant("2026-11-30T14:05:00Z"),
+        instant("2026-12-01T10:00:00Z"),
     );
-    state.note_unseen_sleep(
-        instant("2026-11-30T07:50:00Z"),
-        instant("2026-11-30T16:00:00Z"),
-    );
-    state.note_unseen_sleep(
-        instant("2026-11-30T07:50:00Z"),
-        instant("2026-11-30T15:00:00Z"),
-    );
+    assert_eq!(state.unseen_sleep, []);
 
+    state.note_unseen_sleep(
+        instant("2026-12-01T09:00:00Z"),
+        instant("2026-12-01T10:00:00Z"),
+    );
     assert_eq!(
         state.unseen_sleep,
-        [span("2026-11-30T07:50:00Z", "2026-11-30T16:00:00Z")]
+        [span("2026-12-01T09:00:00Z", "2026-12-01T10:00:00Z")]
     );
+}
+
+#[test]
+fn the_last_start_is_written_once_set_and_read_back() {
+    let directory = TempDir::new().unwrap();
+    let store = store(&directory);
+    let state = AppState {
+        last_start: Some(instant("2026-11-30T14:05:00Z")),
+        ..AppState::default()
+    };
+
+    store.save(&state).unwrap();
+
+    let written: Value = serde_json::from_slice(&fs::read(store.path()).unwrap()).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({"usagePingLastSent": null, "lastStart": "2026-11-30T14:05:00Z"})
+    );
+    assert_eq!(store.load().unwrap(), state);
 }
 
 #[test]

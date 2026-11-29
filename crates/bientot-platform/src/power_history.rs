@@ -97,6 +97,11 @@ pub trait PowerBoundaryLog {
     fn log_name(&self) -> &'static str {
         self.origin()
     }
+    /// Whether a read may find only that the system slept, at instants it cannot tell
+    /// ([`HistoryUnavailable::SleptSince`]).
+    fn misses_sleep(&self) -> bool {
+        false
+    }
     fn read(
         &self,
         since: Timestamp,
@@ -111,6 +116,10 @@ impl<L: PowerBoundaryLog + ?Sized> PowerBoundaryLog for Box<L> {
 
     fn log_name(&self) -> &'static str {
         (**self).log_name()
+    }
+
+    fn misses_sleep(&self) -> bool {
+        (**self).misses_sleep()
     }
 
     fn read(

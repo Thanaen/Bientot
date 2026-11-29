@@ -75,9 +75,11 @@ an older systemd prints instead of JSON read the boot time instead:
 - When `CLOCK_BOOTTIME` and `CLOCK_MONOTONIC` differ by more than five seconds,
   the computer slept since the boot at instants nothing records. The read then
   records no boundary, and the time stays unknown and can be declared by hand.
-  Bientôt keeps the span from the boot to this start in `app-state.json`
-  (`unseenSleep`, the latest 16; a later start in the same boot stretches its
-  span). The bubble of a gap within that span, in the week, says first that
+  On the first start since that boot, Bientôt keeps the span from the boot to
+  this start in `app-state.json` (`unseenSleep`, the latest 16). A later start
+  in the same boot keeps none: the clocks add up every sleep since the boot,
+  and Bientôt may have seen the later ones (`lastStart` tells which start came
+  first). The bubble of a gap within that span, in the week, says first that
   the computer slept between its start and Bientôt's launch at instants that
   are not known.
 

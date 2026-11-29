@@ -104,6 +104,10 @@ impl<R: Fn() -> Result<BootReading, HistoryUnavailable>> PowerBoundaryLog for Bo
         BOOT_TIME_ORIGIN
     }
 
+    fn misses_sleep(&self) -> bool {
+        true
+    }
+
     fn read(
         &self,
         since: Timestamp,
@@ -317,6 +321,10 @@ impl
 impl<J: PowerBoundaryLog, B: PowerBoundaryLog> PowerBoundaryLog for JournalOrBootTime<J, B> {
     fn origin(&self) -> &'static str {
         self.journal.origin()
+    }
+
+    fn misses_sleep(&self) -> bool {
+        self.journal.misses_sleep() || self.boot_time.misses_sleep()
     }
 
     fn read(

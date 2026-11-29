@@ -19,6 +19,7 @@ const USAGE_PING_LAST_SENT: &str = "usagePingLastSent";
 const CLOSED_CALLOUTS: &str = "closedCallouts";
 const WINDOW_MODE_NOTICE_DISMISSED: &str = "windowModeNoticeDismissed";
 const UNSEEN_SLEEP: &str = "unseenSleep";
+const LAST_START: &str = "lastStart";
 
 /// The most spans of [`AppState::unseen_sleep`] kept, the latest.
 pub const UNSEEN_SLEEP_LIMIT: usize = 16;
@@ -32,32 +33,27 @@ pub struct AppState {
     /// without a tray (FR-012). Written only once true, so that Windows, which never sets it,
     /// writes the file it always wrote and keeps the key it reads.
     pub window_mode_notice_dismissed: bool,
-    /// Each span from a boot to the latest start of Bientôt in it, when the computer slept
+    /// Each span from a boot to the first start of Bientôt in it, when the computer slept
     /// meanwhile at instants no log could tell (Linux without a readable journal, D-026),
     /// oldest first. Written only when not empty, so that Windows keeps the file it wrote.
     pub unseen_sleep: Vec<UtcInterval>,
+    /// The last start that read a power history which may miss sleep, Linux's: a sleep since a
+    /// boot before it may be one Bientôt saw. Never set on Windows.
+    pub last_start: Option<Timestamp>,
 }
 
 impl AppState {
-    /// The computer slept at unknown instants between `since`, its boot, and `until`, a start of
-    /// Bientôt. A later start in the same boot stretches the span the first one kept; only the
-    /// latest [`UNSEEN_SLEEP_LIMIT`] spans are kept.
-    pub fn note_unseen_sleep(&mut self, since: Timestamp, until: Timestamp) {
-        let Ok(span) = UtcInterval::new(since, until) else {
-            return;
-        };
-        match self
-            .unseen_sleep
-            .iter_mut()
-            .find(|known| known.start() == since)
-        {
-            Some(known) if known.end() < until => *known = span,
-            Some(_) => {}
-            None => self.unseen_sleep.push(span),
+    /// A start at `now` found that the computer slept at unknown instants since its boot at
+    /// `since`. Kept only for the first start since that boot: after an earlier one, the sleep may
+    /// be one Bientôt saw. Only the latest [`UNSEEN_SLEEP_LIMIT`] spans are kept.
+    pub fn note_unseen_sleep(&mut self, since: Timestamp, now: Timestamp) {
+        let first_since_boot = self.last_start.is_none_or(|start| start < since);
+        if let (true, Ok(span)) = (first_since_boot, UtcInterval::new(since, now)) {
+            self.unseen_sleep.push(span);
+            self.unseen_sleep.sort_by_key(|span| span.start());
+            let extra = self.unseen_sleep.len().saturating_sub(UNSEEN_SLEEP_LIMIT);
+            self.unseen_sleep.drain(..extra);
         }
-        self.unseen_sleep.sort_by_key(|span| span.start());
-        let extra = self.unseen_sleep.len().saturating_sub(UNSEEN_SLEEP_LIMIT);
-        self.unseen_sleep.drain(..extra);
     }
 }
 
@@ -201,6 +197,9 @@ impl AppStateStore {
                 .collect();
             object.insert(UNSEEN_SLEEP.to_owned(), Value::Array(spans));
         }
+        if let Some(start) = state.last_start {
+            object.insert(LAST_START.to_owned(), Value::String(start.to_string()));
+        }
         let mut text = serde_json::to_string_pretty(&Value::Object(object))?;
         text.push('\n');
         file::replace(&self.path, text.as_bytes())
@@ -225,6 +224,10 @@ fn parse(bytes: &[u8]) -> Option<AppState> {
             .and_then(Value::as_array)
             .map(|spans| spans.iter().filter_map(unseen_span).collect())
             .unwrap_or_default(),
+        last_start: object
+            .get(LAST_START)
+            .and_then(Value::as_str)
+            .and_then(|text| text.parse().ok()),
     })
 }
 

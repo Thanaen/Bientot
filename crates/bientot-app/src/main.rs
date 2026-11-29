@@ -424,7 +424,9 @@ fn start(
                 notification_clicks,
                 ..
             } = platform;
-            host.recover_power_history(HistoryNames::of_power(&power_log), move |window| {
+            let (names, misses_sleep) =
+                (HistoryNames::of_power(&power_log), power_log.misses_sleep());
+            host.recover_power_history(names, misses_sleep, move |window| {
                 PowerHistoryReader::new(power_log, RECORD_LIMIT).read(window)
             })?;
             host.recover_session_history(HistoryNames::of_session(&session_log), move |window| {

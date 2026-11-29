@@ -510,21 +510,25 @@ impl<'a> LiveHost<'a> {
     }
 
     /// Records the power history of the current workday read by `read`, which runs on a
-    /// thread of its own and is given up after [`PowerHistoryRecovery::READ_TIMEOUT`].
+    /// thread of its own and is given up after [`PowerHistoryRecovery::READ_TIMEOUT`]. When the
+    /// log `misses_sleep`, keeps this start and, on the first start since a boot the computer
+    /// slept after at unknown instants, the span from that boot to now, for the week (D-026).
     pub fn recover_power_history(
         &mut self,
         names: HistoryNames,
+        misses_sleep: bool,
         read: impl FnOnce(UtcInterval) -> PowerHistoryRead + Send + 'static,
     ) -> anyhow::Result<()> {
+        let now = self.clock.now();
         let calendar = WorkdayCalendar::new(self.zones);
-        let window = calendar.window(&calendar.workday(self.clock.now()))?;
+        let window = calendar.window(&calendar.workday(now))?;
         let history = PowerHistoryRecovery::new(
             SessionEventRepository::new(self.connection, self.clock),
             PowerHistoryRecovery::READ_TIMEOUT,
         )
         .recover(&window, read)?;
-        if let PowerHistoryRead::SleepUnknown { since } = history {
-            self.note_unseen_sleep(since);
+        if misses_sleep {
+            self.keep_start(&history, now);
         }
         if let Some(reason) = history.reason(names) {
             let status = match history {
@@ -544,13 +548,15 @@ impl<'a> LiveHost<'a> {
         Ok(())
     }
 
-    /// Keeps that the computer slept at unknown instants from `since` to now, for the week to say
-    /// on the gaps of that span (D-026).
-    fn note_unseen_sleep(&mut self, since: Timestamp) {
-        let now = self.clock.now();
+    /// Keeps the start at `now` in `app-state.json`, and before it the unknown sleep `history`
+    /// found, if any.
+    fn keep_start(&mut self, history: &PowerHistoryRead, now: Timestamp) {
         let mut noted = Vec::new();
         let saved = self.app_state.update(|state| {
-            state.note_unseen_sleep(since, now);
+            if let PowerHistoryRead::SleepUnknown { since } = history {
+                state.note_unseen_sleep(*since, now);
+            }
+            state.last_start = Some(now);
             noted.clone_from(&state.unseen_sleep);
         });
         match saved {
