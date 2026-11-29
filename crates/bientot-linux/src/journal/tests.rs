@@ -65,6 +65,7 @@ fn reads_the_boot_id_without_its_line_feed() {
 fn a_boot_without_sleep_is_the_whole_history_since_it() {
     let log = log(Duration::from_millis(30));
     assert_eq!(log.origin(), "linux-boot-time");
+    assert!(log.misses_sleep());
     assert_eq!(BOOT_TIME_ORIGIN, "linux-boot-time");
     assert_eq!(
         log.read(Timestamp::MIN, 4096),
@@ -96,10 +97,9 @@ fn up_to_five_seconds_between_the_clocks_is_drift_and_more_is_a_sleep_it_cannot_
     );
     assert_eq!(
         log(Duration::from_millis(5001)).read(Timestamp::MIN, 4096),
-        Ok(PowerBoundaries {
-            boundaries: vec![boot()],
-            complete: false,
-        })
+        Err(HistoryUnavailable::SleptSince(
+            "2026-11-28T07:20:00Z".parse().unwrap()
+        ))
     );
 }
 
@@ -436,6 +436,9 @@ fn a_journal_that_answers_or_fails_otherwise_is_not_replaced() {
             history: "linux-power-history",
         }
     );
+    // The journal tells every sleep; the boot time it falls back to does not.
+    assert!(!readable.journal.misses_sleep());
+    assert!(readable.misses_sleep());
 }
 
 /// The journal of the machine that runs the tests, when it has one this user may read.

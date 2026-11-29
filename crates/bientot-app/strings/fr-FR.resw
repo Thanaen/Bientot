@@ -1133,6 +1133,9 @@ Importez le fichier exporté depuis Paramètres › Données sur ce PC-là.</v
   <data name="FlyoutRebuiltReviewText.Linux" xml:space="preserve">
     <value>Votre session était ouverte avant l’installation de Bientôt, qui ne peut donc pas savoir si l’écran a été verrouillé. Ce temps est compté provisoirement comme du travail.</value>
   </data>
+  <data name="PowerHistoryPartial.Text" xml:space="preserve">
+    <value>L’ordinateur a été en veille entre son démarrage et le lancement de Bientôt, sans qu’on sache quand.</value>
+  </data>
   <data name="PluginCardMenuFormat" xml:space="preserve">
     <value>Options de la carte {0}</value>
   </data>

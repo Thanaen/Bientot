@@ -201,6 +201,12 @@ const LINUX: &[Scene] = &[
         group: "flyout::capture_rebuilt_review",
         name: "flyout-rebuilt-review",
     },
+    // PowerHistoryPartial.Text, first among the notes of a gap's bubble: a state only Linux
+    // reaches, the system journal unreadable and the computer asleep since its start.
+    Scene {
+        group: "week::capture_unseen_sleep",
+        name: "week-unseen-sleep-bubble",
+    },
     // No words: the tray icon for a panel whose colour Linux does not tell, which Windows never
     // draws, its panels captioned with their colour and the sizes in pixels, alike in every
     // language.

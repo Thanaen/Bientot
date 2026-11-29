@@ -55,6 +55,8 @@ pub struct DayTimeline {
     pub now: Option<f32>,
     /// Today, even when the line falls outside the drawn hours.
     pub is_today: bool,
+    /// The spans over the day in which the computer slept at instants Bientôt could not know.
+    pub unseen_sleep: Vec<UtcInterval>,
 }
 
 impl DayTimeline {
@@ -108,6 +110,23 @@ struct Piece {
 }
 
 impl WeekTimeline {
+    /// Gives each day the spans of `unseen_sleep` that overlap what it draws: from a boot to a
+    /// start of Bientôt, the computer slept at instants no log could tell (D-026).
+    pub fn with_unseen_sleep(mut self, unseen_sleep: &[UtcInterval]) -> Self {
+        for day in &mut self.days {
+            day.unseen_sleep = unseen_sleep
+                .iter()
+                .copied()
+                .filter(|span| {
+                    day.segments
+                        .iter()
+                        .any(|segment| segment.interval.overlaps(*span))
+                })
+                .collect();
+        }
+        self
+    }
+
     /// Places every day of `week` on one hour range: 8 h–19 h, widened to the whole hour when
     /// a segment falls outside it. A day without a summary keeps the zone it would use today.
     /// `reviews` are the locks the week awaits an answer for; a review segment whose lock is
@@ -298,6 +317,7 @@ fn place_day(
         appointments: Vec::new(),
         now: None,
         is_today: false,
+        unseen_sleep: Vec::new(),
     };
     let Some(snapshot) = snapshot else {
         return (timeline, Vec::new(), now_hour);

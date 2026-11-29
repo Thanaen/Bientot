@@ -58,6 +58,8 @@ pub enum HistoryUnavailable {
     /// A record of the source could not be decoded.
     Malformed,
     Failed(String),
+    /// The source knows the system slept after this instant, but not when.
+    SleptSince(Timestamp),
 }
 
 /// What the reason of a history that carries nothing names: the log a read failed on, and the
@@ -95,6 +97,11 @@ pub trait PowerBoundaryLog {
     fn log_name(&self) -> &'static str {
         self.origin()
     }
+    /// Whether a read may find only that the system slept, at instants it cannot tell
+    /// ([`HistoryUnavailable::SleptSince`]).
+    fn misses_sleep(&self) -> bool {
+        false
+    }
     fn read(
         &self,
         since: Timestamp,
@@ -109,6 +116,10 @@ impl<L: PowerBoundaryLog + ?Sized> PowerBoundaryLog for Box<L> {
 
     fn log_name(&self) -> &'static str {
         (**self).log_name()
+    }
+
+    fn misses_sleep(&self) -> bool {
+        (**self).misses_sleep()
     }
 
     fn read(
@@ -199,6 +210,10 @@ pub enum PowerHistoryRead {
     Complete(PowerHistory),
     /// More than [`RECORD_LIMIT`] records matched.
     Truncated,
+    /// The system slept after `since`, at instants the log does not know.
+    SleepUnknown {
+        since: Timestamp,
+    },
     Unavailable(PowerHistoryUnavailable),
 }
 
@@ -210,6 +225,7 @@ impl PowerHistoryRead {
         let (read_failed, reason) = match self {
             Self::Complete(_) => return None,
             Self::Truncated => (true, "record-limit"),
+            Self::SleepUnknown { .. } => (true, "sleep-unknown"),
             Self::Unavailable(MalformedEvent) => (true, "malformed-event"),
             Self::Unavailable(LogUnavailable) => (true, "unavailable"),
             Self::Unavailable(Timeout) => (true, "timeout"),
@@ -313,6 +329,9 @@ impl<L: PowerBoundaryLog> PowerHistoryReader<L> {
             Ok(PowerBoundaries {
                 complete: false, ..
             }) => return PowerHistoryRead::Truncated,
+            Err(HistoryUnavailable::SleptSince(since)) => {
+                return PowerHistoryRead::SleepUnknown { since };
+            }
             Err(HistoryUnavailable::Malformed) => {
                 return PowerHistoryRead::Unavailable(PowerHistoryUnavailable::MalformedEvent);
             }

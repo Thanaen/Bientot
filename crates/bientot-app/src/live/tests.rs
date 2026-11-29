@@ -271,7 +271,7 @@ fn a_start_shortly_after_a_recovered_boot_reports_no_unrecorded_time() {
         boot.clone(),
     )
     .unwrap();
-    host.recover_power_history(SYSTEM_LOG, move |_| {
+    host.recover_power_history(SYSTEM_LOG, false, move |_| {
         PowerHistoryRead::Complete(PowerHistory {
             intervals: vec![night],
             boots: vec![boot],
@@ -380,17 +380,76 @@ fn a_linux_power_history_names_its_own_log() {
         log: "linux-boot-time",
         history: "linux-boot-time",
     };
-    host.recover_power_history(boot_time, |_| PowerHistoryRead::Truncated)
+    host.recover_power_history(boot_time, true, |_| PowerHistoryRead::Truncated)
         .unwrap();
     let log = machine.log();
     assert!(log.contains(r#""Event":"power_history.recovery_unavailable","Properties":{"status":"Truncated","reason":"linux-boot-time-record-limit"}"#), "{log}");
+}
+
+/// The boot time says the computer slept since 07:00 at instants it cannot tell: the first start
+/// since then keeps the span to it for the week. A later start in the same boot keeps none, since
+/// Bientôt may have seen that sleep; the next boot's first start keeps its own (D-026).
+#[test]
+fn a_sleep_the_boot_time_cannot_place_is_kept_on_the_first_start_since_the_boot() {
+    let machine = Machine::new();
+    let boot_time = HistoryNames {
+        log: "linux-boot-time",
+        history: "linux-boot-time",
+    };
+    let at = |text: &str| -> Timestamp { text.parse().unwrap() };
+    let start = |since: Timestamp| {
+        let mut host = machine.start();
+        host.recover_power_history(boot_time, true, move |_| PowerHistoryRead::SleepUnknown {
+            since,
+        })
+        .unwrap();
+        host.app_state().load().unwrap()
+    };
+    let span = |since: &str, until: &str| UtcInterval::new(at(since), at(until)).unwrap();
+
+    let state = start(at("2026-10-08T07:00:00Z"));
+    let log = machine.log();
+    assert!(log.contains(r#""Event":"power_history.recovery_unavailable","Properties":{"status":"SleepUnknown","reason":"linux-boot-time-sleep-unknown"}"#), "{log}");
+    assert_eq!(
+        state.unseen_sleep,
+        [span("2026-10-08T07:00:00Z", "2026-10-08T08:00:00Z")]
+    );
+    assert_eq!(state.last_start, Some(at("2026-10-08T08:00:00Z")));
+
+    machine.clock.advance(SignedDuration::from_hours(26));
+    let state = start(at("2026-10-08T07:00:00Z"));
+    assert_eq!(
+        state.unseen_sleep,
+        [span("2026-10-08T07:00:00Z", "2026-10-08T08:00:00Z")]
+    );
+    assert_eq!(state.last_start, Some(at("2026-10-09T10:00:00Z")));
+
+    machine.clock.advance(SignedDuration::from_hours(1));
+    let state = start(at("2026-10-09T10:30:00Z"));
+    assert_eq!(
+        state.unseen_sleep,
+        [
+            span("2026-10-08T07:00:00Z", "2026-10-08T08:00:00Z"),
+            span("2026-10-09T10:30:00Z", "2026-10-09T11:00:00Z"),
+        ]
+    );
+}
+
+/// A start whose log never misses sleep, as Windows', keeps nothing in `app-state.json`.
+#[test]
+fn a_log_that_never_misses_sleep_keeps_no_start() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.recover_power_history(SYSTEM_LOG, false, |_| PowerHistoryRead::Truncated)
+        .unwrap();
+    assert!(!machine.directory().app_state_file().exists());
 }
 
 #[test]
 fn a_power_history_that_could_not_be_read_is_logged() {
     let machine = Machine::new();
     let mut host = machine.start();
-    host.recover_power_history(SYSTEM_LOG, |_| PowerHistoryRead::Truncated)
+    host.recover_power_history(SYSTEM_LOG, false, |_| PowerHistoryRead::Truncated)
         .unwrap();
     let log = machine.log();
     assert!(log.contains(r#""Level":"Warning","Event":"power_history.recovery_unavailable","Properties":{"status":"Truncated","reason":"windows-system-log-record-limit"}"#), "{log}");

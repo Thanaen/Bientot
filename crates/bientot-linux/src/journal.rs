@@ -37,13 +37,16 @@ pub struct BootReading {
 }
 
 /// The boot of `reading` when it is at or after `since`, keyed by the boot id so that a read
-/// after the wall clock moved names the same boot. Not complete when the system slept since: a
-/// suspend and its resume are missing from it.
+/// after the wall clock moved names the same boot. When the system slept since the boot, a
+/// suspend and its resume are missing from it: the boot is then all this log can tell.
 pub fn boot_boundaries(
     reading: &BootReading,
     since: Timestamp,
     record_limit: usize,
-) -> PowerBoundaries {
+) -> Result<PowerBoundaries, HistoryUnavailable> {
+    if reading.asleep > SLEEP_THRESHOLD {
+        return Err(HistoryUnavailable::SleptSince(reading.booted_at));
+    }
     let boundaries: Vec<_> = (reading.booted_at >= since)
         .then(|| PowerBoundary {
             kind: PowerBoundaryKind::Boot,
@@ -52,10 +55,10 @@ pub fn boot_boundaries(
         })
         .into_iter()
         .collect();
-    PowerBoundaries {
-        complete: reading.asleep <= SLEEP_THRESHOLD && boundaries.len() <= record_limit,
+    Ok(PowerBoundaries {
+        complete: boundaries.len() <= record_limit,
         boundaries: boundaries.into_iter().take(record_limit).collect(),
-    }
+    })
 }
 
 /// `btime` of `/proc/stat`, in seconds since the epoch.
@@ -101,12 +104,16 @@ impl<R: Fn() -> Result<BootReading, HistoryUnavailable>> PowerBoundaryLog for Bo
         BOOT_TIME_ORIGIN
     }
 
+    fn misses_sleep(&self) -> bool {
+        true
+    }
+
     fn read(
         &self,
         since: Timestamp,
         record_limit: usize,
     ) -> Result<PowerBoundaries, HistoryUnavailable> {
-        Ok(boot_boundaries(&(self.read)()?, since, record_limit))
+        boot_boundaries(&(self.read)()?, since, record_limit)
     }
 }
 
@@ -314,6 +321,10 @@ impl
 impl<J: PowerBoundaryLog, B: PowerBoundaryLog> PowerBoundaryLog for JournalOrBootTime<J, B> {
     fn origin(&self) -> &'static str {
         self.journal.origin()
+    }
+
+    fn misses_sleep(&self) -> bool {
+        self.journal.misses_sleep() || self.boot_time.misses_sleep()
     }
 
     fn read(

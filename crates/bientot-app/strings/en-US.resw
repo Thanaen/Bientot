@@ -1152,6 +1152,9 @@ Import the file you exported from Settings › Data on that PC.</value></data>
   <data name="FlyoutRebuiltReviewText.Linux" xml:space="preserve">
     <value>Your session was open before Bientôt was installed, so Bientôt cannot tell whether the screen was locked. This time counts as work for now.</value>
   </data>
+  <data name="PowerHistoryPartial.Text" xml:space="preserve">
+    <value>The computer slept between starting up and Bientôt’s launch, but it isn’t known when.</value>
+  </data>
   <data name="PluginCardMenuFormat" xml:space="preserve">
     <value>{0} card options</value>
   </data>
