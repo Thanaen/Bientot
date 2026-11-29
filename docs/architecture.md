@@ -233,7 +233,7 @@ screenshots of each pull request. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [Product specification](../specs/001-core-workday-indicator/spec.md)
 - [Data model](../specs/001-core-workday-indicator/data-model.md)
 - [Built-in activity source contract](../specs/001-core-workday-indicator/contracts/built-in-activity-source.md)
-- [Windows power history recovery](power-history-recovery.md)
+- [Power history recovery](power-history-recovery.md)
 - [Start at sign-in](startup-registration.md)
 - [Product decisions](product-decisions.md)
 - [Plugin runtime specification](../specs/003-plugin-runtime/spec.md)

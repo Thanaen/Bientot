@@ -1,4 +1,10 @@
-# Windows session history recovery
+# Session history recovery
+
+On its first start, Bientôt rebuilds how the session went that day before it
+watched it. Each platform reads its own source; the recording and the
+accounting are shared.
+
+## Windows
 
 Bientôt can read when the user's session was opened, locked, unlocked and closed
 before it started watching. The read is local and read only. It uses event XML
@@ -31,7 +37,7 @@ The reader keeps at most 4,096 records. Reaching the cap, an unreadable log or a
 malformed record returns no history at all, since a missing record could hide a
 lock between two of the others.
 
-## Recording and accounting
+### Recording and accounting
 
 On its first start, before any session state is stored, the app reads the
 history of the current workday (`LiveHost::recover_session_history`, called
@@ -66,3 +72,35 @@ account the recorded history. `bientot-windows` reads the boundaries from the
 Winlogon log (`session_history.rs`); its tests replay event XML shaped as a real
 log renders it, and the native query runs only on Windows
 (`cargo test -p bientot-windows`).
+
+## Linux
+
+Linux keeps no record of past locks: logind's `LockedHint` is a current value,
+and desktops do not log their lock screen. Bientôt reads only when the session
+opened, from the `Id` and `Timestamp` properties of the logind session. It
+finds the session as the lock watch does: by its process id, then by
+`XDG_SESSION_ID`, then as the user's display session. A Flatpak starts at
+`XDG_SESSION_ID`, since its process ids are not the host's.
+
+The opening is one logon boundary, keyed `logind-session:<Id>`, and the log
+says that locks are not recorded. The recording and the accounting are those
+above, under decision D-026:
+
+- The time from the opening to the first start counts provisionally as
+  rebuilt work, outside lunch and outside the sleep the power history
+  recorded. Each run has its own « Avant Bientôt » review, whose Linux text
+  says that Bientôt cannot tell whether the screen was locked.
+- Without a readable journal, sleep since the boot is not known, so it stays
+  inside the rebuilt time, which the user reviews.
+- A session opened before the workday rebuilds nothing, as on Windows when no
+  unlock happened that day.
+- When logind does not know the opening (`Timestamp` is 0), or no system bus
+  or session answers, nothing is rebuilt and
+  `session_history.recovery_unavailable` logs
+  `linux-session-history-unavailable`.
+
+The ledger keeps these transitions under the same `session-history:` keys and
+origin as on Windows. `bientot-linux` reads the opening
+(`session_history.rs`); `tests/session_history.rs` runs the first start with
+and without the journal, in a Flatpak and with an unknown opening, and
+accounts the day.
