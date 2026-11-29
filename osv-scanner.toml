@@ -66,3 +66,7 @@ reason = "zbus_names is unmaintained; zbus requires it"
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0372"
 reason = "zvariant_derive is unmaintained; zvariant requires it"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono is unmaintained; gpui-pre and gpui-pre-scheduler require it (still in gpui-pre 0.3.14)"
