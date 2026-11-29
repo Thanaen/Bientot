@@ -15,6 +15,7 @@ use bientot_domain::time::{Clock, TimeZoneProvider};
 use bientot_platform::lifecycle::{
     LifecycleListener, LifecycleSource, LifecycleTransition, LockReporting, SessionSnapshot,
 };
+use bientot_platform::power_history::HistoryUnavailable;
 use bientot_platform::system::InstallKind;
 use futures_lite::StreamExt;
 use futures_lite::stream::{self, Boxed};
@@ -24,6 +25,7 @@ use zbus::{Connection, MatchRule, Message, MessageStream, match_rule};
 
 use super::{SessionLookup, SessionReadings, SessionTracker, Signal};
 use crate::dbus::{BUS, BUS_PATH, call, has_owner};
+use crate::session_history::SessionOpening;
 
 const LOGIN1: &str = "org.freedesktop.login1";
 const MANAGER_PATH: &str = "/org/freedesktop/login1";
@@ -140,6 +142,34 @@ where
         };
         opened.map(|()| Box::new(watch) as Box<dyn Send>)
     }
+}
+
+/// Reads the `Id` and `Timestamp` of the session an install of `kind` finds, on a connection of
+/// its own at each call. No bus or no session reads as no source.
+pub(crate) fn opening_reader(
+    kind: InstallKind,
+) -> impl Fn() -> Result<SessionOpening, HistoryUnavailable> + Send + 'static {
+    let own = OwnSession::of_this_process(kind);
+    move || async_io::block_on(opening(&own))
+}
+
+async fn opening(own: &OwnSession) -> Result<SessionOpening, HistoryUnavailable> {
+    let system = Connection::system()
+        .await
+        .map_err(|_| HistoryUnavailable::NoSource)?;
+    let session = own
+        .resolve(&system)
+        .await
+        .map_err(|_| HistoryUnavailable::NoSource)?;
+    let failed = |error: zbus::Error| HistoryUnavailable::Failed(error.to_string());
+    Ok(SessionOpening {
+        id: property(&system, &session, SESSION, "Id")
+            .await
+            .map_err(failed)?,
+        timestamp_us: property(&system, &session, SESSION, "Timestamp")
+            .await
+            .map_err(failed)?,
+    })
 }
 
 /// Stops the logind thread when dropped.

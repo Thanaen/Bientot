@@ -15,6 +15,7 @@ pub mod logind;
 pub mod notifications;
 pub mod placement;
 pub mod process;
+pub mod session_history;
 pub mod single_instance;
 pub mod system;
 pub mod tray;
