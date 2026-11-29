@@ -36,7 +36,7 @@ jobs:
     steps:
       # Screenshots only matter when the pull request can change what the app looks like; the
       # GPUI screenshots job takes them. The Rust job runs only when a Rust file, `packaging/`
-      # (read by the tests), the Claude Code skill under `plugins/`, the plugin check scripts or
+      # (read by the tests), the Claude Code skill under `plugins/`, the check scripts or
       # this workflow changes. The Windows Rust job, the costliest minutes,
       # runs only when the app crate, the plugin host, the store's Windows-only code, the dependencies or this
       # workflow change. The Linux Rust job runs on every Rust change, with its own scripts.
@@ -57,7 +57,7 @@ jobs:
             gpui_screenshots=true
           fi
 
-          rust_files='^crates/|^packaging/|^plugins/|^scripts/(check-sample-plugins|check-plugin-skill|lint-windows|check-platform-cfg)\.sh$|^scripts/platform-cfg-allowlist\.txt$|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$'
+          rust_files='^crates/|^packaging/|^plugins/|^scripts/(check-sample-plugins|check-plugin-skill|lint-windows|check-platform-cfg|linux-metainfo)\.sh$|^scripts/platform-cfg-allowlist\.txt$|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$'
 
           rust=false
           if grep -qE "${rust_files}|^\.github/workflows/ci\.yml$" <<< "$files"; then
@@ -168,7 +168,16 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends \
             libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev clang llvm \
             xvfb openbox x11-utils xdotool sway swaybg wtype grim mesa-vulkan-drivers dbus \
-            python3-dbusmock
+            python3-dbusmock appstream desktop-file-utils
+
+      # The desktop entry and the AppStream metainfo of the Linux packages, with the releases that
+      # scripts/linux-metainfo.sh adds from the tags, as Flathub's review validates them.
+      - name: Validate the Linux desktop files
+        run: |
+          git fetch --quiet --unshallow --filter=blob:none --tags origin
+          desktop-file-validate packaging/linux/dev.bientot.Bientot.desktop
+          scripts/linux-metainfo.sh HEAD > "${RUNNER_TEMP}/dev.bientot.Bientot.metainfo.xml"
+          appstreamcli validate --no-net "${RUNNER_TEMP}/dev.bientot.Bientot.metainfo.xml"
 
       - name: Check formatting
         run: cargo fmt --all --check
