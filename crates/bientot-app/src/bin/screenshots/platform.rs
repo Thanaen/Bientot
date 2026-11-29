@@ -263,9 +263,10 @@ const LISTING: &[Scene] = &[
         group: "plugins::capture_cards",
         name: "flyout-plugin-battery",
     },
+    // Not « Général », whose startup row a Flatpak lacks until it has the Background portal.
     Scene {
         group: "settings::capture_pages",
-        name: "settings-general",
+        name: "settings-schedule",
     },
     Scene {
         group: "onboarding::capture_steps",
