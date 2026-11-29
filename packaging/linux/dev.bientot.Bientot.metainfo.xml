@@ -15,21 +15,21 @@
 
   <description>
     <p>Will you finish today’s work before the time you want to leave? Bientôt counts your working time with nothing to type, and its icon tells you at a glance whether you’re on track.</p>
-    <p xml:lang="fr">À quelle heure pourrez-vous partir aujourd’hui ? Bientôt compte votre temps de travail sans rien à saisir, et son icône vous dit d’un coup d’œil si vous êtes dans les temps.</p>
+    <p xml:lang="fr">À quelle heure pourrez-vous partir aujourd’hui ? Bientôt compte votre temps de travail sans rien saisir, et son icône vous dit d’un coup d’œil si vous êtes dans les temps.</p>
     <p>Set your hours once, then work as usual: Bientôt notices keyboard and mouse activity, session locks and sleep.</p>
-    <p xml:lang="fr">Indiquez vos horaires une fois, puis travaillez comme d’habitude : Bientôt remarque l’activité du clavier et de la souris, le verrouillage de la session et la mise en veille.</p>
+    <p xml:lang="fr">Réglez vos horaires une fois, puis travaillez normalement : Bientôt repère l’activité du clavier et de la souris, le verrouillage de la session et la mise en veille.</p>
     <ul>
-      <li>The icon in your desktop’s panel turns green, orange, red or blue with your projected departure time. On a desktop that shows no such icon, Bientôt opens in a window.</li>
-      <li xml:lang="fr">L’icône du panneau de votre bureau devient verte, orange, rouge ou bleue selon votre heure de départ prévue. Sur un bureau qui n’affiche pas ces icônes, Bientôt s’ouvre dans une fenêtre.</li>
+      <li>Bientôt’s icon turns green, orange, red or blue with your projected departure time. On a desktop that shows no icon for Bientôt, it opens in a window.</li>
+      <li xml:lang="fr">L’icône de Bientôt devient verte, orange, rouge ou bleue selon votre heure de départ prévue. Sur un bureau qui n’affiche pas d’icône pour Bientôt, il s’ouvre dans une fenêtre.</li>
       <li>One click shows the time worked, the time left and your projected departure time.</li>
       <li xml:lang="fr">Un clic affiche le temps travaillé, le temps restant et votre heure de départ prévue.</li>
       <li>Pause or finish your day, add a meeting away from the computer, or correct a recorded period.</li>
       <li xml:lang="fr">Mettez en pause ou terminez votre journée, ajoutez une réunion loin de l’ordinateur ou corrigez une période enregistrée.</li>
       <li>Review your week as timelines: extra minutes lighten the following days.</li>
-      <li xml:lang="fr">Revoyez votre semaine en frises : les minutes en plus allègent les jours suivants.</li>
+      <li xml:lang="fr">Revoyez votre semaine en frises : les minutes en plus allègent les jours suivants.</li>
       <li>Get a notification shortly before you reach your target and before your latest departure time.</li>
       <li xml:lang="fr">Recevez une notification peu avant d’atteindre votre objectif et avant votre heure limite de départ.</li>
-      <li>Extend Bientôt with optional plugins that add a card to the main panel and commands to the palette, run in a sandbox and installed only with your approval.</li>
+      <li>Extend Bientôt with optional plugins that add a card to Bientôt’s panel and commands to the palette, run in a sandbox and installed only with your approval.</li>
       <li xml:lang="fr">Complétez Bientôt avec des plugins facultatifs qui ajoutent une carte au volet et des commandes à la palette, isolés et installés seulement avec votre accord.</li>
     </ul>
     <p>Your hours stay on your computer, with no account. Bientôt never reads what you type, application names or window titles. Once a day it sends one anonymous usage signal with no identifier, which you can turn off in Settings.</p>
@@ -47,7 +47,7 @@
 
   <branding>
     <color type="primary" scheme_preference="light">#cfe3f8</color>
-    <color type="primary" scheme_preference="dark">#0b3d6e</color>
+    <color type="primary" scheme_preference="dark">#0a1f33</color>
   </branding>
 
   <supports>

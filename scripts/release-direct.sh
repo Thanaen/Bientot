@@ -170,7 +170,7 @@ else
     "$vpk" "[linux]" pack --runtime "$platform" --channel "$channel" \
         --packId Thanaen.WorkTime --packVersion "$version" --packTitle "Bientôt" --packAuthors Thanaen \
         --packDir "$pack" --mainExe bientot --icon "$staging/worktime.png" \
-        --categories "Office;Utility" --outputDir "$output"
+        --categories "Office" --outputDir "$output"
 fi
 # The sample plugin, which the Store's notes for certification (packaging/store/
 # certification-notes.txt) point testers to, and an example for anyone writing one. It runs on

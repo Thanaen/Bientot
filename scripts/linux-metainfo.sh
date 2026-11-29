@@ -4,8 +4,8 @@
 # first. Each release lists, in English then in French, the lines of the files added to
 # scripts/release-summary/ since the release before it, as release-notes.sh opens a release. A file
 # whose first line is `platforms: windows` concerns Windows alone and is left out, and so is a file
-# that names Windows or Microsoft, which a Linux text never does. A release with no line left has
-# no description.
+# that names Windows or Microsoft, which a Linux text never does. A release with no line left says
+# « Fixes and improvements. », as the Store's notes do.
 #
 #   scripts/linux-metainfo.sh <commit> > dev.bientot.Bientot.metainfo.xml
 set -euo pipefail
@@ -19,6 +19,17 @@ escape() {
     text=${text//&/\&amp;}
     text=${text//</\&lt;}
     printf '%s' "${text//>/\&gt;}"
+}
+
+# French puts a narrow no-break space before ? ! ; and :, where the summaries may have a space or
+# a no-break space.
+french() {
+    local text=$1 mark narrow=$'\xe2\x80\xaf'
+    for mark in '?' '!' ';' ':'; do
+        text=${text//" $mark"/"$narrow$mark"}
+        text=${text//$'\xc2\xa0'"$mark"/"$narrow$mark"}
+    done
+    printf '%s' "$text"
 }
 
 # The release tags in <commit>, oldest first.
@@ -36,15 +47,16 @@ release() {
         while IFS= read -r line; do
             case $line in
                 "en: "*) en+=("${line#en: }") ;;
-                "fr: "*) fr+=("${line#fr: }") ;;
+                "fr: "*) fr+=("$(french "${line#fr: }")") ;;
             esac
         done <<< "$summary"
     done < <(git log --diff-filter=A --name-only --format= "$range" -- ':/scripts/release-summary' | sort -u)
 
     date=$(git log -1 --format=%cs "$tag^{commit}")
+    # The Store's notes for a release with nothing to tell.
     if ((${#en[@]} == 0)); then
-        printf '    <release version="%s" date="%s"/>\n' "${tag#v}" "$date"
-        return
+        en=("Fixes and improvements.")
+        fr=("Corrections et améliorations.")
     fi
     printf '    <release version="%s" date="%s">\n      <description>\n        <ul>\n' "${tag#v}" "$date"
     for line in "${en[@]}"; do
