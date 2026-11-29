@@ -59,7 +59,7 @@ use gpui::{
 };
 use jiff::civil::{Weekday, time};
 
-use super::platform::{Platform, Shots};
+use super::platform::Shots;
 use super::shared::{adjust_form, demo_day, open_adjust, open_segment, read_demo_week};
 use super::{HISTORY_WEEK_MEETING, MENU_FRAMES, capture, capture_entrance};
 
@@ -779,7 +779,7 @@ pub fn capture_unseen_sleep(
     language: Language,
     output: &std::path::Path,
 ) -> anyhow::Result<()> {
-    if cx.update(|cx| cx.global::<Shots>().platform) != Platform::Linux {
+    if cx.update(|cx| !cx.global::<Shots>().platform.linux()) {
         return Ok(());
     }
     let week = read_demo_week(DemoScenario::HistoryWeek, language, &[])?;

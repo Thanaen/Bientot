@@ -26,7 +26,7 @@ use gpui::{AppContext as _, HeadlessAppContext, size};
 use jiff::civil::date;
 
 use super::fixtures::SettingsState;
-use super::platform::{Platform, Shots};
+use super::platform::Shots;
 use super::{capture, capture_entrance};
 
 pub fn capture_pages(
@@ -85,7 +85,7 @@ pub fn capture_pages(
         }
     }
     // « Diagnostic », which only Linux's backends fill.
-    if cx.update(|cx| cx.global::<Shots>().platform) == Platform::Linux {
+    if cx.update(|cx| cx.global::<Shots>().platform.linux()) {
         for state in [
             SettingsState::Diagnostic,
             SettingsState::DiagnosticUndetectable,

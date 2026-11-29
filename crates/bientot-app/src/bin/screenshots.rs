@@ -3,10 +3,11 @@
 //! language and one theme; for Linux, the tray icon on panels of several colours too.
 //!
 //! Usage: `bientot-screenshots <output directory> --french|--english --light|--dark
-//! [--platform windows|linux]`. Each scenario module's doc lists the files it writes there; a
-//! `<name>-motion-<percent>.png` is an entrance at that share of its duration. `--platform linux`
-//! takes only the scenes that differ on Linux (`screenshots/platform.rs`); Windows, the default,
-//! takes them all.
+//! [--platform windows|linux|flatpak]`. Each scenario module's doc lists the files it writes
+//! there; a `<name>-motion-<percent>.png` is an entrance at that share of its duration.
+//! `--platform linux` takes only the scenes that differ on Linux, `--platform flatpak` only the
+//! candidates for the Flatpak's metainfo (`screenshots/platform.rs`); Windows, the default, takes
+//! them all.
 //! Runs on Linux only: it needs a Vulkan driver, and CI uses Mesa's software one (lavapipe).
 
 use std::path::PathBuf;
@@ -62,7 +63,7 @@ const HISTORY_WEEK_MEETING: &str = "demo-history-week-meeting";
 const HISTORY_WEEK_MANUAL: &str = "demo-history-week-manual";
 
 const USAGE: &str = "usage: bientot-screenshots <output directory> --french|--english \
-                     --light|--dark [--platform windows|linux]";
+                     --light|--dark [--platform windows|linux|flatpak]";
 
 fn main() -> anyhow::Result<()> {
     let mut arguments = std::env::args().skip(1);

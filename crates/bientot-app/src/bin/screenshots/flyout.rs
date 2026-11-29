@@ -56,7 +56,7 @@ use gpui::{
 };
 use jiff::SignedDuration;
 
-use super::platform::{Platform, Shots};
+use super::platform::Shots;
 use super::shared::{blank_form, capture_flyout, open_flyout, working};
 use super::{MENU_FRAMES, capture, capture_entrance};
 
@@ -410,7 +410,7 @@ pub fn capture_notices(
     }
 
     // No idle backend answers: a state only Linux has, where the built-in source fails all day.
-    if cx.update(|cx| cx.global::<Shots>().platform) == Platform::Linux {
+    if cx.update(|cx| cx.global::<Shots>().platform.linux()) {
         let directory = demo::throwaway_directory();
         let day = DemoHost::open(DemoScenario::Unavailable, &directory)?.refresh(language);
         std::fs::remove_dir_all(&directory).ok();

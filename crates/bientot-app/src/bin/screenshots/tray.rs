@@ -18,7 +18,7 @@ use gpui::{
 };
 
 use super::capture;
-use super::platform::{Platform, Shots};
+use super::platform::Shots;
 
 /// The panels' colours: GNOME's two, Breeze light and dark, Mint-Y dark and light, and grey.
 const PANELS: [u32; 7] = [
@@ -43,7 +43,7 @@ pub fn capture_icons(
     _language: Language,
     output: &std::path::Path,
 ) -> anyhow::Result<()> {
-    if cx.update(|cx| cx.global::<Shots>().platform) != Platform::Linux {
+    if cx.update(|cx| !cx.global::<Shots>().platform.linux()) {
         return Ok(());
     }
     let sheet = Sheet::new()?;

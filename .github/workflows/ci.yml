@@ -252,15 +252,17 @@ jobs:
         run: cargo build --locked --profile screenshots -p bientot-app --features screenshots --bin bientot-screenshots
 
       # The four variants of each platform render at the same time; Linux takes only the scenes
-      # that differ there, under `linux/`. Each run gets its own temporary directory, because the
-      # tool keeps its demo data there under fixed names.
+      # that differ there, under `linux/`, and the Flatpak, light, the candidates for its
+      # metainfo, under `flatpak/`. Each run gets its own temporary directory, because the tool
+      # keeps its demo data there under fixed names.
       - name: Capture GPUI screenshots
         run: |
-          runs=(fr-dark fr-light en-dark en-light linux/fr-dark linux/fr-light linux/en-dark linux/en-light)
+          runs=(fr-dark fr-light en-dark en-light linux/fr-dark linux/fr-light linux/en-dark linux/en-light
+            flatpak/fr-light flatpak/en-light)
           pids=()
           for run in "${runs[@]}"; do
-            variant=${run#linux/}
-            case "$run" in linux/*) platform=linux ;; *) platform=windows ;; esac
+            variant=${run#*/}
+            case "$run" in linux/*) platform=linux ;; flatpak/*) platform=flatpak ;; *) platform=windows ;; esac
             case "$variant" in fr-*) language=--french ;; *) language=--english ;; esac
             name=${run//\//-}
             mkdir -p "${RUNNER_TEMP}/tmp-${name}"
