@@ -36,6 +36,27 @@
     <p xml:lang="fr">Vos heures restent sur votre ordinateur, sans compte. Bientôt ne lit jamais ce que vous tapez, ni le nom des applications, ni le titre des fenêtres. Une fois par jour, il envoie un signal d’utilisation anonyme, sans identifiant, que vous pouvez désactiver dans Paramètres.</p>
   </description>
 
+  <screenshots>
+    <screenshot type="default">
+      <caption>See your projected departure time at a glance</caption>
+      <caption xml:lang="fr">Voyez votre heure de départ prévue d’un coup d’œil</caption>
+      <image type="source" width="768" height="584">https://bientot.dev/screenshots/linux/en/flyout.png</image>
+      <image type="source" width="768" height="584" xml:lang="fr">https://bientot.dev/screenshots/linux/fr/flyout.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Review your week as timelines and settle open slots</caption>
+      <caption xml:lang="fr">Revoyez votre semaine en frises et réglez les créneaux</caption>
+      <image type="source" width="1960" height="1400">https://bientot.dev/screenshots/linux/en/week.png</image>
+      <image type="source" width="1960" height="1400" xml:lang="fr">https://bientot.dev/screenshots/linux/fr/week.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Adjust a slot by dragging its edges or typing times</caption>
+      <caption xml:lang="fr">Corrigez un créneau en faisant glisser ses bords</caption>
+      <image type="source" width="1960" height="1400">https://bientot.dev/screenshots/linux/en/week-correction.png</image>
+      <image type="source" width="1960" height="1400" xml:lang="fr">https://bientot.dev/screenshots/linux/fr/week-correction.png</image>
+    </screenshot>
+  </screenshots>
+
   <launchable type="desktop-id">dev.bientot.Bientot.desktop</launchable>
   <provides>
     <binary>bientot</binary>

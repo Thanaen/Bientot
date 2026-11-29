@@ -125,6 +125,14 @@ const FILES: Record<string, { url: URL; type: string; maxAge: number; immutable?
   "/analytics.js": { url: new URL("../site/analytics.js", import.meta.url), type: "text/javascript", maxAge: 3600 },
   "/og/home.png": { url: new URL("../site/og/home.png", import.meta.url), type: "image/png", maxAge: DAY },
   "/og/home-en.png": { url: new URL("../site/og/home-en.png", import.meta.url), type: "image/png", maxAge: DAY },
+  // The screenshots of the Linux metainfo, which software centres show (packaging/linux/). The metainfo
+  // of every release points at these addresses, so a new rendering replaces a file and keeps its name.
+  "/screenshots/linux/en/flyout.png": { url: new URL("../site/screenshots/linux/en/flyout.png", import.meta.url), type: "image/png", maxAge: DAY },
+  "/screenshots/linux/en/week.png": { url: new URL("../site/screenshots/linux/en/week.png", import.meta.url), type: "image/png", maxAge: DAY },
+  "/screenshots/linux/en/week-correction.png": { url: new URL("../site/screenshots/linux/en/week-correction.png", import.meta.url), type: "image/png", maxAge: DAY },
+  "/screenshots/linux/fr/flyout.png": { url: new URL("../site/screenshots/linux/fr/flyout.png", import.meta.url), type: "image/png", maxAge: DAY },
+  "/screenshots/linux/fr/week.png": { url: new URL("../site/screenshots/linux/fr/week.png", import.meta.url), type: "image/png", maxAge: DAY },
+  "/screenshots/linux/fr/week-correction.png": { url: new URL("../site/screenshots/linux/fr/week-correction.png", import.meta.url), type: "image/png", maxAge: DAY },
   // What the app is, in a few lines, for AI assistants and the search engines behind them (llmstxt.org).
   "/llms.txt": { url: new URL("../site/llms.txt", import.meta.url), type: "text/plain; charset=utf-8", maxAge: DAY },
   // The signed list of the plugins the app turns off from a distance (specs/003-plugin-runtime/contracts/revocations.md).

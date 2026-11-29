@@ -55,11 +55,11 @@ use bientot_domain::configuration::{
 use bientot_domain::intervals::UtcInterval;
 use gpui::{
     AppContext as _, HeadlessAppContext, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, PlatformInput, Point, WindowHandle, point, px, size,
+    MouseUpEvent, Pixels, PlatformInput, Point, Size, WindowHandle, point, px, size,
 };
 use jiff::civil::{Weekday, time};
 
-use super::platform::{Platform, Shots};
+use super::platform::Shots;
 use super::shared::{adjust_form, demo_day, open_adjust, open_segment, read_demo_week};
 use super::{HISTORY_WEEK_MEETING, MENU_FRAMES, capture, capture_entrance};
 
@@ -91,10 +91,10 @@ pub fn capture_weeks(
             narrow.into(),
             &output.join(format!("week-{slug}-narrow.png")),
         )?;
-        let window = cx.open_window(
-            size(token::WEEK_WINDOW_WIDTH, token::WEEK_WINDOW_HEIGHT),
-            |window, cx| cx.new(|cx| WeekView::new(Some(week), language, window, cx)),
-        )?;
+        let opening = week_size(cx);
+        let window = cx.open_window(opening, |window, cx| {
+            cx.new(|cx| WeekView::new(Some(week), language, window, cx))
+        })?;
         capture(cx, window.into(), &output.join(format!("week-{slug}.png")))?;
         if scenario == DemoScenario::HistoryWeek {
             cx.update(|cx| window.update(cx, |view, window, cx| view.open_palette(window, cx)))?;
@@ -159,6 +159,15 @@ pub fn capture_weeks(
 
 /// Where the pointer aims `offset` pixels right of the middle of the open day's segment that
 /// `matches`.
+/// The week window's size in this run's screenshots.
+fn week_size(cx: &mut HeadlessAppContext) -> Size<Pixels> {
+    let platform = cx.update(|cx| cx.global::<Shots>().platform);
+    size(
+        token::WEEK_WINDOW_WIDTH,
+        platform.window_height(token::WEEK_WINDOW_HEIGHT),
+    )
+}
+
 fn beside_segment(
     cx: &mut HeadlessAppContext,
     window: WindowHandle<WeekView>,
@@ -613,10 +622,10 @@ fn capture_ranges(
 ) -> anyhow::Result<()> {
     let open = |cx: &mut HeadlessAppContext, scenario| -> anyhow::Result<WindowHandle<WeekView>> {
         let week = read_demo_week(scenario, language, &[])?;
-        cx.open_window(
-            size(token::WEEK_WINDOW_WIDTH, token::WEEK_WINDOW_HEIGHT),
-            |window, cx| cx.new(|cx| WeekView::new(Some(week), language, window, cx)),
-        )
+        let opening = week_size(cx);
+        cx.open_window(opening, |window, cx| {
+            cx.new(|cx| WeekView::new(Some(week), language, window, cx))
+        })
     };
     let change = |cx: &mut HeadlessAppContext,
                   window: WindowHandle<WeekView>,
@@ -779,7 +788,7 @@ pub fn capture_unseen_sleep(
     language: Language,
     output: &std::path::Path,
 ) -> anyhow::Result<()> {
-    if cx.update(|cx| cx.global::<Shots>().platform) != Platform::Linux {
+    if cx.update(|cx| !cx.global::<Shots>().platform.linux()) {
         return Ok(());
     }
     let week = read_demo_week(DemoScenario::HistoryWeek, language, &[])?;

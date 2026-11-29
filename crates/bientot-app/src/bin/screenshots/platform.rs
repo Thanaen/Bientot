@@ -1,7 +1,9 @@
 //! The system the screenshots are taken for (`--platform`): what its ports answer the scenes,
 //! and which scenes show something that differs from Windows. Windows takes every scene but those
 //! of a state only Linux has, as the AppImage's row « Menu des applications »; Linux only those of
-//! [`LINUX`], which the comparison in CI puts beside their Windows twin when there is one.
+//! [`LINUX`], which the comparison in CI puts beside their Windows twin when there is one; the
+//! Flatpak only those of [`LISTING`], the screenshots of its AppStream
+//! metainfo.
 
 use std::collections::HashSet;
 
@@ -9,12 +11,15 @@ use bientot_app::chrome::Chrome;
 use bientot_app::strings::Wording;
 use bientot_platform::startup::SystemPage;
 use bientot_platform::system::InstallKind;
-use gpui::{Global, Tiling};
+use gpui::{Global, Pixels, Tiling, px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
     Windows,
+    /// Linux as an AppImage.
     Linux,
+    /// Linux as the Flatpak, whose windows the software centres show.
+    Flatpak,
 }
 
 impl Platform {
@@ -22,7 +27,16 @@ impl Platform {
         match name {
             "windows" => Some(Self::Windows),
             "linux" => Some(Self::Linux),
+            "flatpak" => Some(Self::Flatpak),
             _ => None,
+        }
+    }
+
+    /// Whether it is Linux, whatever the package.
+    pub fn linux(self) -> bool {
+        match self {
+            Self::Windows => false,
+            Self::Linux | Self::Flatpak => true,
         }
     }
 
@@ -31,7 +45,7 @@ impl Platform {
     pub fn chrome(self) -> Chrome {
         match self {
             Self::Windows => Chrome::Caption,
-            Self::Linux => Chrome::App {
+            Self::Linux | Self::Flatpak => Chrome::App {
                 tiling: Tiling::default(),
             },
         }
@@ -41,7 +55,7 @@ impl Platform {
     pub fn wording(self) -> Wording {
         match self {
             Self::Windows => Wording::Windows,
-            Self::Linux => Wording::Linux,
+            Self::Linux | Self::Flatpak => Wording::Linux,
         }
     }
 
@@ -51,34 +65,49 @@ impl Platform {
             Self::Windows => Some(SystemPage {
                 uri: "ms-settings:startupapps",
             }),
-            Self::Linux => None,
+            Self::Linux | Self::Flatpak => None,
         }
     }
 
     /// How its `SystemInfo` says the app was installed: an AppImage on Linux, whose « Paramètres »
-    /// keep the update setting the screenshots show and add « Menu des applications »; nothing on
-    /// Windows.
+    /// keep the update setting the screenshots show and add « Menu des applications »; the
+    /// Flatpak, which has neither; nothing on Windows.
     pub fn install_kind(self) -> Option<InstallKind> {
         match self {
             Self::Windows => None,
             Self::Linux => Some(InstallKind::AppImage),
+            Self::Flatpak => Some(InstallKind::Flatpak),
+        }
+    }
+
+    /// How high it shows a window `height` high: the Flatpak, whose scenes software centres show,
+    /// no higher than [`LISTING_HEIGHT`].
+    pub fn window_height(self, height: Pixels) -> Pixels {
+        match self {
+            Self::Flatpak if height > LISTING_HEIGHT => LISTING_HEIGHT,
+            Self::Windows | Self::Linux | Self::Flatpak => height,
+        }
+    }
+
+    /// The scenes it takes, or `None` for every scene.
+    fn scenes(self) -> Option<&'static [Scene]> {
+        match self {
+            Self::Windows => None,
+            Self::Linux => Some(LINUX),
+            Self::Flatpak => Some(LISTING),
         }
     }
 
     /// Whether it takes a scene of `group`, a name of `SCENES`.
     pub fn takes_group(self, group: &str) -> bool {
-        match self {
-            Self::Windows => true,
-            Self::Linux => LINUX.iter().any(|scene| scene.group == group),
-        }
+        self.scenes()
+            .is_none_or(|scenes| scenes.iter().any(|scene| scene.group == group))
     }
 
     /// Whether its set holds the screenshot `name`, a file name without `.png`.
     fn takes(self, name: &str) -> bool {
-        match self {
-            Self::Windows => true,
-            Self::Linux => LINUX.iter().any(|scene| scene.name == name),
-        }
+        self.scenes()
+            .is_none_or(|scenes| scenes.iter().any(|scene| scene.name == name))
     }
 }
 
@@ -216,6 +245,27 @@ const LINUX: &[Scene] = &[
     },
 ];
 
+/// The highest window in a screenshot of the Flatpak's metainfo: Flathub's quality guidelines ask
+/// for 1000 × 700 at most, so that the text stays legible once a software centre scales it down.
+const LISTING_HEIGHT: Pixels = px(700.);
+
+/// The screenshots of the Flatpak's metainfo, which the software centres show, in its order: the
+/// app's main windows in a state that tells what it does, as the Flatpak shows them.
+const LISTING: &[Scene] = &[
+    Scene {
+        group: "flyout::capture_notices",
+        name: "flyout-frame-drawn",
+    },
+    Scene {
+        group: "week::capture_weeks",
+        name: "week-history-week",
+    },
+    Scene {
+        group: "week::capture_weeks",
+        name: "week-range-work",
+    },
+];
+
 /// The screenshots of one run: its platform, and the scenes taken so far.
 pub struct Shots {
     pub platform: Platform,
@@ -241,15 +291,15 @@ impl Shots {
         takes
     }
 
-    /// The scenes of Linux that no capture took: renamed or gone since [`LINUX`] named them.
+    /// The scenes of its list that no capture took: renamed or gone since [`LINUX`] or
+    /// [`LISTING`] named them.
     pub fn missed(&self) -> Vec<&'static str> {
-        match self.platform {
-            Platform::Windows => Vec::new(),
-            Platform::Linux => LINUX
-                .iter()
-                .map(|scene| scene.name)
-                .filter(|name| !self.taken.contains(*name))
-                .collect(),
-        }
+        self.platform
+            .scenes()
+            .unwrap_or_default()
+            .iter()
+            .map(|scene| scene.name)
+            .filter(|name| !self.taken.contains(*name))
+            .collect()
     }
 }
