@@ -546,6 +546,7 @@ fn an_incomplete_history_clears_only_the_old_anchor_and_keeps_an_in_window_lock(
     for incomplete in [
         PowerHistoryRead::Unavailable(PowerHistoryUnavailable::LogUnavailable),
         PowerHistoryRead::Truncated,
+        PowerHistoryRead::SleepUnknown { since: at(-2) },
     ] {
         let database = Database::new();
         let clock = now();
@@ -800,6 +801,14 @@ fn a_reason_names_the_log_a_read_failed_on_or_the_history_that_failed_to_record(
         Some("linux-boot-time-record-limit")
     );
     assert_eq!(
+        PowerHistoryRead::SleepUnknown {
+            since: Timestamp::UNIX_EPOCH
+        }
+        .reason(plain)
+        .as_deref(),
+        Some("linux-boot-time-sleep-unknown")
+    );
+    assert_eq!(
         PowerHistoryRead::Unavailable(PowerHistoryUnavailable::LogUnavailable)
             .reason(SYSTEM_LOG)
             .as_deref(),
@@ -814,5 +823,26 @@ fn a_reason_names_the_log_a_read_failed_on_or_the_history_that_failed_to_record(
     assert_eq!(
         PowerHistoryRead::Complete(PowerHistory::default()).reason(plain),
         None
+    );
+}
+
+struct SleptLog;
+
+impl PowerBoundaryLog for SleptLog {
+    fn origin(&self) -> &'static str {
+        "linux-boot-time"
+    }
+
+    fn read(&self, _: Timestamp, _: usize) -> Result<PowerBoundaries, HistoryUnavailable> {
+        Err(HistoryUnavailable::SleptSince(at(-2)))
+    }
+}
+
+#[test]
+fn a_log_that_knows_only_that_the_system_slept_reads_as_a_sleep_unknown_since() {
+    let window = UtcInterval::new(at(0), at(24)).unwrap();
+    assert_eq!(
+        PowerHistoryReader::new(SleptLog, RECORD_LIMIT).read(window),
+        PowerHistoryRead::SleepUnknown { since: at(-2) }
     );
 }

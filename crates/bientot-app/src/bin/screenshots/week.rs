@@ -32,6 +32,9 @@
 //!   `-tooltip` with the pointer on Friday's, `-bubble` with Thursday's absence open;
 //!   `-tooltip-merged` with the pointer on the one bracket of two appointments whose hours
 //!   overlap on Friday.
+//! - `week-unseen-sleep-bubble.png`, Linux only: the bubble of Wednesday's gap in the history
+//!   week when the computer slept at unknown instants from 07:00 to after it, with the note
+//!   that says so (D-026).
 
 use std::time::Duration;
 
@@ -49,12 +52,14 @@ use bientot_domain::accounting::AdjustmentId;
 use bientot_domain::configuration::{
     AppointmentProposal, Occurrence, RecurringAppointment, Settings,
 };
+use bientot_domain::intervals::UtcInterval;
 use gpui::{
     AppContext as _, HeadlessAppContext, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, PlatformInput, Point, WindowHandle, point, px, size,
 };
 use jiff::civil::{Weekday, time};
 
+use super::platform::{Platform, Shots};
 use super::shared::{adjust_form, demo_day, open_adjust, open_segment, read_demo_week};
 use super::{HISTORY_WEEK_MEETING, MENU_FRAMES, capture, capture_entrance};
 
@@ -765,4 +770,40 @@ fn capture_declarations(
         }
     }
     Ok(())
+}
+
+/// Wednesday's gap in the history week, within a span the computer slept in at instants no log
+/// could tell: a state only Linux reaches, without a readable journal.
+pub fn capture_unseen_sleep(
+    cx: &mut HeadlessAppContext,
+    language: Language,
+    output: &std::path::Path,
+) -> anyhow::Result<()> {
+    if cx.update(|cx| cx.global::<Shots>().platform) != Platform::Linux {
+        return Ok(());
+    }
+    let week = read_demo_week(DemoScenario::HistoryWeek, language, &[])?;
+    let gap = week
+        .days
+        .iter()
+        .filter(|day| day.date == demo_day(2))
+        .flat_map(|day| &day.segments)
+        .find(|segment| segment.kind == SegmentKind::Gap && segment.needs_action)
+        .context("the history week draws Wednesday's gap")?
+        .interval;
+    let booted = gap.start() - jiff::SignedDuration::from_hours(7);
+    let span = UtcInterval::new(booted, gap.end() + jiff::SignedDuration::from_mins(5))?;
+    let week = week.with_unseen_sleep(&[span]);
+    let window = cx.open_window(
+        size(token::WEEK_WINDOW_WIDTH, token::WEEK_WINDOW_HEIGHT),
+        |window, cx| cx.new(|cx| WeekView::new(Some(week), language, window, cx)),
+    )?;
+    open_segment(cx, window, "Wednesday's gap", |segment| {
+        segment.kind == SegmentKind::Gap && segment.interval == gap
+    })?;
+    capture(
+        cx,
+        window.into(),
+        &output.join("week-unseen-sleep-bubble.png"),
+    )
 }

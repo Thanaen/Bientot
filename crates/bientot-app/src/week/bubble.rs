@@ -352,6 +352,15 @@ impl Bubble {
             ),
             _ => language.text(key).to_owned(),
         }));
+        // What the range is comes after why an answer is not offered: a gap within a span the
+        // computer slept in, at instants Bientôt could not know.
+        let slept_unseen = pieces.iter().any(|(segment, piece)| {
+            segment.kind == SegmentKind::Gap
+                && day.unseen_sleep.iter().any(|span| span.overlaps(*piece))
+        });
+        if slept_unseen {
+            notes.push(language.text(Key::PowerHistoryPartialText).to_owned());
+        }
         // The notes say why a range that takes no answer has nothing to drag.
         let fixed = anchor.is_some() && !actions.iter().any(|action| action.enabled);
         let hint = (!fixed).then(|| language.text(Key::HistoryRangeDragHint));

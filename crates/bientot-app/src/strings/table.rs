@@ -433,6 +433,7 @@ pub enum Key {
     PluginConsentVersionFormat,
     PluginsPausedText,
     PluginsResume,
+    PowerHistoryPartialText,
     RebuiltReviewName,
     SettingsAboutGroup,
     SettingsAccountingNavContent,
@@ -900,7 +901,7 @@ pub enum Key {
     WorkdayTooltipNoTargetFormat,
 }
 
-pub(super) static ENTRIES: [Entry; 892] = [
+pub(super) static ENTRIES: [Entry; 893] = [
     Entry { name: "ActivitySourceSwitchFailed", fr: "Impossible de passer à la détection intégrée. Vérifiez l’accès au disque et réessayez.", en: "Couldn’t switch to built-in detection. Check disk access and try again.", linux: None },
     Entry { name: "ActivityUndetectable.Action", fr: "Déclarer du temps", en: "Log time", linux: None },
     Entry { name: "ActivityUndetectable.ForecastPaused", fr: "Pas de prévision sans détection de l’activité", en: "No forecast without activity detection", linux: None },
@@ -1328,6 +1329,7 @@ pub(super) static ENTRIES: [Entry; 892] = [
     Entry { name: "PluginConsentVersionFormat", fr: "Version {0}", en: "Version {0}", linux: None },
     Entry { name: "PluginsPausedText", fr: "Plugins désactivés\u{a0}: Bientôt s’est fermé de façon inattendue deux fois de suite en démarrant avec eux.", en: "Plugins are off: Bientôt closed unexpectedly twice in a row while starting\u{a0}with\u{a0}them.", linux: None },
     Entry { name: "PluginsResume", fr: "Réactiver les plugins", en: "Turn plugins back on", linux: None },
+    Entry { name: "PowerHistoryPartial.Text", fr: "L’ordinateur a été en veille entre son démarrage et le lancement de Bientôt, sans qu’on sache quand.", en: "The computer slept between starting up and Bientôt’s launch, but it isn’t known when.", linux: None },
     Entry { name: "RebuiltReviewName", fr: "Avant Bientôt", en: "Time before Bientôt", linux: None },
     Entry { name: "SettingsAboutGroup", fr: "À propos", en: "About", linux: None },
     Entry { name: "SettingsAccountingNav.Content", fr: "Comptabilisation", en: "Accounting", linux: None },

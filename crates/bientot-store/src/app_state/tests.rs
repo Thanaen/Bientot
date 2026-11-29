@@ -281,3 +281,101 @@ fn updates_from_two_threads_all_survive() {
     assert_eq!(closed.counts.len(), 50);
     assert_eq!(closed.offers.len(), 50);
 }
+
+fn instant(text: &str) -> Timestamp {
+    text.parse().unwrap()
+}
+
+fn span(since: &str, until: &str) -> UtcInterval {
+    UtcInterval::new(instant(since), instant(until)).unwrap()
+}
+
+#[test]
+fn an_unseen_sleep_is_written_once_noted_and_read_back() {
+    let directory = TempDir::new().unwrap();
+    let store = store(&directory);
+    let mut state = AppState::default();
+    state.note_unseen_sleep(
+        instant("2026-11-30T07:50:00Z"),
+        instant("2026-11-30T14:05:00Z"),
+    );
+
+    store.save(&state).unwrap();
+
+    // Whether serde_json keeps the keys in order depends on the features the build unifies.
+    let written: Value = serde_json::from_slice(&fs::read(store.path()).unwrap()).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({
+            "usagePingLastSent": null,
+            "unseenSleep": [{"since": "2026-11-30T07:50:00Z", "until": "2026-11-30T14:05:00Z"}],
+        })
+    );
+    assert_eq!(store.load().unwrap(), state);
+}
+
+#[test]
+fn a_later_start_in_the_same_boot_stretches_its_span_and_an_earlier_one_does_not() {
+    let mut state = AppState::default();
+    state.note_unseen_sleep(
+        instant("2026-11-30T07:50:00Z"),
+        instant("2026-11-30T14:05:00Z"),
+    );
+    state.note_unseen_sleep(
+        instant("2026-11-30T07:50:00Z"),
+        instant("2026-11-30T16:00:00Z"),
+    );
+    state.note_unseen_sleep(
+        instant("2026-11-30T07:50:00Z"),
+        instant("2026-11-30T15:00:00Z"),
+    );
+
+    assert_eq!(
+        state.unseen_sleep,
+        [span("2026-11-30T07:50:00Z", "2026-11-30T16:00:00Z")]
+    );
+}
+
+#[test]
+fn only_the_latest_unseen_sleeps_are_kept_oldest_first() {
+    let mut state = AppState::default();
+    for day in (1..=20).rev() {
+        state.note_unseen_sleep(
+            instant(&format!("2026-11-{day:02}T08:00:00Z")),
+            instant(&format!("2026-11-{day:02}T09:00:00Z")),
+        );
+    }
+
+    assert_eq!(state.unseen_sleep.len(), UNSEEN_SLEEP_LIMIT);
+    assert_eq!(
+        state.unseen_sleep.first(),
+        Some(&span("2026-11-05T08:00:00Z", "2026-11-05T09:00:00Z"))
+    );
+    assert_eq!(
+        state.unseen_sleep.last(),
+        Some(&span("2026-11-20T08:00:00Z", "2026-11-20T09:00:00Z"))
+    );
+}
+
+#[test]
+fn an_unseen_sleep_out_of_order_is_left_out() {
+    let mut state = AppState::default();
+    state.note_unseen_sleep(
+        instant("2026-11-30T14:05:00Z"),
+        instant("2026-11-30T07:50:00Z"),
+    );
+    assert_eq!(state.unseen_sleep, []);
+
+    let directory = TempDir::new().unwrap();
+    let store = store(&directory);
+    fs::write(
+        store.path(),
+        r#"{"unseenSleep": [{"since": "2026-11-30T14:05:00Z", "until": "2026-11-30T07:50:00Z"},
+            {"since": "x"}, 3, {"since": "2026-11-30T07:50:00Z", "until": "2026-11-30T14:05:00Z"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        store.load().unwrap().unseen_sleep,
+        [span("2026-11-30T07:50:00Z", "2026-11-30T14:05:00Z")]
+    );
+}

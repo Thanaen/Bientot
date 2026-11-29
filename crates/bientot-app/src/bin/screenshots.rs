@@ -137,7 +137,7 @@ fn close_windows(cx: &mut HeadlessAppContext) -> anyhow::Result<()> {
 type Scenes = fn(&mut HeadlessAppContext, Language, &std::path::Path) -> anyhow::Result<()>;
 
 /// Every group of scenes, by the name `screenshots/platform.rs` gives it, in the order taken.
-const SCENES: [(&str, Scenes); 22] = [
+const SCENES: [(&str, Scenes); 23] = [
     ("flyout::capture_scenarios", flyout::capture_scenarios),
     ("saturday::capture_day_off", saturday::capture_day_off),
     (
@@ -165,6 +165,7 @@ const SCENES: [(&str, Scenes); 22] = [
     ("flyout::capture_palette", flyout::capture_palette),
     ("plugins::capture_cards", plugins::capture_cards),
     ("week::capture_weeks", week::capture_weeks),
+    ("week::capture_unseen_sleep", week::capture_unseen_sleep),
     ("details::capture_details", details::capture_details),
     ("adjust::capture_states", adjust::capture_states),
     ("adjust::capture_declare_work", adjust::capture_declare_work),

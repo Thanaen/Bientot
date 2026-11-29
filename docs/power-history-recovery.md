@@ -73,13 +73,19 @@ an older systemd prints instead of JSON read the boot time instead:
 - `btime` in `/proc/stat` gives one boot boundary, keyed `boot:<boot_id>`, so
   old session knowledge is cleared without inventing powered-off time.
 - When `CLOCK_BOOTTIME` and `CLOCK_MONOTONIC` differ by more than five seconds,
-  the computer slept since the boot at instants nothing records. The read is
-  then incomplete: it records no boundary, and the time stays unknown and can
-  be declared by hand.
+  the computer slept since the boot at instants nothing records. The read then
+  records no boundary, and the time stays unknown and can be declared by hand.
+  Bientôt keeps the span from the boot to this start in `app-state.json`
+  (`unseenSleep`, the latest 16; a later start in the same boot stretches its
+  span). The bubble of a gap within that span, in the week, says first that
+  the computer slept between its start and Bientôt's launch at instants that
+  are not known.
 
 A Flatpak holds no journal in its sandbox and reads the boot time alone. A read
 that fails or stops short logs `power_history.recovery_unavailable` with a
 reason that names `linux-power-history`, or `linux-boot-time` in a Flatpak.
+A sleep the boot time cannot place logs the status `SleepUnknown` and the
+reason `<name>-sleep-unknown`, apart from `<name>-record-limit`.
 
 `bientot-linux` reads the journal (`journal.rs`, `journal/journalctl.rs`). Its
 tests replay output laid out as journald 255 writes it, and the native read

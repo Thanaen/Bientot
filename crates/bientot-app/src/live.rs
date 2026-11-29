@@ -224,6 +224,8 @@ pub struct LiveHost<'a> {
     closed: ClosedCallouts,
     /// The user closed the notice of window mode, kept in `app-state.json` (FR-012).
     window_mode_notice_dismissed: bool,
+    /// The spans of `app-state.json` in which the computer slept at unknown instants.
+    unseen_sleep: Vec<UtcInterval>,
     /// The automatic counts whose save failed, not retried before WorkTime starts again.
     failed_counts: HashSet<AdjustmentId>,
     /// The earlier days of the week read for automatic counts, by the stored summary they had.
@@ -338,6 +340,7 @@ impl<'a> LiveHost<'a> {
             recalculated_on: None,
             closed: ClosedCallouts::default(),
             window_mode_notice_dismissed: false,
+            unseen_sleep: Vec::new(),
             failed_counts: HashSet::new(),
             scanned_days: HashMap::new(),
             gains: ledger::GainsCache::default(),
@@ -354,6 +357,7 @@ impl<'a> LiveHost<'a> {
             Ok(state) => {
                 self.closed = state.closed_callouts;
                 self.window_mode_notice_dismissed = state.window_mode_notice_dismissed;
+                self.unseen_sleep = state.unseen_sleep;
             }
             Err(error) => self.log(
                 DiagnosticLogLevel::Warning,
@@ -519,9 +523,13 @@ impl<'a> LiveHost<'a> {
             PowerHistoryRecovery::READ_TIMEOUT,
         )
         .recover(&window, read)?;
+        if let PowerHistoryRead::SleepUnknown { since } = history {
+            self.note_unseen_sleep(since);
+        }
         if let Some(reason) = history.reason(names) {
             let status = match history {
                 PowerHistoryRead::Truncated => "Truncated",
+                PowerHistoryRead::SleepUnknown { .. } => "SleepUnknown",
                 _ => "Unavailable",
             };
             self.log(
@@ -534,6 +542,21 @@ impl<'a> LiveHost<'a> {
             );
         }
         Ok(())
+    }
+
+    /// Keeps that the computer slept at unknown instants from `since` to now, for the week to say
+    /// on the gaps of that span (D-026).
+    fn note_unseen_sleep(&mut self, since: Timestamp) {
+        let now = self.clock.now();
+        let mut noted = Vec::new();
+        let saved = self.app_state.update(|state| {
+            state.note_unseen_sleep(since, now);
+            noted.clone_from(&state.unseen_sleep);
+        });
+        match saved {
+            Ok(()) => self.unseen_sleep = noted,
+            Err(error) => log_failure(&mut self.logger, "app_state.save_failed", &error),
+        }
     }
 
     /// On the first start only, before any session state is recorded, records the session
@@ -1084,6 +1107,7 @@ impl<'a> LiveHost<'a> {
                 self.zones,
                 &self.gains,
             )
+            .map(|week| week.with_unseen_sleep(&self.unseen_sleep))
         })
     }
 

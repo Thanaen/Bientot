@@ -212,7 +212,8 @@ impl<L: SessionBoundaryLog> SessionHistoryReader<L> {
             Err(
                 HistoryUnavailable::AccessDenied
                 | HistoryUnavailable::NoSource
-                | HistoryUnavailable::Failed(_),
+                | HistoryUnavailable::Failed(_)
+                | HistoryUnavailable::SleptSince(_),
             ) => {
                 return SessionHistoryRead::Unavailable(SessionHistoryUnavailable::LogUnavailable);
             }

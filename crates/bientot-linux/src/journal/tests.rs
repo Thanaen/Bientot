@@ -96,10 +96,9 @@ fn up_to_five_seconds_between_the_clocks_is_drift_and_more_is_a_sleep_it_cannot_
     );
     assert_eq!(
         log(Duration::from_millis(5001)).read(Timestamp::MIN, 4096),
-        Ok(PowerBoundaries {
-            boundaries: vec![boot()],
-            complete: false,
-        })
+        Err(HistoryUnavailable::SleptSince(
+            "2026-11-28T07:20:00Z".parse().unwrap()
+        ))
     );
 }
 

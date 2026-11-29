@@ -1572,3 +1572,63 @@ fn escape_closes_the_loupe() {
     assert_eq!(state.loupe(), None);
     assert!(!state.close_bubble());
 }
+
+/// The history week, Wednesday's computer asleep at unknown instants from 07:00 to `until`.
+fn slept_unseen_until(until: &str) -> WeekState {
+    let (mut demo, _) = Demo::open(DemoScenario::HistoryWeek);
+    let timeline = demo
+        .read()
+        .with_unseen_sleep(&[interval("2026-09-02T07:00:00Z", until)]);
+    WeekState::new(timeline, Language::French)
+}
+
+/// A gap within the span the computer slept in, at instants Bientôt could not know, says so
+/// first (D-026).
+#[test]
+fn a_gap_the_computer_slept_in_unseen_says_so() {
+    let mut state = slept_unseen_until("2026-09-02T14:10:00Z");
+    state.open(wednesday_segment(&state, 3));
+
+    assert_eq!(
+        state.bubble().unwrap().notes,
+        [Language::French.text(Key::PowerHistoryPartialText)]
+    );
+}
+
+/// The note comes before the lock's, which says what the answer does too; work alone within
+/// the span takes no note.
+#[test]
+fn the_unseen_sleep_note_comes_before_the_lock_note() {
+    let mut state = slept_unseen_until("2026-09-02T14:10:00Z");
+    state.open(wednesday_segment(&state, 2));
+    assert_eq!(state.bubble().unwrap().notes, Vec::<String>::new());
+
+    state.extend(Edge::End);
+    state.nudge(Edge::Start, -1);
+    let bubble = state.bubble().unwrap();
+    assert_eq!(bubble.title, "10:00–14:15");
+    assert_eq!(
+        bubble.notes,
+        [
+            Language::French.text(Key::PowerHistoryPartialText),
+            Language::French.text(Key::HistoryRangeLockNote),
+        ]
+    );
+}
+
+/// A gap after the span, and the days the span does not reach, take no note.
+#[test]
+fn a_gap_outside_the_unseen_sleep_takes_no_note() {
+    let mut state = slept_unseen_until("2026-09-02T13:00:00Z");
+    state.open(wednesday_segment(&state, 3));
+
+    assert_eq!(state.bubble().unwrap().notes, Vec::<String>::new());
+    let reached: Vec<_> = state
+        .timeline
+        .days
+        .iter()
+        .filter(|day| !day.unseen_sleep.is_empty())
+        .map(|day| day.date)
+        .collect();
+    assert_eq!(reached, [date(9, 2)]);
+}

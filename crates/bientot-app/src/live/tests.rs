@@ -386,6 +386,42 @@ fn a_linux_power_history_names_its_own_log() {
     assert!(log.contains(r#""Event":"power_history.recovery_unavailable","Properties":{"status":"Truncated","reason":"linux-boot-time-record-limit"}"#), "{log}");
 }
 
+/// The boot time says the computer slept since 07:00 at instants it cannot tell: the span to
+/// this start is kept for the week, and a later start in the same boot stretches it (D-026).
+#[test]
+fn a_sleep_the_boot_time_cannot_place_is_kept_up_to_the_start() {
+    let machine = Machine::new();
+    let boot_time = HistoryNames {
+        log: "linux-boot-time",
+        history: "linux-boot-time",
+    };
+    let booted = "2026-10-08T07:00:00Z".parse().unwrap();
+    let span = |until: &str| UtcInterval::new(booted, until.parse().unwrap()).unwrap();
+    let mut host = machine.start();
+    host.recover_power_history(boot_time, move |_| PowerHistoryRead::SleepUnknown {
+        since: booted,
+    })
+    .unwrap();
+    let log = machine.log();
+    assert!(log.contains(r#""Event":"power_history.recovery_unavailable","Properties":{"status":"SleepUnknown","reason":"linux-boot-time-sleep-unknown"}"#), "{log}");
+    assert_eq!(
+        host.app_state().load().unwrap().unseen_sleep,
+        [span("2026-10-08T08:00:00Z")]
+    );
+    drop(host);
+
+    machine.clock.advance(SignedDuration::from_hours(2));
+    let mut host = machine.start();
+    host.recover_power_history(boot_time, move |_| PowerHistoryRead::SleepUnknown {
+        since: booted,
+    })
+    .unwrap();
+    assert_eq!(
+        host.app_state().load().unwrap().unseen_sleep,
+        [span("2026-10-08T10:00:00Z")]
+    );
+}
+
 #[test]
 fn a_power_history_that_could_not_be_read_is_logged() {
     let machine = Machine::new();

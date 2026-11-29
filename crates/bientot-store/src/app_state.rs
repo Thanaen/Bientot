@@ -1,12 +1,15 @@
 //! `app-state.json`: what WorkTime remembers between launches that is not a setting: the local
 //! date of the last usage signal the service recorded, the flyout callouts the user closed
-//! today, and whether the user closed the notice of window mode. The .NET app has no such file.
+//! today, whether the user closed the notice of window mode, and when the computer slept at
+//! instants Bientôt could not read. The .NET app has no such file.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use bientot_domain::intervals::UtcInterval;
+use jiff::Timestamp;
 use jiff::civil::Date;
 use serde_json::{Map, Value};
 
@@ -15,6 +18,10 @@ use crate::file;
 const USAGE_PING_LAST_SENT: &str = "usagePingLastSent";
 const CLOSED_CALLOUTS: &str = "closedCallouts";
 const WINDOW_MODE_NOTICE_DISMISSED: &str = "windowModeNoticeDismissed";
+const UNSEEN_SLEEP: &str = "unseenSleep";
+
+/// The most spans of [`AppState::unseen_sleep`] kept, the latest.
+pub const UNSEEN_SLEEP_LIMIT: usize = 16;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AppState {
@@ -25,6 +32,33 @@ pub struct AppState {
     /// without a tray (FR-012). Written only once true, so that Windows, which never sets it,
     /// writes the file it always wrote and keeps the key it reads.
     pub window_mode_notice_dismissed: bool,
+    /// Each span from a boot to the latest start of Bientôt in it, when the computer slept
+    /// meanwhile at instants no log could tell (Linux without a readable journal, D-026),
+    /// oldest first. Written only when not empty, so that Windows keeps the file it wrote.
+    pub unseen_sleep: Vec<UtcInterval>,
+}
+
+impl AppState {
+    /// The computer slept at unknown instants between `since`, its boot, and `until`, a start of
+    /// Bientôt. A later start in the same boot stretches the span the first one kept; only the
+    /// latest [`UNSEEN_SLEEP_LIMIT`] spans are kept.
+    pub fn note_unseen_sleep(&mut self, since: Timestamp, until: Timestamp) {
+        let Ok(span) = UtcInterval::new(since, until) else {
+            return;
+        };
+        match self
+            .unseen_sleep
+            .iter_mut()
+            .find(|known| known.start() == since)
+        {
+            Some(known) if known.end() < until => *known = span,
+            Some(_) => {}
+            None => self.unseen_sleep.push(span),
+        }
+        self.unseen_sleep.sort_by_key(|span| span.start());
+        let extra = self.unseen_sleep.len().saturating_sub(UNSEEN_SLEEP_LIMIT);
+        self.unseen_sleep.drain(..extra);
+    }
 }
 
 /// The callouts of the flyout the user closed on `date`: the automatic counts by their
@@ -154,6 +188,19 @@ impl AppStateStore {
         if state.window_mode_notice_dismissed {
             object.insert(WINDOW_MODE_NOTICE_DISMISSED.to_owned(), Value::Bool(true));
         }
+        if !state.unseen_sleep.is_empty() {
+            let spans: Vec<Value> = state
+                .unseen_sleep
+                .iter()
+                .map(|span| {
+                    serde_json::json!({
+                        "since": span.start().to_string(),
+                        "until": span.end().to_string(),
+                    })
+                })
+                .collect();
+            object.insert(UNSEEN_SLEEP.to_owned(), Value::Array(spans));
+        }
         let mut text = serde_json::to_string_pretty(&Value::Object(object))?;
         text.push('\n');
         file::replace(&self.path, text.as_bytes())
@@ -173,7 +220,18 @@ fn parse(bytes: &[u8]) -> Option<AppState> {
             .get(WINDOW_MODE_NOTICE_DISMISSED)
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        unseen_sleep: object
+            .get(UNSEEN_SLEEP)
+            .and_then(Value::as_array)
+            .map(|spans| spans.iter().filter_map(unseen_span).collect())
+            .unwrap_or_default(),
     })
+}
+
+/// A span of `unseenSleep`; one that does not hold two instants in order is left out.
+fn unseen_span(value: &Value) -> Option<UtcInterval> {
+    let instant = |key: &str| value.get(key)?.as_str()?.parse::<Timestamp>().ok();
+    UtcInterval::new(instant("since")?, instant("until")?).ok()
 }
 
 fn date(value: &Value) -> Option<Date> {
