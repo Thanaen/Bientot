@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Bientôt
+GenericName=Working Time Tracker
+GenericName[fr]=Suivi du temps de travail
+Comment=Know at a glance whether you’ll leave on time
+Comment[fr]=Sachez d’un coup d’œil si vous partirez à l’heure
+Exec=bientot
+Icon=dev.bientot.Bientot
+Terminal=false
+Categories=Office;
+Keywords=work hours;workday;departure time;overtime;timesheet;work schedule;clock in;
+Keywords[fr]=heures de travail;journée de travail;horaires;heure de départ;heures supplémentaires;pointage;badgeuse;
+StartupWMClass=dev.bientot.Bientot
+X-GNOME-UsesNotifications=true

@@ -129,7 +129,7 @@ fn desktop_file(appimage: &str) -> String {
     let try_exec = escape_value(appimage);
     format!(
         "[Desktop Entry]\nType=Application\nName=Bientôt\nExec={exec}\nTryExec={try_exec}\n\
-         Icon={APP_ID}\nCategories=Office;Utility;\nStartupWMClass={APP_ID}\n"
+         Icon={APP_ID}\nCategories=Office;\nStartupWMClass={APP_ID}\n"
     )
 }
 

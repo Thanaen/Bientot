@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- scripts/linux-metainfo.sh fills <releases/> from the release tags and scripts/release-summary/. -->
+<component type="desktop-application">
+  <id>dev.bientot.Bientot</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>Bientôt</name>
+  <summary>Know when your workday ends</summary>
+  <summary xml:lang="fr">Sachez quand finit votre journée</summary>
+
+  <developer id="dev.bientot">
+    <name>Thanaen</name>
+  </developer>
+
+  <description>
+    <p>Will you finish today’s work before the time you want to leave? Bientôt counts your working time with nothing to type, and its icon tells you at a glance whether you’re on track.</p>
+    <p xml:lang="fr">À quelle heure pourrez-vous partir aujourd’hui ? Bientôt compte votre temps de travail sans rien saisir, et son icône vous dit d’un coup d’œil si vous êtes dans les temps.</p>
+    <p>Set your hours once, then work as usual: Bientôt notices keyboard and mouse activity, session locks and sleep.</p>
+    <p xml:lang="fr">Réglez vos horaires une fois, puis travaillez normalement : Bientôt repère l’activité du clavier et de la souris, le verrouillage de la session et la mise en veille.</p>
+    <ul>
+      <li>Bientôt’s icon turns green, orange, red or blue with your projected departure time. On a desktop that shows no icon for Bientôt, it opens in a window.</li>
+      <li xml:lang="fr">L’icône de Bientôt devient verte, orange, rouge ou bleue selon votre heure de départ prévue. Sur un bureau qui n’affiche pas d’icône pour Bientôt, il s’ouvre dans une fenêtre.</li>
+      <li>One click shows the time worked, the time left and your projected departure time.</li>
+      <li xml:lang="fr">Un clic affiche le temps travaillé, le temps restant et votre heure de départ prévue.</li>
+      <li>Pause or finish your day, add a meeting away from the computer, or correct a recorded period.</li>
+      <li xml:lang="fr">Mettez en pause ou terminez votre journée, ajoutez une réunion loin de l’ordinateur ou corrigez une période enregistrée.</li>
+      <li>Review your week as timelines: extra minutes lighten the following days.</li>
+      <li xml:lang="fr">Revoyez votre semaine en frises : les minutes en plus allègent les jours suivants.</li>
+      <li>Get a notification shortly before you reach your target and before your latest departure time.</li>
+      <li xml:lang="fr">Recevez une notification peu avant d’atteindre votre objectif et avant votre heure limite de départ.</li>
+      <li>Extend Bientôt with optional plugins that add a card to its panel and commands to the palette, run in a sandbox and installed only with your approval.</li>
+      <li xml:lang="fr">Complétez Bientôt avec des plugins facultatifs qui ajoutent une carte au volet et des commandes à la palette, isolés et installés seulement avec votre accord.</li>
+    </ul>
+    <p>Your hours stay on your computer, with no account. Bientôt never reads what you type, application names or window titles. Once a day it sends one anonymous usage signal with no identifier, which you can turn off in Settings.</p>
+    <p xml:lang="fr">Vos heures restent sur votre ordinateur, sans compte. Bientôt ne lit jamais ce que vous tapez, ni le nom des applications, ni le titre des fenêtres. Une fois par jour, il envoie un signal d’utilisation anonyme, sans identifiant, que vous pouvez désactiver dans Paramètres.</p>
+  </description>
+
+  <launchable type="desktop-id">dev.bientot.Bientot.desktop</launchable>
+  <provides>
+    <binary>bientot</binary>
+  </provides>
+
+  <url type="homepage">https://bientot.dev/</url>
+  <url type="bugtracker">https://github.com/Thanaen/Bientot/issues</url>
+  <url type="vcs-browser">https://github.com/Thanaen/Bientot</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#cfe3f8</color>
+    <color type="primary" scheme_preference="dark">#0a1f33</color>
+  </branding>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-info">mild</content_attribute>
+  </content_rating>
+
+  <releases/>
+</component>

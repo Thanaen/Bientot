@@ -143,8 +143,7 @@ if [[ $platform == win-x64 ]]; then
 else
     (cd "$root" && cargo run --locked --quiet -p bientot-notices -- "$pack/THIRD-PARTY-NOTICES.txt" direct "$target")
     # The AppImage's icon, at the largest size of the hicolor theme the launcher entry uses.
-    "$python" -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).resize((256, 256), Image.LANCZOS).save(sys.argv[2])' \
-        "$root/packaging/msix/Images/Square150x150Logo.scale-200.png" "$staging/worktime.png"
+    cp "$root/packaging/linux/icons/dev.bientot.Bientot-256.png" "$staging/worktime.png"
 fi
 
 mkdir -p "$output"
@@ -171,7 +170,7 @@ else
     "$vpk" "[linux]" pack --runtime "$platform" --channel "$channel" \
         --packId Thanaen.WorkTime --packVersion "$version" --packTitle "Bientôt" --packAuthors Thanaen \
         --packDir "$pack" --mainExe bientot --icon "$staging/worktime.png" \
-        --categories "Office;Utility" --outputDir "$output"
+        --categories "Office" --outputDir "$output"
 fi
 # The sample plugin, which the Store's notes for certification (packaging/store/
 # certification-notes.txt) point testers to, and an example for anyone writing one. It runs on

@@ -80,7 +80,7 @@ fn the_first_run_writes_the_entry_of_the_contract_and_the_icon_of_the_appimage()
          Exec=\"/home/ana/Applications/Bientôt.AppImage\"\n\
          TryExec=/home/ana/Applications/Bientôt.AppImage\n\
          Icon=dev.bientot.Bientot\n\
-         Categories=Office;Utility;\n\
+         Categories=Office;\n\
          StartupWMClass=dev.bientot.Bientot\n"
     );
     assert_eq!(home.icon().unwrap(), DIR_ICON);
