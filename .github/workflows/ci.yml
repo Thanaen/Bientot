@@ -252,7 +252,7 @@ jobs:
         run: cargo build --locked --profile screenshots -p bientot-app --features screenshots --bin bientot-screenshots
 
       # The four variants of each platform render at the same time; Linux takes only the scenes
-      # that differ there, under `linux/`, and the Flatpak, light, the candidates for its
+      # that differ there, under `linux/`, and the Flatpak, light, the screenshots of its
       # metainfo, under `flatpak/`. Each run gets its own temporary directory, because the tool
       # keeps its demo data there under fixed names.
       - name: Capture GPUI screenshots

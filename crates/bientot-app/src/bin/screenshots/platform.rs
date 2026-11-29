@@ -2,7 +2,7 @@
 //! and which scenes show something that differs from Windows. Windows takes every scene but those
 //! of a state only Linux has, as the AppImage's row « Menu des applications »; Linux only those of
 //! [`LINUX`], which the comparison in CI puts beside their Windows twin when there is one; the
-//! Flatpak only those of [`LISTING`], the candidates for the screenshots of its AppStream
+//! Flatpak only those of [`LISTING`], the screenshots of its AppStream
 //! metainfo.
 
 use std::collections::HashSet;
@@ -11,7 +11,7 @@ use bientot_app::chrome::Chrome;
 use bientot_app::strings::Wording;
 use bientot_platform::startup::SystemPage;
 use bientot_platform::system::InstallKind;
-use gpui::{Global, Tiling};
+use gpui::{Global, Pixels, Tiling, px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
@@ -77,6 +77,15 @@ impl Platform {
             Self::Windows => None,
             Self::Linux => Some(InstallKind::AppImage),
             Self::Flatpak => Some(InstallKind::Flatpak),
+        }
+    }
+
+    /// How high it shows a window `height` high: the Flatpak, whose scenes software centres show,
+    /// no higher than [`LISTING_HEIGHT`].
+    pub fn window_height(self, height: Pixels) -> Pixels {
+        match self {
+            Self::Flatpak if height > LISTING_HEIGHT => LISTING_HEIGHT,
+            Self::Windows | Self::Linux | Self::Flatpak => height,
         }
     }
 
@@ -236,8 +245,12 @@ const LINUX: &[Scene] = &[
     },
 ];
 
-/// The candidates for the screenshots of the Flatpak's metainfo, which the software centres show:
-/// the app's main windows in a state that tells what it does, as the Flatpak shows them.
+/// The highest window in a screenshot of the Flatpak's metainfo: Flathub's quality guidelines ask
+/// for 1000 × 700 at most, so that the text stays legible once a software centre scales it down.
+const LISTING_HEIGHT: Pixels = px(700.);
+
+/// The screenshots of the Flatpak's metainfo, which the software centres show, in its order: the
+/// app's main windows in a state that tells what it does, as the Flatpak shows them.
 const LISTING: &[Scene] = &[
     Scene {
         group: "flyout::capture_notices",
@@ -250,27 +263,6 @@ const LISTING: &[Scene] = &[
     Scene {
         group: "week::capture_weeks",
         name: "week-range-work",
-    },
-    Scene {
-        group: "week::capture_weeks",
-        name: "palette-week",
-    },
-    Scene {
-        group: "details::capture_details",
-        name: "week-history-week-details",
-    },
-    Scene {
-        group: "plugins::capture_cards",
-        name: "flyout-plugin-battery",
-    },
-    // Not « Général », whose startup row a Flatpak lacks until it has the Background portal.
-    Scene {
-        group: "settings::capture_pages",
-        name: "settings-schedule",
-    },
-    Scene {
-        group: "onboarding::capture_steps",
-        name: "onboarding-schedule",
     },
 ];
 

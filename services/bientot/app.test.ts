@@ -297,6 +297,18 @@ describe("the site", () => {
     expect(bytes.getUint32(20)).toBe(630);
   });
 
+  test("serves every screenshot of the Linux metainfo at the size it states", async () => {
+    const metainfo = await Bun.file(new URL("../../packaging/linux/dev.bientot.Bientot.metainfo.xml", import.meta.url)).text();
+    const images = [...metainfo.matchAll(/<image type="source" width="(\d+)" height="(\d+)"[^>]*>https:\/\/bientot\.dev(\/[^<]+)<\/image>/g)];
+    expect(images).toHaveLength(6);
+    for (const [, width, height, path] of images) {
+      const response = (await get(path!))!;
+      expect(response.headers.get("content-type")).toBe("image/png");
+      const bytes = new DataView(await response.arrayBuffer());
+      expect([bytes.getUint32(16), bytes.getUint32(20)]).toEqual([Number(width), Number(height)]);
+    }
+  });
+
   test("robots.txt points at the sitemap, which lists the page", async () => {
     expect(await (await get("/robots.txt"))!.text()).toContain("Sitemap: https://bientot.dev/sitemap.xml");
     const sitemap = await (await get("/sitemap.xml"))!.text();

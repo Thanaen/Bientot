@@ -6,7 +6,7 @@
 //! [--platform windows|linux|flatpak]`. Each scenario module's doc lists the files it writes
 //! there; a `<name>-motion-<percent>.png` is an entrance at that share of its duration.
 //! `--platform linux` takes only the scenes that differ on Linux, `--platform flatpak` only the
-//! candidates for the Flatpak's metainfo (`screenshots/platform.rs`); Windows, the default, takes
+//! screenshots of the Flatpak's metainfo (`screenshots/platform.rs`); Windows, the default, takes
 //! them all.
 //! Runs on Linux only: it needs a Vulkan driver, and CI uses Mesa's software one (lavapipe).
 
@@ -27,6 +27,7 @@ use bientot_app::strings::Language;
 use bientot_app::theme::{ThemeMode, motion};
 use bientot_app::week_view;
 use gpui::{AnyWindowHandle, HeadlessAppContext};
+use image::RgbaImage;
 use platform::{Platform, Shots};
 
 #[path = "screenshots/adjust.rs"]
@@ -222,6 +223,23 @@ fn capture(
     window: AnyWindowHandle,
     path: &std::path::Path,
 ) -> anyhow::Result<()> {
+    capture_with(cx, path, |cx| render(cx, window))
+}
+
+/// What `window` shows once its views have settled.
+fn render(cx: &mut HeadlessAppContext, window: AnyWindowHandle) -> anyhow::Result<RgbaImage> {
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, _| window.refresh())?;
+    cx.run_until_parked();
+    cx.capture_screenshot(window)
+}
+
+/// The image `draw` makes, to `path`, if the run takes that screenshot.
+fn capture_with(
+    cx: &mut HeadlessAppContext,
+    path: &std::path::Path,
+    draw: impl FnOnce(&mut HeadlessAppContext) -> anyhow::Result<RgbaImage>,
+) -> anyhow::Result<()> {
     let name = path
         .file_stem()
         .and_then(|name| name.to_str())
@@ -229,10 +247,7 @@ fn capture(
     if !cx.update(|cx| cx.global_mut::<Shots>().take(name)) {
         return Ok(());
     }
-    cx.run_until_parked();
-    cx.update_window(window, |_, window, _| window.refresh())?;
-    cx.run_until_parked();
-    let image = cx.capture_screenshot(window)?;
+    let image = draw(cx)?;
     image
         .save(path)
         .with_context(|| format!("cannot write {}", path.display()))?;

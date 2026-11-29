@@ -21,7 +21,7 @@ statistics show no older version.
 | `GET /aide/afficher-l-icone`, `/en/help/show-the-icon` | The help page on showing the icon on a Linux desktop without a tray, `site/aide/afficher-l-icone.html` and `site/en/help/show-the-icon.html`; `301` to `bientot.dev` on the old host |
 | `GET /statistiques` | The public statistics page, built from `site/statistiques.html`; `301` to `bientot.dev` on the old host |
 | `GET /statistiques/<name>.<csv\|json>` | The open data files: `mensuel`, `quotidien`, `details` |
-| `GET /fonts/<file>`, `/og/<page>.png`, `/favicon.*`, `/apple-touch-icon.png`, `/analytics.js` | The files listed in `src/site.ts`; `404` for any other path |
+| `GET /fonts/<file>`, `/og/<page>.png`, `/screenshots/linux/<en\|fr>/<name>.png`, `/favicon.*`, `/apple-touch-icon.png`, `/analytics.js` | The files listed in `src/site.ts`; `404` for any other path |
 | `GET /robots.txt`, `/sitemap.xml` | Generated from the pages listed in `src/site.ts` |
 | `GET /plugins/revocations.json` | The signed plugin revocation list, `site/plugins/revocations.json` (see Plugin revocation list) |
 | `POST /v1/ping` | `204`; `400` for any other shape, `413` above 256 bytes |
@@ -83,6 +83,13 @@ Each page has a 1200 × 630 share image, drawn from an HTML source next to it. A
 playwright screenshot --viewport-size=1200,630 "file://$PWD/site/og/home.html" site/og/home.png
 playwright screenshot --viewport-size=1200,630 "file://$PWD/site/og/home-en.html" site/og/home-en.png
 ```
+
+The screenshots of the Linux metainfo (`packaging/linux/dev.bientot.Bientot.metainfo.xml`), which
+software centres show, live in `site/screenshots/linux/`. Every release's metainfo points at these
+addresses, so a new rendering replaces a file under the same name. They are the `flatpak/` set of
+the `GPUI screenshots` artifact, renamed: `flyout-frame-drawn.png` to `flyout.png`,
+`week-history-week.png` to `week.png` and `week-range-work.png` to `week-correction.png`. A test
+checks that each image the metainfo names is served at the size it states.
 
 ### Fonts
 

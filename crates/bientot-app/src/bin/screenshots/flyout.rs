@@ -18,8 +18,8 @@
 //! - `flyout-activity-undetectable[-paused].png`, without an idle backend, on Linux only;
 //! - `flyout-window-mode[-alerts].png`, the notice of a desktop without a tray, on Linux only;
 //! - `flyout-frame-<drawn|square>.png`, the frame the app draws where no system frames the
-//!   window, on Linux only: rounded with its shadow over a backdrop where a compositor blends it,
-//!   square without one;
+//!   window, on Linux only: rounded with its shadow, transparent around it, where a compositor
+//!   blends it, square without one;
 //! - `flyout-update-<offered|installing|failed>.png` and `flyout-update-direct-<…>.png`;
 //! - `flyout-alerts-short.png` and `flyout-alerts-short-update.png`;
 //! - `palette-flyout.png`, `palette-flyout-query.png` and `palette-flyout-empty.png`.
@@ -52,13 +52,14 @@ use bientot_platform::placement::{FlyoutPlacement, Frame, InMemoryDesktop};
 use bientot_platform::tray::TrayHost;
 use gpui::{
     AppContext as _, Context, Entity, HeadlessAppContext, IntoElement, ParentElement as _, Render,
-    Styled as _, Window, div, hsla, px, size,
+    Styled as _, Window, div, px, size,
 };
+use image::RgbaImage;
 use jiff::SignedDuration;
 
 use super::platform::Shots;
 use super::shared::{blank_form, capture_flyout, open_flyout, working};
-use super::{MENU_FRAMES, capture, capture_entrance};
+use super::{MENU_FRAMES, capture, capture_entrance, capture_with, render};
 
 pub fn capture_scenarios(
     cx: &mut HeadlessAppContext,
@@ -434,17 +435,19 @@ pub fn capture_notices(
     Ok(())
 }
 
-/// What lies behind a transparent window in `flyout-frame-drawn`: the renderer clears to black,
-/// which would hide the shadow.
-const BACKDROP: gpui::Hsla = hsla(210. / 360., 0.15, 0.75, 1.);
-
-/// The flyout in a window that shows [`BACKDROP`] where the flyout's leaves it clear, as a
+/// The flyout in a window that shows `backdrop` where the flyout's leaves it clear, as a
 /// compositor shows what lies behind it.
-struct OverBackdrop(Entity<Flyout>);
+struct OverBackdrop {
+    flyout: Entity<Flyout>,
+    backdrop: gpui::Hsla,
+}
 
 impl Render for OverBackdrop {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(BACKDROP).child(self.0.clone())
+        div()
+            .size_full()
+            .bg(self.backdrop)
+            .child(self.flyout.clone())
     }
 }
 
@@ -466,31 +469,39 @@ fn capture_frames(
     // As wide as the flyout's fitting will make it: a headless window resizes without laying out
     // its views again at the new size, which would leave the backdrop short of the room.
     let wide = size(FLYOUT_WIDTH + drawn.room() * 2., px(800.));
-    let window = cx.open_window(wide, |window, cx| {
-        let flyout = cx.new(|cx| {
-            Flyout::new(
-                day.clone(),
-                working(TrackingState::Running),
-                None,
-                window,
-                cx,
-            )
-            .framed(drawn)
-        });
-        cx.new(|_| OverBackdrop(flyout))
+    let over = |cx: &mut HeadlessAppContext, backdrop| -> anyhow::Result<RgbaImage> {
+        let window = cx.open_window(wide, |window, cx| {
+            let flyout = cx.new(|cx| {
+                Flyout::new(
+                    day.clone(),
+                    working(TrackingState::Running),
+                    None,
+                    window,
+                    cx,
+                )
+                .framed(drawn)
+            });
+            cx.new(|_| OverBackdrop { flyout, backdrop })
+        })?;
+        render(cx, window.into())
+    };
+    // The renderer has no alpha to keep, so the window's comes from what shows through it over
+    // black and over white, the shadow included, as a window screenshot keeps it.
+    capture_with(cx, &output.join("flyout-frame-drawn.png"), |cx| {
+        let black = over(cx, gpui::black())?;
+        let white = over(cx, gpui::white())?;
+        let image = unblend(&black, &white);
+        let scale = image.width() as f32 / f32::from(wide.width);
+        // Halfway down the room below the panel, the shadow covers more than at the edge.
+        let room = (f32::from(drawn.room()) * scale) as u32;
+        let shadow = image.get_pixel(image.width() / 2, image.height() - room / 2)[3];
+        let edge = image.get_pixel(image.width() / 2, image.height() - 1)[3];
+        anyhow::ensure!(
+            shadow > edge,
+            "no shadow below the panel (alpha {shadow} over {edge} at the edge)"
+        );
+        Ok(image)
     })?;
-    let path = output.join("flyout-frame-drawn.png");
-    capture(cx, window.into(), &path)?;
-    // Halfway down the room below the panel, the shadow is darker than the backdrop at the edge.
-    let scale = cx.update_window(window.into(), |_, window, _| window.scale_factor())?;
-    let image = image::open(&path)?.to_rgba8();
-    let room = (f32::from(drawn.room()) * scale) as u32;
-    let shadow = image.get_pixel(image.width() / 2, image.height() - room / 2);
-    let backdrop = image.get_pixel(image.width() / 2, image.height() - 1);
-    anyhow::ensure!(
-        shadow[0] < backdrop[0],
-        "no shadow below the panel ({shadow:?} over {backdrop:?})"
-    );
 
     let square = shell::panel_frame(Frame::Square, placement);
     let window = cx.open_window(size(FLYOUT_WIDTH, px(800.)), |window, cx| {
@@ -695,4 +706,29 @@ pub fn capture_palette(
         capture(cx, window.into(), &path)?;
     }
     Ok(())
+}
+
+/// The image whose colours and alpha make `black` over black and `white` over white.
+fn unblend(black: &RgbaImage, white: &RgbaImage) -> RgbaImage {
+    RgbaImage::from_fn(black.width(), black.height(), |x, y| {
+        let (k, w) = (black.get_pixel(x, y), white.get_pixel(x, y));
+        let through = (0..3)
+            .map(|c| f32::from(w[c]) - f32::from(k[c]))
+            .sum::<f32>()
+            / (3. * 255.);
+        let alpha = (1. - through).clamp(0., 1.);
+        let colour = |c: usize| {
+            if alpha == 0. {
+                0
+            } else {
+                (f32::from(k[c]) / alpha).round().min(255.) as u8
+            }
+        };
+        image::Rgba([
+            colour(0),
+            colour(1),
+            colour(2),
+            (alpha * 255.).round() as u8,
+        ])
+    })
 }

@@ -338,8 +338,9 @@ has an owner, as EWMH defines it; without one, a 32-bit window's clear
 pixels show black, so the panel is square and fills an opaque window. Every
 Wayland compositor blends, and GPUI already makes a Wayland surface
 transparent while it draws its decorations itself. The headless renderer
-clears to opaque black and ignores the window's background, so a shadow
-shows in the screenshots only over a backdrop the scene paints.
+clears to opaque black and ignores the window's background, so the scene
+renders the window over black and over white and takes its alpha from the
+difference, the shadow included.
 
 Options rejected: asking the user for a corner in the settings (a setting
 for something every other OS does alone; can come later if A-5 fails
