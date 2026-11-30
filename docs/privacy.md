@@ -107,7 +107,7 @@ Bientôt makes three kinds of request.
    (the portable ZIP), `flatpak` (Flathub) or `appimage` (the AppImage).
    `first_this_month` is `true` for the first signal of a calendar month.
 
-   On Linux, the body has two more fields, and nothing else:
+   Linux builds add two fields to this body, and nothing else:
 
    ```json
    {"version":"1.0.0","channel":"flatpak","first_this_month":true,"desktop":"gnome","session":"wayland"}
@@ -115,10 +115,10 @@ Bientôt makes three kinds of request.
 
    `desktop` is `gnome`, `kde`, `cinnamon`, `xfce` or `other`. Bientôt reads it
    from the `XDG_CURRENT_DESKTOP` environment variable and sends `other` for
-   any desktop outside this list, never its name. `session` is `wayland` or
-   `x11`, the display protocol Bientôt uses. These two fields show on which
-   desktops Bientôt is used, so that it is tested first where its users are.
-   The Windows builds never send them.
+   any desktop outside this list, or when the variable is unset; it never sends
+   the desktop's name. `session` is `wayland` or `x11`, the display protocol
+   Bientôt uses. These two fields show which desktops Bientôt runs on, so that
+   it is tested first where its users are. Windows builds never send them.
 
    The request carries no identifier, no cookie, no date and no time-tracking
    data. The server stores nothing and logs nothing (`services/bientot`). It
