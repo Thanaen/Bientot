@@ -1,0 +1,63 @@
+# The Flatpak of Bientôt (specs/005-linux-support/contracts/packaging.md). The `Flatpak` workflow
+# builds and lints it from the checkout; the Flathub repository gets a copy whose first source is
+# the release commit.
+#
+#   scripts/flatpak-cargo-sources.py > packaging/linux/cargo-sources.json
+#   flatpak-builder --user --install-deps-from=flathub builddir packaging/linux/dev.bientot.Bientot.yml
+id: dev.bientot.Bientot
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: bientot
+finish-args:
+  # Display.
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  # GPU rendering.
+  - --device=dri
+  # The plugin revocation list, and the usage signal unless turned off.
+  - --share=network
+  # The tray icon.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Idle time and lock state, which the app counts working time from.
+  - --talk-name=org.gnome.Mutter.IdleMonitor
+  - --talk-name=org.cinnamon.Muffin.IdleMonitor
+  - --talk-name=org.freedesktop.ScreenSaver
+  - --talk-name=org.gnome.ScreenSaver
+  # Lock, sleep and resume events.
+  - --system-talk-name=org.freedesktop.login1
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+modules:
+  - name: bientot
+    buildsystem: simple
+    build-options:
+      env:
+        # cargo-sources.json unpacks every crate under cargo/ and writes cargo/config.toml there.
+        CARGO_HOME: /run/build/bientot/cargo
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      # The Store's features: Flathub updates the app, so it has no updater.
+      - cargo --offline build --release --locked -p bientot-app --bin bientot --features release
+      - cargo --offline run --release --locked --quiet -p bientot-notices -- THIRD-PARTY-NOTICES.txt
+        release "$(uname -m)-unknown-linux-gnu"
+      - install -Dm755 target/release/bientot -t /app/bin
+      - install -Dm644 packaging/linux/dev.bientot.Bientot.desktop -t /app/share/applications
+      - install -Dm644 packaging/linux/dev.bientot.Bientot.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 packaging/linux/icons/dev.bientot.Bientot.svg -t /app/share/icons/hicolor/scalable/apps
+      - for size in 64 128 256; do install -Dm644 packaging/linux/icons/dev.bientot.Bientot-$size.png
+        /app/share/icons/hicolor/${size}x$size/apps/dev.bientot.Bientot.png; done
+      - install -Dm644 LICENSE THIRD-PARTY-NOTICES.txt -t /app/share/licenses/dev.bientot.Bientot
+      - install -Dm644 crates/bientot-app/assets/icons/LICENSE /app/share/licenses/dev.bientot.Bientot/LICENSE-icons
+      - install -Dm644 crates/bientot-app/assets/fonts/OFL.txt /app/share/licenses/dev.bientot.Bientot/LICENSE-fonts
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - target
+          - services
+      - cargo-sources.json
