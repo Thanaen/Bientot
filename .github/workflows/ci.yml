@@ -57,7 +57,7 @@ jobs:
             gpui_screenshots=true
           fi
 
-          rust_files='^crates/|^packaging/|^plugins/|^scripts/(check-sample-plugins|check-plugin-skill|lint-windows|check-platform-cfg|linux-metainfo)\.sh$|^scripts/platform-cfg-allowlist\.txt$|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$'
+          rust_files='^crates/|^packaging/|^plugins/|^scripts/(check-sample-plugins|check-plugin-skill|lint-windows|check-platform-cfg|linux-metainfo)\.sh$|^scripts/flatpak-cargo-sources\.py$|^scripts/platform-cfg-allowlist\.txt$|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$'
 
           rust=false
           if grep -qE "${rust_files}|^\.github/workflows/ci\.yml$" <<< "$files"; then
@@ -178,6 +178,20 @@ jobs:
           desktop-file-validate packaging/linux/dev.bientot.Bientot.desktop
           scripts/linux-metainfo.sh HEAD > "${RUNNER_TEMP}/dev.bientot.Bientot.metainfo.xml"
           appstreamcli validate --no-net "${RUNNER_TEMP}/dev.bientot.Bientot.metainfo.xml"
+
+      # The Flatpak builds offline from the crates its sources list: every crate of Cargo.lock
+      # must come from crates.io, and the generator must refuse any other source.
+      - name: Check the Flatpak's Cargo sources
+        run: |
+          python3 -I scripts/flatpak-cargo-sources.py Cargo.lock > "${RUNNER_TEMP}/cargo-sources.json"
+          test "$(jq '[.[] | select(.type == "archive")] | length' "${RUNNER_TEMP}/cargo-sources.json")" \
+            -eq "$(grep -c '^checksum = ' Cargo.lock)"
+          printf '[[package]]\nname = "x"\nversion = "1.0.0"\nsource = "git+https://example.com/x#0"\n' \
+            > "${RUNNER_TEMP}/git.lock"
+          if python3 -I scripts/flatpak-cargo-sources.py "${RUNNER_TEMP}/git.lock" > /dev/null 2>&1; then
+            echo "the generator accepted a git source" >&2
+            exit 1
+          fi
 
       - name: Check formatting
         run: cargo fmt --all --check
