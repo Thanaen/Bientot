@@ -203,7 +203,9 @@ jobs:
           FEED: releases.${{ matrix.channel }}.json
         run: |
           set -euo pipefail
-          if gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qxF "$FEED"; then
+          # A failed read fails the step: it never passes for a first release.
+          assets=$(gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if grep -qxF "$FEED" <<< "$assets"; then
             echo "first=" >> "$GITHUB_OUTPUT"
           else
             echo "first=1" >> "$GITHUB_OUTPUT"
