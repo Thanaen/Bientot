@@ -3,9 +3,10 @@
 # those scoped `app`, and those with no scope that change what the app is built from. The pull
 # requests scoped `site` or `repo` are left out; every other line is kept as GitHub wrote it.
 # They open with a summary for users, in French then in English, from the files added to
-# scripts/release-summary/ since the previous release (one `fr:` line and one `en:` line each). When
-# there is none, a line says that nothing visible changed, unless an announcement tells users what
-# did. The announcements added to scripts/release-announcements/ since the previous release follow.
+# scripts/release-summary/ since the previous release (one `fr:` line and one `en:` line each): the
+# lines for both platforms, then a « Windows » and a « Linux » section for the files that start with
+# `platforms: windows` or `platforms: linux`. When there is none, a line says that nothing visible
+# changed, unless an announcement tells users what did. The announcements added to scripts/release-announcements/ since the previous release follow.
 # Each file goes out once, with the first release after the commit that added it.
 #
 #   gh api repos/<owner>/<repo>/releases/generate-notes … --jq .body |
@@ -62,26 +63,55 @@ added() {
     done
 }
 
-fr=()
-en=()
+# The lines of each language, for both platforms (`all`) and for one, which add and summary reach
+# by name.
+# shellcheck disable=SC2034
+fr_all=() fr_windows=() fr_linux=()
+# shellcheck disable=SC2034
+en_all=() en_windows=() en_linux=()
+# add <language> <platform> <line>
+add() {
+    local -n list=$1_$2
+    list+=("- $3")
+}
 while IFS= read -r path; do
+    platform=all
     while IFS= read -r line; do
         line=${line%$'\r'}
         case $line in
-            "fr: "*) fr+=("- ${line#fr: }") ;;
-            "en: "*) en+=("- ${line#en: }") ;;
+            "platforms: windows" | "platforms: linux") platform=${line#platforms: } ;;
+            "fr: "*) add fr "$platform" "${line#fr: }" ;;
+            "en: "*) add en "$platform" "${line#en: }" ;;
         esac
     done < <(git show "$target:$path")
 done < <(added scripts/release-summary)
 mapfile -t announcements < <(added scripts/release-announcements)
 # An announcement already tells users what changes.
-if ((${#fr[@]} == 0 && ${#announcements[@]} == 0)); then
-    fr=("- Pas de changement visible dans l’application.")
-    en=("- No visible change to the app.")
+if ((${#fr_all[@]} + ${#fr_windows[@]} + ${#fr_linux[@]} == 0 && ${#announcements[@]} == 0)); then
+    fr_all=("- Pas de changement visible dans l’application.")
+    # shellcheck disable=SC2034
+    en_all=("- No visible change to the app.")
 fi
-if ((${#fr[@]} > 0)); then
-    printf '%s\n' "## En bref" "" "${fr[@]}" "" "## In short" "" "${en[@]}" ""
-fi
+
+# summary <heading> <language>: the lines for both platforms, then a section for each platform that
+# has lines of its own.
+summary() {
+    local -n all=$2_all windows=$2_windows linux=$2_linux
+    local out=("${all[@]}")
+    if ((${#windows[@]} > 0)); then
+        ((${#out[@]} == 0)) || out+=("")
+        out+=("### Windows" "" "${windows[@]}")
+    fi
+    if ((${#linux[@]} > 0)); then
+        ((${#out[@]} == 0)) || out+=("")
+        out+=("### Linux" "" "${linux[@]}")
+    fi
+    if ((${#out[@]} > 0)); then
+        printf '%s\n' "## $1" "" "${out[@]}" ""
+    fi
+}
+summary "En bref" fr
+summary "In short" en
 
 for path in "${announcements[@]}"; do
     git show "$target:$path"

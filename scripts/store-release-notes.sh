@@ -18,18 +18,21 @@ range=$target
 
 limit=1500
 
-# The summaries added in the range, oldest first; one that a later commit removed is left out.
+# The summaries added in the range, oldest first; one that a later commit removed is left out, and
+# so is one that starts with `platforms: linux`, which the Store package does not get.
 fr=()
 en=()
 while IFS= read -r path; do
     git cat-file -e "$target:$path" 2>/dev/null || continue
+    text=$(git show "$target:$path")
+    [[ ${text%%$'\n'*} != "platforms: linux"* ]] || continue
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         case $line in
             "fr: "*) fr+=("${line#fr: }") ;;
             "en: "*) en+=("${line#en: }") ;;
         esac
-    done < <(git show "$target:$path")
+    done <<< "$text"
 done < <(git log --reverse --diff-filter=A --name-only --format= "$range" -- ':/scripts/release-summary/*.md' | awk '!seen[$0]++')
 
 # The bulleted lines that fit in the limit, then `more` if some did not.
