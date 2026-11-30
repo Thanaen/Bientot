@@ -76,6 +76,7 @@ export class PostHogStore implements UsageStore {
           version: ping.version,
           channel: ping.channel,
           first_this_month: ping.firstThisMonth,
+          ...ping.linux,
           $process_person_profile: false,
           $ip: null,
           $geoip_disable: true,

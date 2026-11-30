@@ -152,9 +152,17 @@ Once a day, Bientôt sends:
 {"version":"1.0.0","channel":"store","first_this_month":false}
 ```
 
-`channel` is `store`, `direct` (installed by `Setup.exe`) or `zip`. The service checks the shape,
-then sends the signal to the WorkTime project in PostHog EU as a `usage_ping` event
-(`src/store.ts`): the three fields, a random id used once, no person profile
+`channel` is `store`, `direct` (installed by `Setup.exe`), `zip`, `flatpak` or `appimage`. Linux
+builds (`flatpak`, `appimage`) may add two fields, both or neither, from closed lists:
+
+```json
+{"version":"1.0.0","channel":"flatpak","first_this_month":false,"desktop":"gnome","session":"wayland"}
+```
+
+`desktop` is `gnome`, `kde`, `cinnamon`, `xfce` or `other`, and `session` is `wayland` or `x11`
+(`src/ping.ts`). Any other shape, value or key set answers `400`, and so do these two fields with a
+Windows channel. The service checks the shape, then sends the signal to the WorkTime project in
+PostHog EU as a `usage_ping` event (`src/store.ts`): the fields it received, a random id used once, no person profile
 (`$process_person_profile: false`), no IP address and no GeoIP lookup, and the UTC day's midnight
 as its time, so that the signals of one day cannot be told apart. The project also discards IP
 addresses. The service stores nothing and logs nothing. When PostHog refuses the event, the
