@@ -1,0 +1,140 @@
+name: Flathub
+
+# Opens the pull request that updates the app's Flathub repository, flathub/dev.bientot.Bientot,
+# to a release: every Monday, on the day of the Store submission and after it, or from the Actions
+# tab for an urgent fix. Flathub builds the pull request, and merging it publishes the update
+# (docs/flathub-release.md).
+on:
+  schedule:
+    - cron: "47 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v1.0.250; the latest release when empty
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flathub
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      repository: ${{ steps.repository.outputs.exists }}
+
+    steps:
+      # scripts/linux-metainfo.sh reads the release tags.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Choose the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag=${TAG:-$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)}
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$tag is not a release tag."; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Write the files
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: scripts/flathub-manifest.sh "$TAG" "$RUNNER_TEMP/flathub"
+
+      - name: Install the Flathub linter
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+
+      - name: Lint the manifest
+        run: flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest "$RUNNER_TEMP/flathub/dev.bientot.Bientot.yml"
+
+      # Until the submission is accepted (docs/flathub-release.md), there is no repository to update
+      # and no run waits for an approval.
+      - name: Look for the Flathub repository
+        id: repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh repo view flathub/dev.bientot.Bientot --json name > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "flathub/dev.bientot.Bientot does not exist yet: the files are in the run's artifact, for the submission." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Also what a first submission or a pull request opened by hand takes.
+      - name: Upload the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flathub-${{ steps.release.outputs.tag }}
+          path: ${{ runner.temp }}/flathub/
+          retention-days: 30
+          if-no-files-found: error
+
+  # Apart, so that only this job, after approval, holds the token that writes to Flathub.
+  pull-request:
+    name: Open the pull request
+    needs: prepare
+    if: ${{ needs.prepare.outputs.repository == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flathub-${{ needs.prepare.outputs.tag }}
+          path: files
+
+      # FLATHUB_TOKEN can push to flathub/dev.bientot.Bientot and open pull requests there. Without
+      # it, the files stay in the artifact.
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.FLATHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          REPO: flathub/dev.bientot.Bientot
+        run: |
+          set -euo pipefail
+          if [[ -z $GH_TOKEN ]]; then
+            echo "No \`FLATHUB_TOKEN\` secret: the files of $TAG are in the run's artifact." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          base=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
+          gh auth setup-git
+          git clone --quiet --depth 1 --branch "$base" "https://github.com/$REPO.git" repo
+          cp files/* repo/
+          cd repo
+          if [[ -z $(git status --porcelain) ]]; then
+            echo "$REPO already builds $TAG." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="update-$TAG"
+          git switch --quiet -c "$branch"
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Update to $TAG"
+          # A run again for the same release replaces its own branch.
+          git push --quiet --force origin "$branch"
+          if url=$(gh pr list --repo "$REPO" --head "$branch" --state open --json url --jq '.[0].url // empty') && [[ -n $url ]]; then
+            echo "Updated $url." >> "$GITHUB_STEP_SUMMARY"
+          else
+            url=$(gh pr create --repo "$REPO" --base "$base" --head "$branch" --title "Update to $TAG" \
+              --body "Bientôt $TAG: https://github.com/${GITHUB_REPOSITORY}/releases/tag/$TAG. Written by the \`Flathub\` workflow of ${GITHUB_REPOSITORY}.")
+            echo "Opened $url." >> "$GITHUB_STEP_SUMMARY"
+          fi
