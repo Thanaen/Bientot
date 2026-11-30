@@ -94,7 +94,7 @@ Service routes (`services/bientot/src/releases.ts`):
 | AppImage build | `Rust on Linux` | `scripts/release-direct.sh --target linux-x64` fails |
 | Desktop harness | `Rust on Linux` | an integration test of tray, placement, idle, logind, notifications, autostart or single instance fails |
 | Hostile plugin corpus | `Rust on Linux` | as on Windows |
-| Flatpak build | `Flatpak` (on changes to `packaging/linux/` or `Cargo.lock`, and weekly) | `flatpak-builder` fails, or `flatpak-builder-lint` reports an error on the manifest or the build |
+| Flatpak build | `Flatpak` (on changes to `packaging/linux/`, `Cargo.lock`, a `Cargo.toml`, `rust-toolchain.toml`, `scripts/flatpak-cargo-sources.py`, `scripts/linux-metainfo.sh` or the workflow, and weekly) | `flatpak-builder` fails, or `flatpak-builder-lint` reports an error on the manifest or the build |
 | Release | `release.yml` | any platform's build fails (Q6), or a file lacks its attestation |
 
 Reported, not enforced: start time, resident memory, AppImage file size,
