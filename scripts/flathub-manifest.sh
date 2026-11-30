@@ -27,8 +27,8 @@ fail() {
 [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || fail "$tag is not a release tag (v<major>.<minor>.<n>)"
 version=${BASH_REMATCH[1]}
 commit=$(git -C "$root" rev-parse --verify --quiet "$tag^{commit}") || fail "no tag $tag"
-# « Publiée le » in Paramètres: the day of the commit, as release-direct.sh sets it.
 git -C "$root" cat-file -e "$commit:$manifest" 2>/dev/null || fail "$tag has no $manifest"
+# « Publiée le » in Paramètres: the day of the commit, as release-direct.sh sets it.
 released=$(git -C "$root" log -1 --format=%cs "$commit")
 [[ ! -e $output || -z $(ls -A "$output") ]] || fail "$output is not empty"
 mkdir -p "$output"

@@ -71,10 +71,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh repo view flathub/dev.bientot.Bientot --json name > /dev/null; then
+          # Only GitHub's 404 means "not yet": any other error fails the run instead of skipping a week.
+          if answer=$(gh api repos/flathub/dev.bientot.Bientot --jq .full_name 2>&1); then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
+          elif [[ $answer == *"(HTTP 404)"* ]]; then
             echo "flathub/dev.bientot.Bientot does not exist yet: the files are in the run's artifact, for the submission." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$answer" >&2
+            exit 1
           fi
 
       # Also what a first submission or a pull request opened by hand takes.
