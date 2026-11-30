@@ -51,7 +51,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q flatpak
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder \
+            org.freedesktop.Sdk//26.08 org.freedesktop.Platform//26.08 org.freedesktop.Sdk.Extension.rust-stable//26.08
 
       # The sources of the crates, and the metainfo with its releases, as a release would ship
       # them.
@@ -64,9 +65,10 @@ jobs:
       - name: Lint the manifest
         run: flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest packaging/linux/dev.bientot.Bientot.yml
 
+      # The builder runs flatpak on the host through the session bus, which a runner lacks.
       - name: Build
         run: |
-          flatpak run org.flatpak.Builder --force-clean --sandbox --user --install-deps-from=flathub \
+          dbus-run-session -- flatpak run org.flatpak.Builder --force-clean --sandbox --user --install-deps-from=flathub \
             --mirror-screenshots-url=https://dl.flathub.org/media/ --repo="${RUNNER_TEMP}/repo" \
             "${RUNNER_TEMP}/build" packaging/linux/dev.bientot.Bientot.yml
 
