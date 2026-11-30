@@ -1130,18 +1130,18 @@ fn a_linux_signal_shows_its_desktop_and_session_and_says_what_they_are() {
              \"first_this_month\": false,\n  \"desktop\": \"kde\",\n  \"session\": \"x11\"\n}"
                 .to_owned(),
             "That’s everything that gets sent. “channel” says where you installed Bientôt (here, \
-             the AppImage), “desktop” and “session” say which kind of desktop and display \
-             Bientôt runs on (“other” for a desktop not on the list), and “first_this_month” is \
-             true for the first signal of the month."
+             the AppImage) and “first_this_month” is true for the first signal of the month. \
+             “desktop” and “session” say which kind of desktop and display Bientôt runs on \
+             (“other” for a desktop not on the list)."
                 .to_owned()
         )
     );
     assert_eq!(
         linux_details(Channel::Flatpak, Language::French).1,
         "C’est tout ce qui est envoyé. «\u{a0}channel\u{a0}» indique où vous avez installé \
-         Bientôt (ici, Flathub), «\u{a0}desktop\u{a0}» et «\u{a0}session\u{a0}» votre type de \
-         bureau et d’affichage («\u{a0}other\u{a0}» pour un bureau hors de la liste), et \
-         «\u{a0}first_this_month\u{a0}» vaut true pour le premier envoi du mois."
+         Bientôt (ici, Flathub) et «\u{a0}first_this_month\u{a0}» vaut true pour le premier \
+         envoi du mois. «\u{a0}desktop\u{a0}» et «\u{a0}session\u{a0}» indiquent votre type de \
+         bureau et d’affichage («\u{a0}other\u{a0}» pour un bureau hors de la liste)."
     );
 }
 

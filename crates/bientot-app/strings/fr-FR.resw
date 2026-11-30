@@ -388,7 +388,7 @@
   <data name="SettingsUsagePingFieldsFormat" xml:space="preserve"><value>C’est tout ce qui est envoyé. « channel » indique où vous avez installé Bientôt (ici, {0}) et « first_this_month » vaut true pour le premier envoi du mois.</value></data>
   <data name="UsagePingChannelStore" xml:space="preserve"><value>le Microsoft Store</value></data>
   <data name="UsagePingChannelZip" xml:space="preserve"><value>l’archive ZIP</value></data>
-  <data name="SettingsUsagePingFieldsDesktopFormat" xml:space="preserve"><value>C’est tout ce qui est envoyé. « channel » indique où vous avez installé Bientôt (ici, {0}), « desktop » et « session » votre type de bureau et d’affichage (« other » pour un bureau hors de la liste), et « first_this_month » vaut true pour le premier envoi du mois.</value></data>
+  <data name="SettingsUsagePingFieldsDesktopFormat" xml:space="preserve"><value>C’est tout ce qui est envoyé. « channel » indique où vous avez installé Bientôt (ici, {0}) et « first_this_month » vaut true pour le premier envoi du mois. « desktop » et « session » indiquent votre type de bureau et d’affichage (« other » pour un bureau hors de la liste).</value></data>
   <data name="UsagePingChannelFlatpak" xml:space="preserve"><value>Flathub</value></data>
   <data name="UsagePingChannelAppImage" xml:space="preserve"><value>l’AppImage</value></data>
   <data name="SettingsUsagePingServerText" xml:space="preserve"><value>Le serveur ne garde rien et transmet ce signal à PostHog, hébergé dans l’Union européenne, sans votre adresse IP ni rien qui permette de vous reconnaître.</value></data>
