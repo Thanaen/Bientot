@@ -31,7 +31,8 @@ without a signature. The Store package keeps that publisher as is.
 
 ## Where the builds come from
 
-The `Release` workflow builds `Bientot-Setup.exe` and `Bientot-Portable.zip`
+The `Release` workflow builds `Bientot-Setup.exe` and `Bientot-Portable.zip`,
+and the Linux AppImages `Bientot-x86_64.AppImage` and `Bientot-aarch64.AppImage`,
 on GitHub-hosted runners from a commit on `main`, and publishes them to GitHub
 Releases. Each release tag points at the commit it was built from. Nobody builds or
 uploads a release by hand.
@@ -53,7 +54,14 @@ check does not read GitHub's attestation store:
 gh attestation verify Bientot-Setup.exe --repo Thanaen/Bientot --bundle Bientot.intoto.jsonl
 ```
 
-An attestation is not a code signature: Windows and SmartScreen do not read it.
+An AppImage is checked the same way, before you make it executable:
+
+```bash
+gh attestation verify Bientot-x86_64.AppImage --repo Thanaen/Bientot
+```
+
+An attestation is not a code signature: Windows and SmartScreen do not read it,
+and neither do Linux desktops.
 
 ## Plugin keys
 

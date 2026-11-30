@@ -6,7 +6,9 @@
 # scripts/release-summary/ since the previous release (one `fr:` line and one `en:` line each): the
 # lines for both platforms, then a « Windows » and a « Linux » section for the files that start with
 # `platforms: windows` or `platforms: linux`. When there is none, a line says that nothing visible
-# changed, unless an announcement tells users what did. The announcements added to scripts/release-announcements/ since the previous release follow.
+# changed, unless an announcement tells users what did. The announcements added to
+# scripts/release-announcements/ since the previous release follow, then, until the Linux launch, a
+# section that labels the Linux files a preview.
 # Each file goes out once, with the first release after the commit that added it.
 #
 #   gh api repos/<owner>/<repo>/releases/generate-notes … --jq .body |
@@ -117,6 +119,19 @@ for path in "${announcements[@]}"; do
     git show "$target:$path"
     echo
 done
+
+# Until the Linux launch (T186 of specs/005-linux-support/tasks.md), the release carries the
+# AppImages as a preview that the site does not list.
+cat <<'EOF'
+## Linux (aperçu)
+
+Les fichiers Linux de cette version, `Bientot-x86_64.AppImage` et `Bientot-aarch64.AppImage`, sont proposés en aperçu : la version Linux de Bientôt n’est pas encore sortie. Une copie installée depuis ces fichiers se met à jour automatiquement.
+
+## Linux (preview)
+
+The Linux files in this release, `Bientot-x86_64.AppImage` and `Bientot-aarch64.AppImage`, are a preview: Bientôt has not launched on Linux yet. Copies installed from these files update automatically.
+
+EOF
 
 # A section whose lines all went, such as "New Contributors", goes too.
 skip=0
