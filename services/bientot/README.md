@@ -27,6 +27,7 @@ statistics show no older version.
 | `POST /v1/ping` | `204`; `400` for any other shape, `413` above 256 bytes |
 | `GET /updates/<file>` | `302` to that file in the GitHub Releases (see Updates); `404` for a name the Release workflow never publishes |
 | `GET /download` | `302` to the latest installer, `Bientot-Setup.exe` (see Updates) |
+| `GET /download/linux`, `/download/linux-arm64` | `302` to the latest AppImage of that architecture, `Bientot-x86_64.AppImage` or `Bientot-aarch64.AppImage` (see Updates) |
 
 Every `GET` route also answers `HEAD`, with the same status and headers and no body.
 
@@ -211,13 +212,20 @@ named `v<version>`: the installer, the portable ZIP, the packages and the `relea
 feed, which lists every package. vpk names the files after the packId, `Thanaen.WorkTime`, which
 installed copies update by: `Thanaen.WorkTime-win-Setup.exe`, `Thanaen.WorkTime-win-Portable.zip`
 and `Thanaen.WorkTime-<version>-full.nupkg` or `-delta.nupkg`. The workflow also publishes the
-installer and the ZIP as `Bientot-Setup.exe` and `Bientot-Portable.zip`. The app reads
-`https://worktime.thanaen.dev/updates/releases.win.json` with no query string and no identifier.
-The service redirects, without caching:
+installer and the ZIP as `Bientot-Setup.exe` and `Bientot-Portable.zip`. A release that carries
+Linux files adds, for each architecture, a feed (`releases.linux.json`, `releases.linux-arm64.json`),
+packages that name the channel after the version (`Thanaen.WorkTime-<version>-linux-full.nupkg`,
+`…-linux-arm64-delta.nupkg`), and the AppImage under the app's name (`Bientot-x86_64.AppImage`,
+`Bientot-aarch64.AppImage`). The app reads `https://worktime.thanaen.dev/updates/releases.<channel>.json`
+with no query string and no identifier. The service redirects, without caching:
 
-- the feed, the installer and the portable ZIP, under either name, to the latest release's copy;
+- the feeds, the installer, the portable ZIP and the AppImages to the latest release's copy;
 - a package to the release of its version;
-- `/download` to `Bientot-Setup.exe`.
+- `/download` to `Bientot-Setup.exe`, and `/download/linux` and `/download/linux-arm64` to the
+  AppImage of that architecture.
+
+vpk also writes `assets.<channel>.json` and `RELEASES-<channel>`, which the app does not read, so
+the service does not serve them.
 
 These addresses stay the same wherever the files live.
 
