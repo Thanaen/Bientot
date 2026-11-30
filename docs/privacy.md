@@ -102,11 +102,27 @@ Bientôt makes three kinds of request.
    {"version":"1.0.0","channel":"store","first_this_month":true}
    ```
 
-   `version` is the Bientôt version. `channel` is `store`, `direct` or `zip`,
-   depending on where you installed Bientôt. `first_this_month` is `true` for
-   the first signal of a calendar month. The request carries no identifier, no
-   cookie, no date and no time-tracking data. The server stores nothing and logs
-   nothing (`services/bientot`). It passes the three fields on to
+   `version` is the Bientôt version. `channel` says how you installed
+   Bientôt: `store` (Microsoft Store), `direct` (the Windows installer), `zip`
+   (the portable ZIP), `flatpak` (Flathub) or `appimage` (the AppImage).
+   `first_this_month` is `true` for the first signal of a calendar month.
+
+   On Linux, the body has two more fields, and nothing else:
+
+   ```json
+   {"version":"1.0.0","channel":"flatpak","first_this_month":true,"desktop":"gnome","session":"wayland"}
+   ```
+
+   `desktop` is `gnome`, `kde`, `cinnamon`, `xfce` or `other`. Bientôt reads it
+   from the `XDG_CURRENT_DESKTOP` environment variable and sends `other` for
+   any desktop outside this list, never its name. `session` is `wayland` or
+   `x11`, the display protocol Bientôt uses. These two fields show on which
+   desktops Bientôt is used, so that it is tested first where its users are.
+   The Windows builds never send them.
+
+   The request carries no identifier, no cookie, no date and no time-tracking
+   data. The server stores nothing and logs nothing (`services/bientot`). It
+   passes these fields on to
    [PostHog](https://posthog.com/privacy), hosted in the European Union
    (Frankfurt), as one event dated at midnight UTC of the day, with a random id
    used only once, no IP address and no person profile. PostHog keeps each
