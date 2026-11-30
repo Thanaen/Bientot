@@ -5,13 +5,13 @@ import type { Breakdown, PublicMonth, PublicStats } from "./stats";
 
 
 const CHANNELS: Record<string, { label: string; swatch: string }> = {
-  direct: { label: "Programme d’installation du site", swatch: 'class="ch-direct"' },
+  direct: { label: "Programme d’installation du&nbsp;site", swatch: 'class="ch-direct"' },
   zip: { label: "Version ZIP", swatch: 'class="ch-zip"' },
   store: { label: "Microsoft&nbsp;Store", swatch: 'class="dotfill"' },
   flatpak: { label: "Flathub", swatch: 'class="ch-flatpak"' },
   appimage: { label: "AppImage", swatch: 'class="ch-appimage"' },
 };
-const DESKTOPS: Record<string, string> = { gnome: "GNOME", kde: "KDE", cinnamon: "Cinnamon", xfce: "Xfce", other: "Autre bureau" };
+const DESKTOPS: Record<string, string> = { gnome: "GNOME", kde: "KDE", cinnamon: "Cinnamon", xfce: "Xfce", other: "Bureau non listé" };
 const SESSIONS: Record<string, string> = { wayland: "Wayland", x11: "X11" };
 
 const escape = (text: string) =>
@@ -146,7 +146,7 @@ function versionsCard(month: string, versions: Breakdown): string {
   return `<section class="card" aria-labelledby="by-version">
         <div class="card-head"><h2 id="by-version">Par version</h2><p>${capitalize(monthName(month))} ${month.slice(0, 4)}</p></div>
         <div class="hbars">${shareRows(versions, escape)}</div>
-        <p class="note">Une version utilisée par moins de 10 installations rejoint «&nbsp;autres&nbsp;», avec au besoin les plus petites versions suivantes.</p>
+        <p class="note">Une version utilisée par moins de 10 installations rejoint «&nbsp;autres&nbsp;», avec au besoin les versions les moins utilisées qui suivent.</p>
       </section>`;
 }
 
@@ -159,7 +159,7 @@ function linuxCards(month: string, desktops: Breakdown, sessions: Breakdown): st
       </section>`;
   return `
     <div class="two">
-      ${card("by-desktop", "Sous Linux, par bureau", desktops, DESKTOPS, "«&nbsp;Autre bureau&nbsp;» regroupe les bureaux hors de cette liste. Un bureau utilisé par moins de 10 installations rejoint «&nbsp;autres&nbsp;».")}
+      ${card("by-desktop", "Sous Linux, par bureau", desktops, DESKTOPS, "«&nbsp;Bureau non listé&nbsp;» regroupe tous les bureaux hors GNOME, KDE, Cinnamon et Xfce. Un bureau utilisé par moins de 10 installations rejoint «&nbsp;autres&nbsp;», avec au besoin les bureaux les moins utilisés qui suivent.")}
       ${card("by-session", "Sous Linux, par session", sessions, SESSIONS, "Le protocole d’affichage qu’utilise Bientôt.")}
     </div>`;
 }
