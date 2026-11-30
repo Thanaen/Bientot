@@ -121,6 +121,8 @@ fn the_store_and_installed_builds_and_a_demo_asked_for_it_check_for_updates() {
         (&[][..], Channel::Store, Some(UpdateSourceKind::Store)),
         (&[], Channel::Direct, Some(UpdateSourceKind::Direct)),
         (&[], Channel::Zip, None),
+        (&[], Channel::AppImage, Some(UpdateSourceKind::Direct)),
+        (&[], Channel::Flatpak, None),
         (&["--demo"], Channel::Direct, None),
         (&["--demo"], Channel::Store, None),
         (

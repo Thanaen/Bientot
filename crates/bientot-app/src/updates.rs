@@ -45,13 +45,14 @@ pub enum UpdateSourceKind {
 }
 
 impl UpdateSourceKind {
-    /// `None` for the ZIP build, which has no store, and for a demo without `--demo-update`.
+    /// `None` for the ZIP build, which has no store, for the Flatpak, which its remote updates,
+    /// and for a demo without `--demo-update`. The AppImage updates from the feed of `Setup.exe`.
     pub fn of(launch: &Launch, channel: Channel) -> Option<Self> {
         match (launch.demo, channel) {
             (Some(_), _) => launch.demo_update.then_some(Self::Demo),
             (None, Channel::Store) => Some(Self::Store),
-            (None, Channel::Direct) => Some(Self::Direct),
-            (None, Channel::Zip) => None,
+            (None, Channel::Direct | Channel::AppImage) => Some(Self::Direct),
+            (None, Channel::Zip | Channel::Flatpak) => None,
         }
     }
 }

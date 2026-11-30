@@ -2,6 +2,7 @@ use std::io;
 
 use bientot_core::settings::SettingsPort;
 use bientot_domain::configuration::Settings;
+use bientot_domain::usage_ping::{Desktop, LinuxDesktop, Session};
 use bientot_platform::lifecycle::LockReporting;
 use bientot_store::settings::SaveSettingsError;
 use jiff::SignedDuration;
@@ -1066,6 +1067,82 @@ fn the_installed_build_checks_downloads_and_says_so() {
         "Downloads any new version once a day. It installs the next time Bientôt starts."
     );
     assert!(form.toggle(Switch::Updates).is_some());
+}
+
+#[test]
+fn the_flatpak_has_no_update_row() {
+    let form = SettingsForm::new(
+        built_in(),
+        usage_ping(None, Channel::Flatpak),
+        Language::English,
+    );
+
+    let connections: Vec<Setting> = form
+        .view()
+        .sections
+        .iter()
+        .flat_map(|section| &section.rows)
+        .map(|row| row.setting)
+        .filter(|setting| matches!(setting, Setting::Updates | Setting::UsagePing))
+        .collect();
+    assert_eq!(connections, [Setting::UsagePing]);
+}
+
+#[test]
+fn the_appimage_checks_downloads_and_says_so_as_the_installed_build() {
+    let form = SettingsForm::new(
+        built_in(),
+        usage_ping(None, Channel::AppImage),
+        Language::English,
+    );
+
+    assert_eq!(
+        row(&form.view(), Setting::Updates).description,
+        "Downloads any new version once a day. It installs the next time Bientôt starts."
+    );
+}
+
+/// The signal's details on a Linux build that runs on KDE Plasma under X11.
+fn linux_details(channel: Channel, language: Language) -> (String, String) {
+    let facts = UsagePingFacts {
+        build: Build::new("1.0.300", channel)
+            .unwrap()
+            .on_desktop(LinuxDesktop {
+                desktop: Desktop::Kde,
+                session: Session::X11,
+            }),
+        ..usage_ping(Some(TODAY), channel)
+    };
+    let mut form = SettingsForm::new(built_in(), facts, language);
+    form.toggle_details();
+    match details(&form).shown {
+        Some(PingDetails::On { body, fields, .. }) => (body, fields),
+        shown => panic!("the signal is on: {shown:?}"),
+    }
+}
+
+#[test]
+fn a_linux_signal_shows_its_desktop_and_session_and_says_what_they_are() {
+    assert_eq!(
+        linux_details(Channel::AppImage, Language::English),
+        (
+            "{\n  \"version\": \"1.0.300\",\n  \"channel\": \"appimage\",\n  \
+             \"first_this_month\": false,\n  \"desktop\": \"kde\",\n  \"session\": \"x11\"\n}"
+                .to_owned(),
+            "That’s everything that gets sent. “channel” says where you installed Bientôt (here, \
+             the AppImage) and “first_this_month” is true for the first signal of the month. \
+             “desktop” and “session” say which kind of desktop and display Bientôt runs on \
+             (“other” for a desktop not on the list)."
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        linux_details(Channel::Flatpak, Language::French).1,
+        "C’est tout ce qui est envoyé. «\u{a0}channel\u{a0}» indique où vous avez installé \
+         Bientôt (ici, Flathub) et «\u{a0}first_this_month\u{a0}» vaut true pour le premier \
+         envoi du mois. «\u{a0}desktop\u{a0}» et «\u{a0}session\u{a0}» indiquent votre type de \
+         bureau et d’affichage, «\u{a0}other\u{a0}» désignant un bureau hors de la liste."
+    );
 }
 
 fn details(form: &SettingsForm) -> Details {

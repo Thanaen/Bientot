@@ -25,7 +25,7 @@ use bientot_domain::configuration::{
     AppointmentProposalSettings, NotificationRule, RecurringAppointment, Settings, SettingsError,
 };
 use bientot_domain::sources::ActivitySourceKind;
-use bientot_domain::usage_ping::{Build, Channel, usage_ping_due};
+use bientot_domain::usage_ping::{Build, Channel, UsagePing, usage_ping_due};
 use bientot_platform::lifecycle::LockReporting;
 use bientot_platform::startup::{StartupRegistrationState, SystemPage};
 use bientot_platform::system::InstallKind;
@@ -736,18 +736,24 @@ pub struct UsagePingFacts {
 }
 
 impl UsagePingFacts {
-    /// The ZIP build has no feed to ask for updates (D-016): « Rechercher les mises à jour »
-    /// stays off and greyed in Paramètres, and the onboarding leaves it out.
+    /// The ZIP build has no feed to ask for updates (D-016), and Flathub updates the Flatpak
+    /// (FR-025): « Rechercher les mises à jour » stays off and greyed in Paramètres, and the
+    /// onboarding leaves it out.
     pub(crate) fn checks_updates(self) -> bool {
-        self.build.channel() != Channel::Zip
+        !matches!(self.build.channel(), Channel::Zip | Channel::Flatpak)
+    }
+
+    /// Flathub updates the Flatpak, which has no update row at all (FR-025).
+    fn shows(self, setting: Setting) -> bool {
+        setting != Setting::Updates || self.build.channel() != Channel::Flatpak
     }
 
     /// What « Rechercher les mises à jour » does: the installed build also downloads the update
     /// and installs it at the next start.
     pub(crate) fn updates_description(self) -> Key {
         match self.build.channel() {
-            Channel::Direct => Key::SettingsUpdatesCardDirectDescription,
-            Channel::Store | Channel::Zip => Key::SettingsUpdatesCardDescription,
+            Channel::Direct | Channel::AppImage => Key::SettingsUpdatesCardDirectDescription,
+            Channel::Store | Channel::Zip | Channel::Flatpak => Key::SettingsUpdatesCardDescription,
         }
     }
 }
@@ -1480,7 +1486,11 @@ impl SettingsForm {
                 }
                 SectionView {
                     heading: heading.map(|key| language.text(key)),
-                    rows: settings.iter().map(|&setting| self.row(setting)).collect(),
+                    rows: settings
+                        .iter()
+                        .filter(|&&setting| self.usage_ping.shows(setting))
+                        .map(|&setting| self.row(setting))
+                        .collect(),
                     launcher: self
                         .launcher()
                         .filter(|_| *heading == Some(Key::SettingsApplicationGroup)),
@@ -1598,12 +1608,18 @@ impl SettingsForm {
                 let UsagePingFacts {
                     today, last_sent, ..
                 } = self.usage_ping;
-                let (body, channel) = ping_body(self.usage_ping);
-                let channel = language.text(match channel {
+                let (body, ping) = ping_body(self.usage_ping);
+                let channel = language.text(match ping.channel {
                     Channel::Store => Key::UsagePingChannelStore,
                     Channel::Direct => Key::UsagePingChannelDirect,
                     Channel::Zip => Key::UsagePingChannelZip,
+                    Channel::Flatpak => Key::UsagePingChannelFlatpak,
+                    Channel::AppImage => Key::UsagePingChannelAppImage,
                 });
+                let fields = match ping.desktop {
+                    None => Key::SettingsUsagePingFieldsFormat,
+                    Some(_) => Key::SettingsUsagePingFieldsDesktopFormat,
+                };
                 let last_sent = match last_sent {
                     None => language
                         .text(Key::SettingsUsagePingLastSentNever)
@@ -1620,7 +1636,7 @@ impl SettingsForm {
                 };
                 PingDetails::On {
                     body,
-                    fields: language.format(Key::SettingsUsagePingFieldsFormat, &[&channel]),
+                    fields: language.format(fields, &[&channel]),
                     server: language.text(Key::SettingsUsagePingServerText),
                     last_sent: language.format(Key::SettingsUsagePingLastSentFormat, &[&last_sent]),
                 }
@@ -1770,8 +1786,8 @@ pub(crate) fn do_not_track_row(row: RowView, language: Language) -> RowView {
     }
 }
 
-/// The body of the next usage signal, indented as JSON, and the channel it names.
-pub(crate) fn ping_body(facts: UsagePingFacts) -> (String, Channel) {
+/// The body of the next usage signal, indented as JSON, and the signal it shows.
+pub(crate) fn ping_body(facts: UsagePingFacts) -> (String, UsagePing) {
     let UsagePingFacts {
         build,
         today,
@@ -1786,13 +1802,20 @@ pub(crate) fn ping_body(facts: UsagePingFacts) -> (String, Channel) {
         });
     let ping = usage_ping_due(true, last_sent, day, build)
         .expect("a signal is due the day after the last one");
+    let desktop = ping.desktop.map_or(String::new(), |linux| {
+        format!(
+            ",\n  \"desktop\": \"{}\",\n  \"session\": \"{}\"",
+            linux.desktop.as_str(),
+            linux.session.as_str()
+        )
+    });
     let body = format!(
-        "{{\n  \"version\": \"{}\",\n  \"channel\": \"{}\",\n  \"first_this_month\": {}\n}}",
+        "{{\n  \"version\": \"{}\",\n  \"channel\": \"{}\",\n  \"first_this_month\": {}{desktop}\n}}",
         ping.version,
         ping.channel.as_str(),
         ping.first_this_month
     );
-    (body, ping.channel)
+    (body, ping)
 }
 
 /// The message of an [`EditError`], from the `.resw` key the core names.
