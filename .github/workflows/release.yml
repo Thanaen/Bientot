@@ -1,9 +1,10 @@
 name: Release
 
-# Publishes the "direct" channel: the Velopack Setup.exe and the update packages, as a GitHub
-# Release of main. Every night when main has a commit without a release, or at once from the
-# Actions tab for an urgent fix. Installed copies read the feed at https://worktime.thanaen.dev/
-# updates/, which the service redirects to the release files.
+# Publishes the "direct" channel: the Velopack Setup.exe, the AppImages and the update packages of
+# both platforms, as a GitHub Release of main. Every night when main has a commit without a
+# release, or at once from the Actions tab for an urgent fix. Installed copies read the feed at
+# https://worktime.thanaen.dev/updates/, which the service redirects to the release files. A
+# release carries every platform or none (specs/005-linux-support/contracts/packaging.md).
 on:
   schedule:
     # 04:17 UTC, before a working day in France.
@@ -143,12 +144,115 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Apart from the build, so that only this job holds a token that can write to the repository.
+  # The AppImage of each architecture, on the oldest glibc it runs on (Ubuntu 22.04, 2.35), as
+  # `Rust on Linux` builds it on every pull request.
+  build-linux:
+    name: Build (Linux ${{ matrix.arch }})
+    needs: plan
+    if: ${{ needs.plan.outputs.released == 'false' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            platform: linux-x64
+            channel: linux
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            platform: linux-arm64
+            channel: linux-arm64
+
+    env:
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Point origin/main at the planned commit
+        run: git update-ref refs/remotes/origin/main "${{ needs.plan.outputs.sha }}"
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      # What the build needs (CONTRIBUTING.md), then mksquashfs and Pillow for the AppImage.
+      - name: Install the system packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            build-essential pkg-config libfreetype-dev libfontconfig-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev squashfs-tools python3-pil
+
+      - name: Install vpk
+        run: |
+          dotnet tool install --global vpk --version 1.2.161
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      # The delta needs the previous release of this channel. The first release that carries it
+      # has none; any later one lists the channel's feed.
+      - name: Look for the channel's previous release
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FEED: releases.${{ matrix.channel }}.json
+        run: |
+          set -euo pipefail
+          if gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qxF "$FEED"; then
+            echo "first=" >> "$GITHUB_OUTPUT"
+          else
+            echo "first=1" >> "$GITHUB_OUTPUT"
+            echo "The latest release has no $FEED: this one is the channel's first, without a delta." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build the release
+        env:
+          PYTHON: /usr/bin/python3
+          RELEASE_NO_FETCH: "1"
+          FIRST_RELEASE: ${{ steps.previous.outputs.first }}
+        run: scripts/release-direct.sh --target "${{ matrix.platform }}" "$RUNNER_TEMP/release"
+
+      # As on Windows: this release's packages, vpk's files, and the AppImage under the app's name.
+      - name: Keep this release's files
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          dist=$PWD/dist
+          mkdir -p "$dist"
+          cd "$RUNNER_TEMP/release"
+          for file in *; do
+            case "$file" in
+              *.nupkg) [[ $file == *"-${VERSION}-"* ]] || continue ;;
+            esac
+            cp "$file" "$dist/"
+          done
+          appimages=(*.AppImage)
+          [[ ${#appimages[@]} == 1 ]]
+          cp "${appimages[0]}" "$dist/Bientot-${ARCH}.AppImage"
+          ls -l "$dist"
+
+      - name: Upload the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-${{ matrix.arch }}-${{ needs.plan.outputs.version }}
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Apart from the builds, so that only this job holds a token that can write to the repository.
   publish:
     name: Publish
     needs:
       - plan
       - build
+      - build-linux
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -166,15 +270,18 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           fetch-depth: 0
 
+      # The files of every platform, in one folder: their names never meet.
       - name: Download the release
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-${{ needs.plan.outputs.version }}
+          pattern: release-*${{ needs.plan.outputs.version }}
+          merge-multiple: true
           path: dist
 
       # A signed SLSA build provenance attestation for each file, before the release lists it:
       # `gh attestation verify <file> --repo Thanaen/Bientot` checks that a workflow of this
       # repository built it. Windows and SmartScreen ignore it: it is not a code signature.
+      # docs/code-signing.md gives the command for the installer and for an AppImage.
       - name: Attest the build provenance
         id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
