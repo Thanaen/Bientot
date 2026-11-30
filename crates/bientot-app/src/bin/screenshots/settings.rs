@@ -73,13 +73,14 @@ pub fn capture_pages(
     ] {
         capture_settings(cx, language, Page::General, state, output)?;
     }
-    // The row of « Menu des applications », and the startup entry of a moved file, which only an
-    // AppImage shows.
+    // The row of « Menu des applications », the startup entry of a moved file and the signal's
+    // desktop and session, which only an AppImage shows.
     if cx.update(|cx| cx.global::<Shots>().platform.install_kind()) == Some(InstallKind::AppImage) {
         for state in [
             SettingsState::LauncherOff,
             SettingsState::LauncherFailed,
             SettingsState::Startup(StartupRegistrationState::RegistrationMoved),
+            SettingsState::LinuxDetailsOpen,
         ] {
             capture_settings(cx, language, Page::General, state, output)?;
         }
