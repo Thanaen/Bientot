@@ -287,8 +287,9 @@ export function siteRoutes(version: () => Promise<string | null>): Record<string
       },
     };
   }
-  // /download stays crawlable: the pages link to it, and a blocked URL gets indexed on its links
-  // alone. Crawled, it is a plain redirect to the installer, which Google leaves out of its index.
+  // /download is not disallowed here. It redirects to GitHub, whose robots.txt blocks release
+  // downloads, so Search Console still lists it as « Indexed, though blocked by robots.txt »: that
+  // status is expected and harmless.
   routes["/robots.txt"] = { GET: () => text(`User-agent: *\nDisallow: /v1/\nDisallow: /updates/\nSitemap: ${ORIGIN}/sitemap.xml\n`, "text/plain") };
   routes["/sitemap.xml"] = { GET: () => text(sitemap(), "application/xml") };
   return routes;
