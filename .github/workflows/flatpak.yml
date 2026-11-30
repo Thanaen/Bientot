@@ -1,0 +1,74 @@
+name: Flatpak
+
+# Builds the Flatpak from the checkout and lints it as Flathub's review does
+# (specs/005-linux-support/contracts/packaging.md). A change elsewhere can break it too, such as a
+# crate that needs a library the runtime lacks, so it also runs every week.
+on:
+  pull_request:
+    paths:
+      - packaging/linux/**
+      - Cargo.lock
+      - scripts/flatpak-cargo-sources.py
+      - scripts/linux-metainfo.sh
+      - .github/workflows/flatpak.yml
+  push:
+    branches:
+      - main
+    paths:
+      - packaging/linux/**
+      - Cargo.lock
+      - scripts/flatpak-cargo-sources.py
+      - scripts/linux-metainfo.sh
+      - .github/workflows/flatpak.yml
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flatpak:
+    name: Flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # scripts/linux-metainfo.sh reads the release tags.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The builder and its linter as Flathub runs them, with the runtime the manifest names.
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+
+      # The sources of the crates, and the metainfo with its releases, as a release would ship
+      # them.
+      - name: Prepare the sources
+        run: |
+          python3 -I scripts/flatpak-cargo-sources.py Cargo.lock > packaging/linux/cargo-sources.json
+          scripts/linux-metainfo.sh HEAD > "${RUNNER_TEMP}/metainfo.xml"
+          mv "${RUNNER_TEMP}/metainfo.xml" packaging/linux/dev.bientot.Bientot.metainfo.xml
+
+      - name: Lint the manifest
+        run: flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest packaging/linux/dev.bientot.Bientot.yml
+
+      - name: Build
+        run: |
+          flatpak run org.flatpak.Builder --force-clean --sandbox --user --install-deps-from=flathub \
+            --mirror-screenshots-url=https://dl.flathub.org/media/ --repo="${RUNNER_TEMP}/repo" \
+            "${RUNNER_TEMP}/build" packaging/linux/dev.bientot.Bientot.yml
+
+      - name: Lint the build
+        run: flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo "${RUNNER_TEMP}/repo"
