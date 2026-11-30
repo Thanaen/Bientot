@@ -140,7 +140,9 @@ Bientôt makes three kinds of request.
    page and as CSV and JSON files under CC0. The page shows only finished days
    and finished months, no figure under 10 (small groups are merged until they
    reach 10), and the figures per version and channel rounded to the nearest 5,
-   so that no figure points at a few installations.
+   so that no figure points at a few installations. The Linux installations
+   are also shown by desktop and by session, under the same rules, once a
+   month has 10 of them.
 3. **Plugin revocation list.** Only in builds that include plugins, and only
    while a plugin is installed or when you install one. Bientôt sends one `GET`
    request to `https://bientot.dev/plugins/revocations.json`, with no query
