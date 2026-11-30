@@ -520,6 +520,36 @@ describe("the statistics", () => {
     expect(html).not.toContain("Par mode d’installation");
   });
 
+  test("names the Linux channels and splits Linux by desktop and session from 10 installations", async () => {
+    const linuxPings = async (count: number, channel: string, desktop: string, session: string) => {
+      for (let i = 0; i < count; i++) await ping({ version: "1.0.0", channel, first_this_month: true, desktop, session });
+    };
+    clock = new Date("2026-10-15T09:00:00Z");
+    await pings(40, "store", "1.0.0");
+    await linuxPings(9, "flatpak", "gnome", "wayland");
+    clock = new Date("2026-11-01T09:00:00Z");
+    const few = await (await page()).text();
+    // 9 Linux installations: no Linux card, and Flathub alone joins « autres ».
+    expect(few).not.toContain('id="by-desktop"');
+    expect(few).not.toContain("<span>Flathub</span>");
+
+    clock = new Date("2026-11-15T09:00:00Z");
+    await pings(40, "store", "1.0.0");
+    await linuxPings(12, "flatpak", "gnome", "wayland");
+    await linuxPings(11, "appimage", "kde", "x11");
+    clock = new Date("2026-12-01T09:00:00Z");
+    const html = await (await page()).text();
+    expect(html).toContain("<span>Flathub</span>");
+    expect(html).toContain("<span>AppImage</span>");
+    expect(html).toContain('<h2 id="by-desktop">Sous Linux, par bureau</h2>');
+    expect(html).toContain('<span class="lab">GNOME</span>');
+    expect(html).toContain('<span class="lab">KDE</span>');
+    expect(html).toContain('<h2 id="by-session">Sous Linux, par session</h2>');
+    expect(html).toContain('<span class="lab">Wayland</span>');
+    expect(html).toContain('<span class="lab">X11</span>');
+    expect(await (await file("details.csv")).text()).toContain("2026-11,bureau,gnome,10\n2026-11,bureau,kde,10\n2026-11,session,wayland,10\n2026-11,session,x11,10\n");
+  });
+
   test("serves the open data files, readable from other sites", async () => {
     clock = new Date("2026-10-31T09:00:00Z");
     await pings(12);

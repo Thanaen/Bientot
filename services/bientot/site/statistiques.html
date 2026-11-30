@@ -123,6 +123,7 @@ h3 { font: 600 16px/24px var(--font-sans); }
 .hbars { display: grid; gap: 10px; }
 .hrow { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 4.5em; gap: 12px; align-items: center; font-size: 14px; line-height: 20px; }
 .hrow .lab { overflow-wrap: anywhere; font-family: var(--font-mono); }
+.names .hrow .lab { font-family: var(--font-sans); }
 .hrow .track { height: 12px; background: var(--element); border-radius: 2px; overflow: hidden; }
 .hrow .track i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 .hrow .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -137,6 +138,8 @@ h3 { font: 600 16px/24px var(--font-sans); }
 .chlist .n { font-variant-numeric: tabular-nums; text-align: right; min-width: 2.5em; }
 .ch-direct { background: var(--accent); }
 .ch-zip { background: var(--mark-muted); }
+.ch-flatpak { background: var(--success); }
+.ch-appimage { background: var(--hint); }
 
 .info { padding-block: 72px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
@@ -198,7 +201,7 @@ footer .foot-note { flex-basis: 100%; }
           <h3>Ce que l’on ne publie pas</h3>
           <ul>
             <li>Aucun chiffre en dessous de&nbsp;10. Un groupe sous&nbsp;10 rejoint «&nbsp;autres&nbsp;», avec au besoin les plus petits groupes suivants, jusqu’à atteindre&nbsp;10.</li>
-            <li>Les chiffres par version et par mode sont arrondis à 5&nbsp;près.</li>
+            <li>Les chiffres par version, par mode, par bureau et par session sont arrondis à 5&nbsp;près.</li>
             <li>Un total qui permettrait de retrouver un chiffre&nbsp;caché.</li>
             <li>Le mois en cours&nbsp;: ses totaux sont publiés une fois le mois terminé, et les chiffres de chaque jour le lendemain.</li>
           </ul>
@@ -208,7 +211,7 @@ footer .foot-note { flex-basis: 100%; }
           <div class="dl">
             <a href="/statistiques/mensuel.csv"><span>Par mois</span><span>mensuel.csv</span></a>
             <a href="/statistiques/quotidien.csv"><span>Par jour</span><span>quotidien.csv</span></a>
-            <a href="/statistiques/details.csv"><span>Par version et mode</span><span>details.csv</span></a>
+            <a href="/statistiques/details.csv"><span>Par version, mode, bureau et session</span><span>details.csv</span></a>
           </div>
           <p>Aussi en JSON&nbsp;: <a href="/statistiques/mensuel.json">mensuel.json</a>, <a href="/statistiques/quotidien.json">quotidien.json</a>, <a href="/statistiques/details.json">details.json</a>.</p>
           <p>Licence CC0&nbsp;: réutilisation libre, sans condition.</p>

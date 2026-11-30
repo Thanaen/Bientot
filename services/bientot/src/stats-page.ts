@@ -8,7 +8,11 @@ const CHANNELS: Record<string, { label: string; swatch: string }> = {
   direct: { label: "Programme d’installation du site", swatch: 'class="ch-direct"' },
   zip: { label: "Version ZIP", swatch: 'class="ch-zip"' },
   store: { label: "Microsoft&nbsp;Store", swatch: 'class="dotfill"' },
+  flatpak: { label: "Flathub", swatch: 'class="ch-flatpak"' },
+  appimage: { label: "AppImage", swatch: 'class="ch-appimage"' },
 };
+const DESKTOPS: Record<string, string> = { gnome: "GNOME", kde: "KDE", cinnamon: "Cinnamon", xfce: "Xfce", other: "Autre bureau" };
+const SESSIONS: Record<string, string> = { wayland: "Wayland", x11: "X11" };
 
 const escape = (text: string) =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -129,17 +133,35 @@ function channelsCard(month: string, { shares, others }: Breakdown): string {
       </section>`;
 }
 
-function versionsCard(month: string, { shares, others }: Breakdown): string {
+function shareRows({ shares, others }: Breakdown, label: (key: string) => string): string {
   const total = shares.reduce((sum, s) => sum + s.active, 0) + (others?.active ?? 0);
-  const row = (label: string, active: number | null, other = false) =>
-    `<div class="hrow${other ? " other" : ""}"><span class="lab">${label}</span><span class="track"><i style="width:${(((active ?? 0) / total) * 100).toFixed(1)}%"></i></span><span class="num">${
+  const row = (text: string, active: number | null, other = false) =>
+    `<div class="hrow${other ? " other" : ""}"><span class="lab">${text}</span><span class="track"><i style="width:${(((active ?? 0) / total) * 100).toFixed(1)}%"></i></span><span class="num">${
       active === null ? LESS : n(active)
     }</span></div>`;
+  return `${shares.map((s) => row(label(s.key), s.active)).join("")}${others ? row(`autres (${others.count})`, others.active, true) : ""}`;
+}
+
+function versionsCard(month: string, versions: Breakdown): string {
   return `<section class="card" aria-labelledby="by-version">
         <div class="card-head"><h2 id="by-version">Par version</h2><p>${capitalize(monthName(month))} ${month.slice(0, 4)}</p></div>
-        <div class="hbars">${shares.map((s) => row(escape(s.key), s.active)).join("")}${others ? row(`autres (${others.count})`, others.active, true) : ""}</div>
+        <div class="hbars">${shareRows(versions, escape)}</div>
         <p class="note">Une version utilisée par moins de 10 installations rejoint «&nbsp;autres&nbsp;», avec au besoin les plus petites versions suivantes.</p>
       </section>`;
+}
+
+// Only Linux sends its desktop and session, so these two cards count the Linux installations alone.
+function linuxCards(month: string, desktops: Breakdown, sessions: Breakdown): string {
+  const card = (id: string, title: string, split: Breakdown, names: Record<string, string>, note: string) => `<section class="card" aria-labelledby="${id}">
+        <div class="card-head"><h2 id="${id}">${title}</h2><p>${capitalize(monthName(month))} ${month.slice(0, 4)}</p></div>
+        <div class="hbars names">${shareRows(split, (key) => names[key] ?? escape(key))}</div>
+        <p class="note">${note}</p>
+      </section>`;
+  return `
+    <div class="two">
+      ${card("by-desktop", "Sous Linux, par bureau", desktops, DESKTOPS, "«&nbsp;Autre bureau&nbsp;» regroupe les bureaux hors de cette liste. Un bureau utilisé par moins de 10 installations rejoint «&nbsp;autres&nbsp;».")}
+      ${card("by-session", "Sous Linux, par session", sessions, SESSIONS, "Le protocole d’affichage qu’utilise Bientôt.")}
+    </div>`;
 }
 
 function daysChart(stats: PublicStats, month: string): string {
@@ -183,13 +205,15 @@ export function renderContent(stats: PublicStats): string {
     <section class="card empty"><h2>Pas encore de chiffres</h2><p>Les chiffres d’un mois sont publiés une fois ce mois terminé, et jamais pour moins de 10 installations, car ils pourraient désigner quelqu’un. Les fichiers de données, plus bas, sont déjà en ligne.</p></section>
   </div>`;
   }
-  const { month, active, byChannel, byVersion } = reference!;
+  const { month, active, byChannel, byVersion, byDesktop, bySession } = reference!;
   // A month under 10 has nothing to split: its breakdowns are a single hidden "autres".
+  // The Linux cards wait for 10 Linux installations: under that, they would only say « moins de 10 ».
+  const linux = byDesktop.shares.length > 0 || !!byDesktop.others?.active;
   const split = active === null ? "" : `
     <div class="two">
       ${channelsCard(month, byChannel)}
       ${versionsCard(month, byVersion)}
-    </div>`;
+    </div>${linux ? linuxCards(month, byDesktop, bySession) : ""}`;
   return `${head}
   <div class="wrap">${kpis(stats, reference!)}</div>
   <div class="wrap main">

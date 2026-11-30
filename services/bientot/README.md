@@ -179,15 +179,17 @@ service answers `500` and the app tries again within the hour.
 - no figure under 10: the cell is empty (`null`), or the key joins `autres`. While `autres` is
   under 10, the smallest shown key joins it too, so that no hidden figure can be found by
   subtracting the shown ones from the month's exact total;
-- the version and channel figures are rounded to the nearest 5;
+- the version, channel, desktop and session figures are rounded to the nearest 5; the desktop and
+  session figures count Linux installations only, since Windows sends neither;
 - a month's daily average and peak come from the published days, a hidden day counting as 0;
 - a month whose actives exceed the total of its published days stays hidden: every first-of-month
   signal is also a day's signal, so the excess would tell what the hidden days hold;
 - the last 12 finished months.
 
 The figures come from the `usage_daily` endpoint of the PostHog project, a saved SQL query
-pinned to its version in `src/store.ts` (`ENDPOINT`). It answers one row per UTC day, version and
-channel over the last 400 days: the signals, and the first-of-month signals among them. The
+pinned to its version in `src/store.ts` (`ENDPOINT`, version 2). It answers one row per UTC day,
+version, channel, desktop and session over the last 400 days (the desktop and the session are empty
+for a Windows signal): the signals, and the first-of-month signals among them. The
 service asks for a fresh answer (`refresh: "force"`), since a cached one could predate the end of
 the day it publishes; it does so once per finished day and instance. The service calls it with a
 project secret API key limited to `endpoint:read`, `POSTHOG_PERSONAL_API_KEY`; without it, the page and the files answer `500`.
@@ -197,13 +199,15 @@ SELECT
   toString(toDate(timestamp)) AS day,
   toString(properties.version) AS version,
   toString(properties.channel) AS channel,
+  coalesce(toString(properties.desktop), '') AS desktop,
+  coalesce(toString(properties.session), '') AS session,
   count() AS pings,
   countIf(properties.first_this_month = true) AS first_of_month
 FROM events
 WHERE event = 'usage_ping'
   AND timestamp >= now() - INTERVAL 400 DAY
-GROUP BY day, version, channel
-ORDER BY day, version, channel
+GROUP BY day, version, channel, desktop, session
+ORDER BY day, version, channel, desktop, session
 LIMIT 10000
 ```
 

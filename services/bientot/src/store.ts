@@ -4,15 +4,17 @@ import type { DayTotal, MonthCell } from "./stats";
 // Where the signals go and where the public figures come from.
 export interface UsageStore {
   record(ping: Ping, day: string): Promise<void>;
-  // Raw totals of the days from `from` to `through`: one per day, and one per month, version and channel.
+  // Raw totals of the days from `from` to `through`: one per day, and one per month, version, channel
+  // and, for Linux, desktop and session.
   totals(from: string, through: string): Promise<{ days: DayTotal[]; cells: MonthCell[] }>;
 }
 
-// One row per day, version and channel, as the `usage_daily` endpoint answers.
+// One row per day, version, channel, desktop and session, as the `usage_daily` endpoint answers.
 export interface DailyRow {
   day: string;
   version: string;
   channel: string;
+  linux?: { desktop: string; session: string };
   pings: number;
   firstOfMonth: number;
 }
@@ -24,8 +26,8 @@ export function totalsFromRows(rows: DailyRow[], from: string, through: string):
     if (row.day < from || row.day > through) continue;
     days.set(row.day, (days.get(row.day) ?? 0) + row.pings);
     const month = row.day.slice(0, 7);
-    const key = `${month} ${row.version} ${row.channel}`;
-    const cell = cells.get(key) ?? { month, version: row.version, channel: row.channel, active: 0 };
+    const key = `${month} ${row.version} ${row.channel} ${row.linux?.desktop} ${row.linux?.session}`;
+    const cell = cells.get(key) ?? { month, version: row.version, channel: row.channel, ...(row.linux && { linux: row.linux }), active: 0 };
     cell.active += row.firstOfMonth;
     cells.set(key, cell);
   }
@@ -44,7 +46,7 @@ export interface PostHogOptions {
 }
 
 // The saved query behind the figures, in PostHog (README.md, "Statistics"), pinned to one version.
-export const ENDPOINT = { name: "usage_daily", version: 1 };
+export const ENDPOINT = { name: "usage_daily", version: 2 };
 
 // The signals become `usage_ping` events in PostHog EU. Each event carries the three fields of the
 // signal and nothing else: no person profile, no IP address (the request comes from this function,
@@ -100,11 +102,13 @@ export class PostHogStore implements UsageStore {
     if (!response.ok) throw new Error(`PostHog endpoint answered ${response.status}`);
     const { columns, results } = (await response.json()) as { columns: string[]; results: unknown[][] };
     const at = (name: string) => columns.indexOf(name);
-    const [day, version, channel, pings, first] = ["day", "version", "channel", "pings", "first_of_month"].map(at);
-    const rows = results.map((row) => ({
+    const [day, version, channel, desktop, session, pings, first] = ["day", "version", "channel", "desktop", "session", "pings", "first_of_month"].map(at);
+    const rows = results.map<DailyRow>((row) => ({
       day: String(row[day!]),
       version: String(row[version!]),
       channel: String(row[channel!]),
+      // Empty for a Windows signal, which has neither.
+      ...(row[desktop!] && row[session!] ? { linux: { desktop: String(row[desktop!]), session: String(row[session!]) } } : {}),
       pings: Number(row[pings!]),
       firstOfMonth: Number(row[first!]),
     }));
@@ -117,8 +121,10 @@ export class MemoryStore implements UsageStore {
   readonly rows: DailyRow[] = [];
 
   async record(ping: Ping, day: string): Promise<void> {
-    let row = this.rows.find((r) => r.day === day && r.version === ping.version && r.channel === ping.channel);
-    if (!row) this.rows.push((row = { day, version: ping.version, channel: ping.channel, pings: 0, firstOfMonth: 0 }));
+    const same = (r: DailyRow) =>
+      r.day === day && r.version === ping.version && r.channel === ping.channel && r.linux?.desktop === ping.linux?.desktop && r.linux?.session === ping.linux?.session;
+    let row = this.rows.find(same);
+    if (!row) this.rows.push((row = { day, version: ping.version, channel: ping.channel, ...(ping.linux && { linux: { ...ping.linux } }), pings: 0, firstOfMonth: 0 }));
     row.pings += 1;
     if (ping.firstThisMonth) row.firstOfMonth += 1;
   }
