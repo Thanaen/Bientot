@@ -18,7 +18,7 @@ const ping = (body: unknown) =>
     new Request("http://local/v1/ping", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }),
   );
 describe("POST /v1/ping", () => {
-  test.each(["store", "direct", "zip"])("accepts the signal of the %s channel", async (channel) => {
+  test.each(["store", "direct", "zip", "flatpak", "appimage"])("accepts the signal of the %s channel", async (channel) => {
     const response = await ping({ version: "1.0.0", channel, first_this_month: true });
     expect(response.status).toBe(204);
   });
@@ -28,7 +28,29 @@ describe("POST /v1/ping", () => {
     expect(response.status).toBe(204);
   });
 
+  test.each(["flatpak", "appimage"])("accepts the desktop and session of the %s channel", async (channel) => {
+    const response = await ping({ version: "1.0.0", channel, first_this_month: true, desktop: "gnome", session: "wayland" });
+    expect(response.status).toBe(204);
+  });
+
+  test("accepts the longest Linux signal under the size limit", async () => {
+    const body = JSON.stringify({
+      version: "123.123.12345-" + "a".repeat(20),
+      channel: "appimage",
+      first_this_month: false,
+      desktop: "cinnamon",
+      session: "wayland",
+    });
+    expect(body.length).toBeLessThan(256);
+    expect((await ping(body)).status).toBe(204);
+  });
+
   test.each([
+    ["the Linux fields with a Windows channel", { version: "1.0.0", channel: "direct", first_this_month: true, desktop: "gnome", session: "x11" }],
+    ["a desktop outside the list", { version: "1.0.0", channel: "flatpak", first_this_month: true, desktop: "Hyprland", session: "wayland" }],
+    ["a session outside the list", { version: "1.0.0", channel: "flatpak", first_this_month: true, desktop: "kde", session: "mir" }],
+    ["a desktop without a session", { version: "1.0.0", channel: "appimage", first_this_month: true, desktop: "kde" }],
+    ["a session without a desktop", { version: "1.0.0", channel: "appimage", first_this_month: true, session: "x11" }],
     ["a patch number of six digits", { version: "1.0.123456", channel: "direct", first_this_month: true }],
     ["an extra field", { version: "1.0.0", channel: "store", first_this_month: true, id: "abc" }],
     ["a missing field", { version: "1.0.0", channel: "store" }],

@@ -710,6 +710,7 @@ pub enum Key {
     SettingsUsagePingCardHeader,
     SettingsUsagePingDetails,
     SettingsUsagePingDoNotTrackText,
+    SettingsUsagePingFieldsDesktopFormat,
     SettingsUsagePingFieldsFormat,
     SettingsUsagePingInputAutomationPropertiesName,
     SettingsUsagePingLastSentDateFormat,
@@ -858,7 +859,9 @@ pub enum Key {
     UpdateRestarting,
     UpdateRestartingMessage,
     UpdateRetry,
+    UsagePingChannelAppImage,
     UsagePingChannelDirect,
+    UsagePingChannelFlatpak,
     UsagePingChannelStore,
     UsagePingChannelZip,
     WindowModeNoticeDismiss,
@@ -901,7 +904,7 @@ pub enum Key {
     WorkdayTooltipNoTargetFormat,
 }
 
-pub(super) static ENTRIES: [Entry; 893] = [
+pub(super) static ENTRIES: [Entry; 896] = [
     Entry { name: "ActivitySourceSwitchFailed", fr: "Impossible de passer à la détection intégrée. Vérifiez l’accès au disque et réessayez.", en: "Couldn’t switch to built-in detection. Check disk access and try again.", linux: None },
     Entry { name: "ActivityUndetectable.Action", fr: "Déclarer du temps", en: "Log time", linux: None },
     Entry { name: "ActivityUndetectable.ForecastPaused", fr: "Pas de prévision sans détection de l’activité", en: "No forecast without activity detection", linux: None },
@@ -1606,6 +1609,7 @@ pub(super) static ENTRIES: [Entry; 893] = [
     Entry { name: "SettingsUsagePingCard.Header", fr: "Envoyer un signal d’utilisation anonyme", en: "Send an anonymous usage signal", linux: None },
     Entry { name: "SettingsUsagePingDetails", fr: "Voir ce qui est envoyé", en: "See what is sent", linux: None },
     Entry { name: "SettingsUsagePingDoNotTrackText", fr: "Votre système demande aux applications de ne pas vous pister (DO_NOT_TRACK). Bientôt respecte ce réglage et n’envoie aucun signal.", en: "Your system asks apps not to track you (DO_NOT_TRACK). Bientôt respects this and sends no signal.", linux: None },
+    Entry { name: "SettingsUsagePingFieldsDesktopFormat", fr: "C’est tout ce qui est envoyé. «\u{a0}channel\u{a0}» indique où vous avez installé Bientôt (ici, {0}) et «\u{a0}first_this_month\u{a0}» vaut true pour le premier envoi du mois. «\u{a0}desktop\u{a0}» et «\u{a0}session\u{a0}» indiquent votre type de bureau et d’affichage, «\u{a0}other\u{a0}» désignant un bureau hors de la liste.", en: "That’s everything that gets sent. “channel” says where you installed Bientôt (here, {0}) and “first_this_month” is true for the first signal of the month. “desktop” and “session” say which kind of desktop and display Bientôt runs on (“other” for a desktop not on the list).", linux: None },
     Entry { name: "SettingsUsagePingFieldsFormat", fr: "C’est tout ce qui est envoyé. «\u{a0}channel\u{a0}» indique où vous avez installé Bientôt (ici, {0}) et «\u{a0}first_this_month\u{a0}» vaut true pour le premier envoi du mois.", en: "That’s everything that gets sent. “channel” says where you installed Bientôt (here, {0}) and “first_this_month” is true for the first signal of the month.", linux: None },
     Entry { name: "SettingsUsagePingInput.AutomationProperties.Name", fr: "Signal d’utilisation anonyme", en: "Anonymous usage signal", linux: None },
     Entry { name: "SettingsUsagePingLastSentDateFormat", fr: "{0:d MMMM}", en: "{0:MMMM d}", linux: None },
@@ -1754,7 +1758,9 @@ pub(super) static ENTRIES: [Entry; 893] = [
     Entry { name: "UpdateRestarting", fr: "Redémarrage…", en: "Restarting…", linux: None },
     Entry { name: "UpdateRestarting.Message", fr: "Installation… Bientôt va se rouvrir.", en: "Installing… Bientôt will reopen.", linux: None },
     Entry { name: "UpdateRetry", fr: "Réessayer", en: "Try again", linux: None },
+    Entry { name: "UsagePingChannelAppImage", fr: "l’AppImage", en: "the AppImage", linux: None },
     Entry { name: "UsagePingChannelDirect", fr: "le programme d’installation", en: "the installer", linux: None },
+    Entry { name: "UsagePingChannelFlatpak", fr: "Flathub", en: "Flathub", linux: None },
     Entry { name: "UsagePingChannelStore", fr: "le Microsoft\u{a0}Store", en: "the Microsoft\u{a0}Store", linux: None },
     Entry { name: "UsagePingChannelZip", fr: "l’archive ZIP", en: "the ZIP download", linux: None },
     Entry { name: "WindowModeNotice.Dismiss", fr: "Compris", en: "Got it", linux: None },

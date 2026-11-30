@@ -20,10 +20,12 @@ use std::time::Duration;
 use bientot_core::diagnostics::DiagnosticLogLevel;
 use bientot_core::settings::{EditGroup, Pending, SettingsPort};
 use bientot_domain::configuration::{AppointmentProposal, RecurringAppointment, Settings};
-use bientot_domain::usage_ping::{Build, Channel};
+use bientot_domain::usage_ping::{Build, Channel, Desktop, LinuxDesktop, Session};
 use bientot_platform::launcher::LauncherPort;
 use bientot_platform::startup::{StartupPort, StartupRegistrationState};
-use bientot_platform::system::{InstallKind, SystemInfo as _};
+#[cfg(test)]
+use bientot_platform::system::InMemorySystem;
+use bientot_platform::system::{InstallKind, SessionType, SystemDescription, SystemInfo};
 use bientot_store::settings::SaveSettingsError;
 use gpui::{
     Animation, AnimationExt as _, App, AppContext as _, Bounds, Context, Entity, FocusHandle,
@@ -224,14 +226,48 @@ pub fn count_automatically(appointment_id: &str, cx: &mut App) -> bool {
 
 /// The build the usage signal describes. A Store package is built with `BIENTOT_CHANNEL=store`,
 /// the Velopack release with `BIENTOT_CHANNEL=direct` and the `BIENTOT_VERSION` of its package.
+/// On Linux the system tells the Flatpak from the AppImage, both built alike, and the desktop and
+/// session they run on.
 pub fn build() -> Build {
-    let channel = match option_env!("BIENTOT_CHANNEL") {
-        Some("store") => Channel::Store,
-        Some("direct") => Channel::Direct,
-        _ => Channel::Zip,
+    build_on(
+        platform::system().as_ref(),
+        option_env!("BIENTOT_CHANNEL"),
+        option_env!("BIENTOT_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
+    )
+}
+
+fn build_on(
+    system: Option<&impl SystemInfo>,
+    configured: Option<&str>,
+    version: &'static str,
+) -> Build {
+    let channel = match system.map(SystemInfo::install_kind) {
+        Some(InstallKind::Flatpak) => Channel::Flatpak,
+        Some(InstallKind::AppImage) => Channel::AppImage,
+        _ => match configured {
+            Some("store") => Channel::Store,
+            Some("direct") => Channel::Direct,
+            _ => Channel::Zip,
+        },
     };
-    let version = option_env!("BIENTOT_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
-    Build::new(version, channel).expect("the build version is one the usage service accepts")
+    let build =
+        Build::new(version, channel).expect("the build version is one the usage service accepts");
+    match system.and_then(|system| linux_desktop(&system.describe())) {
+        Some(desktop) => build.on_desktop(desktop),
+        None => build,
+    }
+}
+
+/// The desktop and session the signal names; `None` when the environment names no display.
+fn linux_desktop(description: &SystemDescription) -> Option<LinuxDesktop> {
+    let session = match description.session_type? {
+        SessionType::Wayland => Session::Wayland,
+        SessionType::X11 => Session::X11,
+    };
+    Some(LinuxDesktop {
+        desktop: Desktop::of(&description.desktops),
+        session,
+    })
 }
 
 /// How this copy was installed, where the system tells.
@@ -2175,6 +2211,65 @@ mod tests {
     use gpui::{KeyContext, Keymap, Keystroke};
 
     use super::*;
+
+    fn linux(install_kind: InstallKind, desktops: &[&str]) -> InMemorySystem {
+        InMemorySystem {
+            install_kind,
+            description: SystemDescription {
+                distribution: "ubuntu".to_owned(),
+                distribution_version: Some("24.04".to_owned()),
+                desktops: desktops.iter().map(|desktop| desktop.to_string()).collect(),
+                session_type: Some(SessionType::Wayland),
+            },
+        }
+    }
+
+    #[test]
+    fn the_signal_names_the_linux_package_and_its_desktop_whatever_the_build_was_told() {
+        let flatpak = build_on(
+            Some(&linux(InstallKind::Flatpak, &["ubuntu", "gnome"])),
+            None,
+            "1.0.300",
+        );
+        let appimage = build_on(
+            Some(&linux(InstallKind::AppImage, &["kde"])),
+            Some("direct"),
+            "1.0.300",
+        );
+
+        assert_eq!(
+            (flatpak.channel(), flatpak.desktop()),
+            (
+                Channel::Flatpak,
+                Some(LinuxDesktop {
+                    desktop: Desktop::Gnome,
+                    session: Session::Wayland
+                })
+            )
+        );
+        assert_eq!(
+            (appimage.channel(), appimage.desktop()),
+            (
+                Channel::AppImage,
+                Some(LinuxDesktop {
+                    desktop: Desktop::Kde,
+                    session: Session::Wayland
+                })
+            )
+        );
+    }
+
+    #[test]
+    fn a_windows_build_keeps_the_channel_it_was_built_with_and_no_desktop() {
+        for (configured, channel) in [
+            (Some("store"), Channel::Store),
+            (Some("direct"), Channel::Direct),
+            (None, Channel::Zip),
+        ] {
+            let build = build_on(None::<&InMemorySystem>, configured, "1.0.300");
+            assert_eq!((build.channel(), build.desktop()), (channel, None));
+        }
+    }
 
     fn binds(key: &str, contexts: &[&str], action: &dyn gpui::Action) -> bool {
         let keymap = Keymap::new(bindings().into());
