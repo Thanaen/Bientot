@@ -305,6 +305,19 @@ names Linux.
   The `Release summary` check fails without it, and checks the format of every
   file added there. A release with no such file says that nothing visible
   changed.
+- A change that only one platform gets starts its summary with
+  `platforms: windows` or `platforms: linux`:
+
+  ```
+  platforms: linux
+  fr: Sous Linux, …
+  en: On Linux, …
+  ```
+
+  The release notes list those lines under « Windows » or « Linux », after
+  the lines for both. The Store's notes leave out the Linux ones, and the
+  Linux metainfo leaves out the Windows ones, so a summary that names
+  Windows or Microsoft says `platforms: windows`.
 - To tell users something in the next release only, such as a moved folder,
   add a Markdown file to `scripts/release-announcements/`. The notes of the
   first release whose range holds the commit that adds it start with it.

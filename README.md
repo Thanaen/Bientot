@@ -71,9 +71,10 @@ Your working time never leaves your computer. Bientôt stores its data in
 kinds of network request:
 
 - a daily update check, for the installer and Store builds;
-- one anonymous usage signal a day (app version, install channel, and whether
-  it is the first signal of the month), with no identifier. It is shown during
-  setup and you can turn it off in Settings.
+- one anonymous usage signal a day (app version, install channel, whether it
+  is the first signal of the month and, on Linux, the desktop and session
+  type), with no identifier. It is shown during setup and you can turn it off
+  in Settings.
 
 [docs/privacy.md](docs/privacy.md) lists every stored file and every request,
 and explains how to delete your data.
