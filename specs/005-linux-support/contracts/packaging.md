@@ -20,7 +20,7 @@ Sources live in `packaging/linux/`. The icons are the Store logo redrawn as `ico
 | --- | --- |
 | Manifest | `packaging/linux/dev.bientot.Bientot.yml`, mirrored to the Flathub repository by workflow |
 | Runtime | `org.freedesktop.Platform` and `Sdk`, current stable; `org.freedesktop.Sdk.Extension.rust-stable` |
-| Build | `cargo --offline build --release --locked -p bientot-app --bin bientot --features release`; sources `cargo-sources.json` generated from `Cargo.lock` |
+| Build | `cargo --offline build --release --locked -p bientot-app --bin bientot --features release`; sources `cargo-sources.json`, which `scripts/flatpak-cargo-sources.py` prints from `Cargo.lock` |
 | Features | `release` (no updater), as the Store build |
 | Architectures | x86_64, aarch64 (Flathub builds both) |
 | Cadence | Weekly with the Store submission, same commit; manual run for urgent fixes (Q13) |
@@ -37,6 +37,8 @@ Sources live in `packaging/linux/`. The icons are the Store logo redrawn as `ico
 | `--system-talk-name=org.freedesktop.login1` | Lock, sleep and resume events |
 
 No `--filesystem`, no `--socket=session-bus`, no `--device=all`.
+
+`cargo-sources.json` lists every crate of `Cargo.lock` as its archive from `static.crates.io`, checked against the lock's checksum and unpacked into `cargo/vendor/<name>-<version>` with the `.cargo-checksum.json` a directory source needs, then `cargo/config.toml`, which points crates.io at that directory; the manifest sets `CARGO_HOME` to `cargo/`. It is the shape of flatpak-builder-tools' `flatpak-cargo-generator`, written with Python's standard library so that neither CI nor a contributor runs code fetched for the occasion. The file is not committed here: the workflow that builds the Flatpak and the one that updates the Flathub repository print it from the commit they use, so it can never lag behind `Cargo.lock`, and a Dependabot update needs nothing more. `Rust` runs the generator on every pull request that touches `Cargo.lock`, so a crate from another source than crates.io, which the offline build could not fetch, fails there and not at release.
 
 ## AppImage (channel `appimage`)
 
