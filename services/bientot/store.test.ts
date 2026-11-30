@@ -44,6 +44,24 @@ describe("PostHogStore.record", () => {
     expect(posthog.calls[0]!.init.headers).toEqual({ "content-type": "application/json" });
   });
 
+  test("adds the desktop and session of a Linux signal", async () => {
+    const posthog = fakePostHog(() => new Response("{}"));
+    await store(posthog.fetch).record(
+      { version: "1.0.0", channel: "flatpak", firstThisMonth: false, linux: { desktop: "kde", session: "x11" } },
+      "2026-10-23",
+    );
+    expect(JSON.parse(String(posthog.calls[0]!.init.body)).properties).toEqual({
+      version: "1.0.0",
+      channel: "flatpak",
+      first_this_month: false,
+      desktop: "kde",
+      session: "x11",
+      $process_person_profile: false,
+      $ip: null,
+      $geoip_disable: true,
+    });
+  });
+
   test("fails when PostHog refuses the event, so that the app sends it again later", async () => {
     const posthog = fakePostHog(() => new Response(null, { status: 503 }));
     await expect(store(posthog.fetch).record({ version: "1.0.0", channel: "zip", firstThisMonth: false }, "2026-10-23")).rejects.toThrow();

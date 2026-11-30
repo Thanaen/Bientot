@@ -13,7 +13,7 @@ use bientot_core::settings::{EditGroup, SettingsPort};
 use bientot_domain::configuration::{RecurringAppointment, Settings};
 use bientot_domain::sources::{ActivitySourceKind, ActivitySourceSelection, IdleSpan, IdleState};
 use bientot_domain::time::{Clock, FixedTimeZoneProvider, FrozenClock};
-use bientot_domain::usage_ping::{Build, Channel};
+use bientot_domain::usage_ping::{Build, Channel, Desktop, LinuxDesktop, Session};
 use bientot_platform::lifecycle::LockReporting;
 use bientot_platform::startup::StartupRegistrationState;
 use bientot_platform::system::InstallKind;
@@ -148,6 +148,8 @@ pub(super) enum SettingsState {
     DoNotTrack,
     /// `DetailsOpen` on the build Velopack's `Setup.exe` installed.
     DirectDetailsOpen,
+    /// `DetailsOpen` on the AppImage, which adds its desktop and session.
+    LinuxDetailsOpen,
     /// Scrolled to the end.
     End,
     /// `settings.json` with a line wider than its box.
@@ -206,6 +208,7 @@ impl SettingsState {
             Self::DoNotTrack => Some("do-not-track"),
             Self::ZipDetailsOpen => Some("zip-details-open"),
             Self::DirectDetailsOpen => Some("direct-details-open"),
+            Self::LinuxDetailsOpen => Some("linux-details-open"),
             Self::End => Some("end"),
             Self::Wrapped => Some("wrapped"),
             Self::LanguageOpen => Some("language-open"),
@@ -288,23 +291,32 @@ impl SettingsState {
         settings
     }
 
-    /// The signal of the mockup: version 1.0.0 from the Store (the ZIP for `Zip`), or
-    /// 0.1.0-alpha.242 from the installer, published on 1 October, for `DirectDetailsOpen`; last
-    /// sent on a fixed day, or never for `NeverSent`.
+    /// The signal of the mockup: version 1.0.0 from the Store (the ZIP for `Zip`),
+    /// 0.1.0-alpha.242 from the installer, published on 1 October, for `DirectDetailsOpen`, or
+    /// 1.0.300 from the AppImage on GNOME and Wayland, published on 30 November, for
+    /// `LinuxDetailsOpen`; last sent on a fixed day, or never for `NeverSent`.
     pub(super) fn usage_ping(self) -> UsagePingFacts {
         let today = jiff::civil::date(2026, 10, 13);
         let channel = match self {
             Self::Zip | Self::ZipDetailsOpen => Channel::Zip,
             Self::DirectDetailsOpen => Channel::Direct,
+            Self::LinuxDetailsOpen => Channel::AppImage,
             _ => Channel::Store,
         };
         // Only scripts/release-direct.sh passes the day of its commit.
         let (version, released) = match channel {
             Channel::Direct => ("0.1.0-alpha.242", Some(jiff::civil::date(2026, 10, 1))),
-            Channel::Store | Channel::Zip => ("1.0.0", None),
+            Channel::AppImage => ("1.0.300", Some(jiff::civil::date(2026, 11, 30))),
+            Channel::Store | Channel::Zip | Channel::Flatpak => ("1.0.0", None),
         };
+        let build = Build::new(version, channel)
+            .expect("the service accepts the version")
+            .on_desktop(LinuxDesktop {
+                desktop: Desktop::Gnome,
+                session: Session::Wayland,
+            });
         UsagePingFacts {
-            build: Build::new(version, channel).expect("the service accepts the version"),
+            build,
             released,
             today,
             last_sent: (!matches!(self, Self::NeverSent)).then_some(today),
@@ -332,6 +344,7 @@ impl SettingsState {
                 | Self::NeverSent
                 | Self::ZipDetailsOpen
                 | Self::DirectDetailsOpen
+                | Self::LinuxDetailsOpen
         );
         if details || matches!(self, Self::End | Self::Zip | Self::DoNotTrack) {
             view.scroll_to_end();
@@ -419,7 +432,8 @@ impl SettingsState {
             | Self::UsageOff
             | Self::NeverSent
             | Self::ZipDetailsOpen
-            | Self::DirectDetailsOpen => form.toggle_details(),
+            | Self::DirectDetailsOpen
+            | Self::LinuxDetailsOpen => form.toggle_details(),
             Self::Saving => {
                 form.commit(EditGroup::Margin);
             }

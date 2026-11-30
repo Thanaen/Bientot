@@ -164,6 +164,12 @@ const LINUX: &[Scene] = &[
         group: "settings::capture_pages",
         name: "settings-general-startup-moved",
     },
+    // SettingsUsagePingFieldsDesktopFormat with UsagePingChannelAppImage, under a body with
+    // `desktop` and `session`: a signal only Linux sends.
+    Scene {
+        group: "settings::capture_pages",
+        name: "settings-general-linux-details-open",
+    },
     // SettingsStartupCard.Header, in the two other states Linux reaches.
     Scene {
         group: "settings::capture_pages",

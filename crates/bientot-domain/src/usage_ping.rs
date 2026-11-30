@@ -5,13 +5,17 @@ use std::ffi::OsStr;
 
 use jiff::civil::Date;
 
-/// Where WorkTime was installed from, fixed at build time.
+/// Where Bientôt was installed from: fixed at build time on Windows, told by the system on Linux.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
     Store,
     /// Installed by the Velopack `Setup.exe`, which updates itself from WorkTime's feed.
     Direct,
     Zip,
+    /// Installed from Flathub.
+    Flatpak,
+    /// The AppImage, which Velopack updates from the same feed as `Setup.exe`.
+    AppImage,
 }
 
 impl Channel {
@@ -21,8 +25,73 @@ impl Channel {
             Self::Store => "store",
             Self::Direct => "direct",
             Self::Zip => "zip",
+            Self::Flatpak => "flatpak",
+            Self::AppImage => "appimage",
         }
     }
+}
+
+/// The desktop a Linux build runs on, from a closed list, so that the signal never carries a
+/// desktop's own name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Desktop {
+    Gnome,
+    Kde,
+    Cinnamon,
+    Xfce,
+    Other,
+}
+
+impl Desktop {
+    /// The first desktop of the list that `XDG_CURRENT_DESKTOP` names, lower-cased and most
+    /// specific first (`ubuntu:GNOME` gives `["ubuntu", "gnome"]`); `Other` when none is.
+    pub fn of(desktops: &[impl AsRef<str>]) -> Self {
+        desktops
+            .iter()
+            .find_map(|name| match name.as_ref() {
+                "gnome" => Some(Self::Gnome),
+                "kde" => Some(Self::Kde),
+                "x-cinnamon" | "cinnamon" => Some(Self::Cinnamon),
+                "xfce" => Some(Self::Xfce),
+                _ => None,
+            })
+            .unwrap_or(Self::Other)
+    }
+
+    /// The value the service accepts.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Gnome => "gnome",
+            Self::Kde => "kde",
+            Self::Cinnamon => "cinnamon",
+            Self::Xfce => "xfce",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// The display protocol Bientôt uses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Session {
+    Wayland,
+    X11,
+}
+
+impl Session {
+    /// The value the service accepts.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Wayland => "wayland",
+            Self::X11 => "x11",
+        }
+    }
+}
+
+/// The two fields a Linux build adds to the signal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinuxDesktop {
+    pub desktop: Desktop,
+    pub session: Session,
 }
 
 /// The build that sends the signal. The version is one the service accepts.
@@ -30,6 +99,7 @@ impl Channel {
 pub struct Build {
     version: &'static str,
     channel: Channel,
+    desktop: Option<LinuxDesktop>,
 }
 
 impl Build {
@@ -53,7 +123,23 @@ impl Build {
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.')
         });
-        (release_ok && prerelease_ok).then_some(Self { version, channel })
+        (release_ok && prerelease_ok).then_some(Self {
+            version,
+            channel,
+            desktop: None,
+        })
+    }
+
+    /// The build with the desktop and session it runs on. Only the Flatpak and the AppImage send
+    /// them: any other build stays as it is, so that a Windows signal never changes.
+    pub fn on_desktop(self, desktop: LinuxDesktop) -> Self {
+        match self.channel {
+            Channel::Flatpak | Channel::AppImage => Self {
+                desktop: Some(desktop),
+                ..self
+            },
+            Channel::Store | Channel::Direct | Channel::Zip => self,
+        }
     }
 
     pub fn version(self) -> &'static str {
@@ -63,6 +149,10 @@ impl Build {
     pub fn channel(self) -> Channel {
         self.channel
     }
+
+    pub fn desktop(self) -> Option<LinuxDesktop> {
+        self.desktop
+    }
 }
 
 /// The whole signal. Nothing else is ever sent.
@@ -71,6 +161,8 @@ pub struct UsagePing {
     pub version: &'static str,
     pub channel: Channel,
     pub first_this_month: bool,
+    /// Only from the Flatpak and the AppImage.
+    pub desktop: Option<LinuxDesktop>,
 }
 
 /// The signal to send today, or `None` when it is turned off, was already sent today, or the
@@ -92,6 +184,7 @@ pub fn usage_ping_due(
         version: build.version,
         channel: build.channel,
         first_this_month,
+        desktop: build.desktop,
     })
 }
 
@@ -134,6 +227,7 @@ mod tests {
             version: "1.0.0",
             channel: Channel::Store,
             first_this_month,
+            desktop: None,
         })
     }
 
@@ -193,8 +287,54 @@ mod tests {
                 version: "1.2.3-alpha.4",
                 channel: Channel::Zip,
                 first_this_month: true,
+                desktop: None,
             })
         );
+    }
+
+    const GNOME_ON_WAYLAND: LinuxDesktop = LinuxDesktop {
+        desktop: Desktop::Gnome,
+        session: Session::Wayland,
+    };
+
+    #[test]
+    fn the_flatpak_and_the_appimage_carry_their_desktop_and_session() {
+        for channel in [Channel::Flatpak, Channel::AppImage] {
+            let build = Build::new("1.0.0", channel)
+                .unwrap()
+                .on_desktop(GNOME_ON_WAYLAND);
+
+            assert_eq!(
+                usage_ping_due(true, None, TODAY, build).unwrap().desktop,
+                Some(GNOME_ON_WAYLAND)
+            );
+        }
+    }
+
+    #[test]
+    fn a_windows_build_never_carries_a_desktop() {
+        for channel in [Channel::Store, Channel::Direct, Channel::Zip] {
+            let build = Build::new("1.0.0", channel).unwrap();
+
+            assert_eq!(build.on_desktop(GNOME_ON_WAYLAND), build);
+        }
+    }
+
+    #[test]
+    fn the_desktop_is_the_first_known_one_xdg_current_desktop_names() {
+        let cases: [(&[&str], Desktop); 8] = [
+            (&["ubuntu", "gnome"], Desktop::Gnome),
+            (&["kde"], Desktop::Kde),
+            (&["x-cinnamon"], Desktop::Cinnamon),
+            (&["xfce"], Desktop::Xfce),
+            (&["sway"], Desktop::Other),
+            (&["budgie", "gnome"], Desktop::Gnome),
+            (&["gnome-classic", "gnome"], Desktop::Gnome),
+            (&[], Desktop::Other),
+        ];
+        for (desktops, desktop) in cases {
+            assert_eq!(Desktop::of(desktops), desktop, "{desktops:?}");
+        }
     }
 
     #[test]

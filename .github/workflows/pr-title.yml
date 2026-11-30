@@ -39,6 +39,9 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
+      - name: Test the check
+        run: scripts/check-release-summary.sh --self-test
+
       # The release notes open with the lines of the files added to scripts/release-summary/
       # (scripts/release-notes.sh), so a change users notice brings one, in French and in English.
       - name: Check the summary for users

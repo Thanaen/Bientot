@@ -28,9 +28,17 @@ pub struct PingRequest {
 
 impl PingRequest {
     fn new(ping: UsagePing) -> Self {
-        // `Build` only admits versions without characters that need escaping.
+        // `Build` only admits versions without characters that need escaping, and the other
+        // values come from closed lists.
+        let desktop = ping.desktop.map_or(String::new(), |linux| {
+            format!(
+                r#","desktop":"{}","session":"{}""#,
+                linux.desktop.as_str(),
+                linux.session.as_str()
+            )
+        });
         let body = format!(
-            r#"{{"version":"{}","channel":"{}","first_this_month":{}}}"#,
+            r#"{{"version":"{}","channel":"{}","first_this_month":{}{desktop}}}"#,
             ping.version,
             ping.channel.as_str(),
             ping.first_this_month

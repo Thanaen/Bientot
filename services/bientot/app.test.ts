@@ -18,7 +18,7 @@ const ping = (body: unknown) =>
     new Request("http://local/v1/ping", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }),
   );
 describe("POST /v1/ping", () => {
-  test.each(["store", "direct", "zip"])("accepts the signal of the %s channel", async (channel) => {
+  test.each(["store", "direct", "zip", "flatpak", "appimage"])("accepts the signal of the %s channel", async (channel) => {
     const response = await ping({ version: "1.0.0", channel, first_this_month: true });
     expect(response.status).toBe(204);
   });
@@ -28,7 +28,29 @@ describe("POST /v1/ping", () => {
     expect(response.status).toBe(204);
   });
 
+  test.each(["flatpak", "appimage"])("accepts the desktop and session of the %s channel", async (channel) => {
+    const response = await ping({ version: "1.0.0", channel, first_this_month: true, desktop: "gnome", session: "wayland" });
+    expect(response.status).toBe(204);
+  });
+
+  test("accepts the longest Linux signal under the size limit", async () => {
+    const body = JSON.stringify({
+      version: "123.123.12345-" + "a".repeat(20),
+      channel: "appimage",
+      first_this_month: false,
+      desktop: "cinnamon",
+      session: "wayland",
+    });
+    expect(body.length).toBeLessThan(256);
+    expect((await ping(body)).status).toBe(204);
+  });
+
   test.each([
+    ["the Linux fields with a Windows channel", { version: "1.0.0", channel: "direct", first_this_month: true, desktop: "gnome", session: "x11" }],
+    ["a desktop outside the list", { version: "1.0.0", channel: "flatpak", first_this_month: true, desktop: "Hyprland", session: "wayland" }],
+    ["a session outside the list", { version: "1.0.0", channel: "flatpak", first_this_month: true, desktop: "kde", session: "mir" }],
+    ["a desktop without a session", { version: "1.0.0", channel: "appimage", first_this_month: true, desktop: "kde" }],
+    ["a session without a desktop", { version: "1.0.0", channel: "appimage", first_this_month: true, session: "x11" }],
     ["a patch number of six digits", { version: "1.0.123456", channel: "direct", first_this_month: true }],
     ["an extra field", { version: "1.0.0", channel: "store", first_this_month: true, id: "abc" }],
     ["a missing field", { version: "1.0.0", channel: "store" }],
@@ -63,14 +85,48 @@ describe("GET /updates/:file", () => {
     expect(get(file).headers.get("location")).toBe(`${releases}/download/v0.2.0-alpha.13/${file}`);
   });
 
-  test.each(["..", ".hidden", "a/b", "a%2Fb", "", "RELEASES", "Thanaen.WorkTime-x-full.nupkg", "Other-1.0.0-full.nupkg"])(
+  test.each([
+    ["1.0.150-linux-full", "1.0.150"],
+    ["1.0.150-linux-delta", "1.0.150"],
+    ["1.0.150-linux-arm64-full", "1.0.150"],
+    ["1.0.150-linux-arm64-delta", "1.0.150"],
+    ["0.2.0-alpha.13-linux-full", "0.2.0-alpha.13"],
+  ])("points at the Linux package %s in the release of its version", (name, version) => {
+    const file = `Thanaen.WorkTime-${name}.nupkg`;
+    expect(get(file).headers.get("location")).toBe(`${releases}/download/v${version}/${file}`);
+  });
+
+  test.each(["releases.linux.json", "releases.linux-arm64.json"])("points at the latest release's feed %s", (file) => {
+    expect(get(file).headers.get("location")).toBe(`${releases}/latest/download/${file}`);
+  });
+
+  test.each([
+    "..",
+    ".hidden",
+    "a/b",
+    "a%2Fb",
+    "",
+    "RELEASES",
+    "RELEASES-linux",
+    "assets.linux.json",
+    "Thanaen.WorkTime-x-full.nupkg",
+    "Thanaen.WorkTime-1.0.150-linux-x64-full.nupkg",
+    "Other-1.0.0-full.nupkg",
+  ])(
     "finds no file named %p",
     (file) => {
       expect(get(file).status).toBe(404);
     },
   );
 
-  test.each(["Thanaen.WorkTime-win-Setup.exe", "Thanaen.WorkTime-win-Portable.zip", "Bientot-Setup.exe", "Bientot-Portable.zip"])(
+  test.each([
+    "Thanaen.WorkTime-win-Setup.exe",
+    "Thanaen.WorkTime-win-Portable.zip",
+    "Bientot-Setup.exe",
+    "Bientot-Portable.zip",
+    "Bientot-x86_64.AppImage",
+    "Bientot-aarch64.AppImage",
+  ])(
     "points at the latest release's %s",
     (file) => {
       expect(get(file).headers.get("location")).toBe(`${releases}/latest/download/${file}`);
@@ -81,6 +137,16 @@ describe("GET /updates/:file", () => {
     expect(app["/download"].GET().headers.get("location")).toBe(
       `${releases}/latest/download/Bientot-Setup.exe`,
     );
+  });
+
+  test.each([
+    ["/download/linux", "Bientot-x86_64.AppImage"],
+    ["/download/linux-arm64", "Bientot-aarch64.AppImage"],
+  ] as const)("%s points at the latest AppImage of that architecture", (path, file) => {
+    const response = app[path].GET();
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`${releases}/latest/download/${file}`);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });
 
@@ -616,6 +682,8 @@ describe("HEAD", () => {
     ["/sitemap.xml", {}],
     ["/og/home.png", {}],
     ["/download", {}],
+    ["/download/linux", {}],
+    ["/download/linux-arm64", {}],
     ["/statistiques/:file", { file: "mensuel.csv" }],
     ["/updates/:file", { file: "releases.win.json" }],
   ])("%s answers like its GET, without the body", async (path, params) => {

@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use bientot_domain::usage_ping::Channel;
+use bientot_domain::usage_ping::{Channel, Desktop, LinuxDesktop, Session};
 use jiff::civil::date;
 use tempfile::TempDir;
 
@@ -129,6 +129,29 @@ fn a_later_day_of_the_same_month_is_not_the_first_of_the_month() {
     assert_eq!(
         bodies(&transport),
         [r#"{"version":"2.10.0-beta.1","channel":"zip","first_this_month":false}"#]
+    );
+}
+
+#[test]
+fn a_linux_signal_adds_its_desktop_and_session_after_the_three_fields() {
+    let fixture = Fixture::new();
+    let transport = ScriptedTransport::new([Ok(204)]);
+    let flatpak = Build::new("1.0.300", Channel::Flatpak)
+        .unwrap()
+        .on_desktop(LinuxDesktop {
+            desktop: Desktop::Kde,
+            session: Session::X11,
+        });
+
+    UsagePingSender::new(&transport, fixture.store(), flatpak)
+        .unwrap()
+        .send_if_due(true, TODAY);
+
+    assert_eq!(
+        bodies(&transport),
+        [
+            r#"{"version":"1.0.300","channel":"flatpak","first_this_month":true,"desktop":"kde","session":"x11"}"#
+        ]
     );
 }
 
