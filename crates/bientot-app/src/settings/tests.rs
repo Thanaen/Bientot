@@ -1141,7 +1141,7 @@ fn a_linux_signal_shows_its_desktop_and_session_and_says_what_they_are() {
         "C’est tout ce qui est envoyé. «\u{a0}channel\u{a0}» indique où vous avez installé \
          Bientôt (ici, Flathub) et «\u{a0}first_this_month\u{a0}» vaut true pour le premier \
          envoi du mois. «\u{a0}desktop\u{a0}» et «\u{a0}session\u{a0}» indiquent votre type de \
-         bureau et d’affichage («\u{a0}other\u{a0}» pour un bureau hors de la liste)."
+         bureau et d’affichage, «\u{a0}other\u{a0}» désignant un bureau hors de la liste."
     );
 }
 
