@@ -46,6 +46,7 @@ if [[ ${1:-} == --self-test ]]; then
     expect fail "feat(app): x" "two platforms on one line" $'platforms: windows linux\nfr: Une phrase.\nen: A sentence.\n'
     expect fail "feat(app): x" "the platforms after the text" $'fr: Une phrase.\nplatforms: linux\nen: A sentence.\n'
     expect fail "feat(app): x" "the platforms twice" $'platforms: linux\nplatforms: linux\nfr: Une phrase.\nen: A sentence.\n'
+    expect fail "feat(app): x" "a blank line before the platforms" $'\nplatforms: linux\nfr: Une phrase.\nen: A sentence.\n'
     expect fail "feat(app): x" "no English line" $'platforms: linux\nfr: Une phrase.\n'
     expect fail "feat(app): x" "a straight apostrophe" $'fr: L\'heure.\nen: The time.\n'
     ((status == 0)) && echo "check-release-summary self-test passed."
@@ -85,7 +86,7 @@ for path in "${changed[@]}"; do
             "") ;;
             *) fail "$path" "\"$line\" is neither a \"fr: \" line nor an \"en: \" line." ;;
         esac
-        [[ -z $line ]] || first=0
+        first=0
     done < <(git show "$head:$path")
     ((fr == 1 && en == 1)) || fail "$path" "A release summary holds one \"fr: \" line and one \"en: \" line, found $fr and $en."
 done
