@@ -1,5 +1,5 @@
 import { MAX_BODY_BYTES, parsePing, utcDay } from "./ping";
-import { SETUP, latestVersion, redirect, releaseUrl } from "./releases";
+import { APPIMAGES, SETUP, latestVersion, redirect, releaseUrl } from "./releases";
 import { moved, siteRoutes } from "./site";
 import { DATASETS, type Dataset, type PublicStats, firstDay, lastFinishedDay, publish, toCsv } from "./stats";
 import { renderPage } from "./stats-page";
@@ -103,6 +103,16 @@ export function createApp({ store, now = () => new Date(), latest = latestVersio
     "/download": {
       GET(): Response {
         return redirect(releaseUrl(SETUP));
+      },
+    },
+    "/download/linux": {
+      GET(): Response {
+        return redirect(releaseUrl(APPIMAGES.linux));
+      },
+    },
+    "/download/linux-arm64": {
+      GET(): Response {
+        return redirect(releaseUrl(APPIMAGES["linux-arm64"]));
       },
     },
   });
