@@ -61,7 +61,7 @@ the string table ([CONTRIBUTING.md](../CONTRIBUTING.md#localization)).
 | --- | --- | --- |
 | `LastInputProbe` | `GetLastInputInfo` | The first idle backend of the session that answers (`idle::IdleProbe`), read on a thread of its own (`idle::IdleWatch`); none in a demo |
 | `LifecycleSource` | A message-only window that receives the session and power messages | The process's logind session on the system bus (`logind::LogindSource`); none in a demo |
-| `PowerBoundaryLog`, `SessionBoundaryLog` | The System and Winlogon event logs | None |
+| `PowerBoundaryLog`, `SessionBoundaryLog` | The System and Winlogon event logs | The boots and sleeps of the system journal (`journal::JournalLog`), else the boot time the kernel gives (`journal::BootTimeLog`); the opening of the logind session (`session_history`) |
 | `Notifier`, `NotificationClicks` | Toasts | `org.freedesktop.Notifications`; the notification portal in a Flatpak |
 | `StartupPort` | The `Run` key, or the MSIX startup task | An XDG autostart entry; none in a Flatpak |
 | `LauncherPort` | None | The AppImage's entry in the menu of applications; none for other installs |

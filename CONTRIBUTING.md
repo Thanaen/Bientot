@@ -21,7 +21,7 @@ spec conventions. The code layout is in [docs/architecture.md](docs/architecture
 - `rustup`. The toolchain pinned in `rust-toolchain.toml` installs on the
   first `cargo` command.
 - To run the app: Windows 11 x64, or Linux with an X11 or Wayland session.
-  The Linux build is not released, and it records no activity.
+  The Linux build is not released yet.
   [Platforms](docs/architecture.md#platforms) in the architecture says what
   it does. The code also builds and its tests run on macOS, except the
   Windows-only and Linux-only parts listed below.

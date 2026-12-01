@@ -3,8 +3,8 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Thanaen/Bientot/badge)](https://scorecard.dev/viewer/?uri=github.com/Thanaen/Bientot)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16358/badge)](https://www.bestpractices.dev/projects/16358)
 
-Bientôt is a small Windows app that lives in the notification area and
-answers one question:
+Bientôt is a small desktop app for Windows and Linux. It lives in the
+notification area and answers one question:
 
 > Am I still on track to finish today's work before the time I want to leave?
 
@@ -41,8 +41,10 @@ application names or window titles.
 
 ## Download
 
-Bientôt runs on Windows 11 x64. Linux: in progress, see
-[supported platforms](docs/platforms.md).
+Bientôt runs on Windows 11 x64. The Linux version is not released yet; see
+[Linux](#linux) below and the [supported platforms](docs/platforms.md).
+
+### Windows
 
 - **Microsoft Store**: install
   [Bientôt from the Microsoft Store](https://apps.microsoft.com/detail/9N4FL1HRF4KL).
@@ -64,13 +66,25 @@ The Microsoft Store build is the released version. The installer gets a new
 build every night and may have rough edges. Please
 [report what goes wrong](https://github.com/Thanaen/Bientot/issues/new/choose).
 
+### Linux
+
+Bientôt for Linux will ship on Flathub (`dev.bientot.Bientot`) and as an
+AppImage that updates itself, for x86_64 and aarch64 (ARM). It needs an X11 or
+Wayland session; the [supported platforms](docs/platforms.md) list the tested
+desktops and where Linux differs from Windows, such as GNOME's missing tray.
+
+Until the launch, each nightly
+[release](https://github.com/Thanaen/Bientot/releases) carries preview
+AppImages (`Bientot-x86_64.AppImage`, `Bientot-aarch64.AppImage`). They have
+not been tested on every desktop yet.
+
 ## Privacy
 
 Your working time never leaves your computer. Bientôt stores its data in
-`%LOCALAPPDATA%\Bientot` and has no account and no cloud sync. It makes two
-kinds of network request:
+`%LOCALAPPDATA%\Bientot` on Windows and `~/.local/share/Bientot` on Linux,
+and has no account and no cloud sync. It makes two kinds of network request:
 
-- a daily update check, for the installer and Store builds;
+- a daily update check, for the installer, Store and AppImage builds;
 - one anonymous usage signal a day (app version, install channel, whether it
   is the first signal of the month and, on Linux, the desktop and session
   type), with no identifier. It is shown during setup and you can turn it off
@@ -89,7 +103,7 @@ and explains how to delete your data.
 | Orange warning margin | 15 minutes |
 | Minimum work after applying carried credit | 6 hours |
 | Idle threshold | 3 minutes |
-| Start with Windows | on, and offered during setup |
+| Start at sign-in | on, and offered during setup |
 
 Everything is adjustable in Settings.
 
@@ -103,9 +117,12 @@ toolkit, in the `crates/` workspace. The toolchain pinned in
 cargo test --workspace --all-features --locked
 ```
 
-On Windows, run the app with scripted activity and temporary data:
+On Linux, the build needs a C compiler, a few libraries and a Vulkan driver;
+[CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) gives the packages for
+Debian and Ubuntu. On either system, run the app with scripted activity and
+temporary data:
 
-```powershell
+```bash
 cargo run -p bientot-app --bin bientot -- --demo --french --dark
 ```
 
@@ -130,6 +147,6 @@ Bientôt is released under the [MIT license](LICENSE). The app embeds the
 [notice](crates/bientot-app/assets/icons/LICENSE)) and the IBM Plex fonts
 (SIL Open Font License, [notice](crates/bientot-app/assets/fonts/OFL.txt)).
 The downloads also ship `THIRD-PARTY-NOTICES.txt`, which lists the Rust crates
-compiled into `bientot.exe` with their licenses. `scripts/package-rust.ps1`
+compiled into the app with their licenses. `scripts/package-rust.ps1`
 writes it with `cargo run --locked -p bientot-notices -- <file>`, which fails
 on a license outside the allowed list.
