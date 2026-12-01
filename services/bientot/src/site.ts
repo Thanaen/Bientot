@@ -307,9 +307,9 @@ export function siteRoutes(version: () => Promise<string | null>): Record<string
       },
     };
   }
-  // /download and /download/windows are not disallowed here. It redirects to GitHub, whose robots.txt blocks release
-  // downloads, so Search Console still lists it as « Indexed, though blocked by robots.txt »: that
-  // status is expected and harmless.
+  // /download and /download/windows are not disallowed here. They redirect to GitHub, whose
+  // robots.txt blocks release downloads, so Search Console still lists them as « Indexed, though
+  // blocked by robots.txt »: that status is expected and harmless.
   routes["/robots.txt"] = { GET: () => text(`User-agent: *\nDisallow: /v1/\nDisallow: /updates/\nSitemap: ${ORIGIN}/sitemap.xml\n`, "text/plain") };
   routes["/sitemap.xml"] = { GET: () => text(sitemap(), "application/xml") };
   return routes;

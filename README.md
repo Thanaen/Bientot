@@ -48,7 +48,7 @@ Bientôt runs on Windows 11 x64. Linux: in progress, see
   [Bientôt from the Microsoft Store](https://apps.microsoft.com/detail/9N4FL1HRF4KL).
   Microsoft signs it and the Store keeps it up to date.
 - **Installer**: download `Setup.exe` from
-  [bientot.dev/download](https://bientot.dev/download). The
+  [bientot.dev/download/windows](https://bientot.dev/download/windows). The
   app then updates itself. The installer is not signed yet, so Windows
   SmartScreen may ask you to confirm with **More info › Run anyway**
   ([why](docs/code-signing.md);
