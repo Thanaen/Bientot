@@ -281,6 +281,8 @@ describe("/download", () => {
     expect(page.match(/<meta name="description" content="([^"]*)"/)![1]).toContain(description);
     const faq = page.match(/<script type="application\/ld\+json">(\{"@context":"https:\/\/schema.org","@type":"FAQPage"[\s\S]*?)<\/script>/)![1]!;
     expect(JSON.parse(faq).mainEntity.some((q: { acceptedAnswer: { text: string } }) => q.acceptedAnswer.text.startsWith(answer))).toBe(true);
+    expect(faq).toContain(`href=\\"https://bientot.dev${path}#linux\\"`);
+    expect(faq).not.toContain('href=\\"#linux\\"');
     expect(page).not.toContain("<!-- ");
   });
 
