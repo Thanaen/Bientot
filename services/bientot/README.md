@@ -61,6 +61,12 @@ opens from the notice it shows on a Linux desktop without a tray (`shell::icon_h
 stay out of `/sitemap.xml`, and no other page nor `llms.txt` links to them. Launch (T186 of
 `specs/005-linux-support`) sets it to true and adds them to `llms.txt`.
 
+The homepage's Linux downloads sit in `site/index.html` and `site/en.html` between
+`<!-- linux:start -->` and `<!-- linux:end -->`: the hero buttons and note for a Linux visitor, the
+« Aussi pour Linux » link, the `#linux` section and the script that marks a Linux or ARM visitor.
+`withLinux` keeps them only while `linuxOffered` holds (the flag is set and the latest release holds
+the Linux files) and drops them otherwise, so until the launch the pages are served as before.
+
 Browsers keep a page five minutes (`Cache-Control: public, max-age=300`). Vercel's CDN keeps it as
 long, then for 30 more days serves the copy it has at once while it asks the function for a fresh one
 (`Vercel-CDN-Cache-Control: max-age=300, stale-while-revalidate=2592000`). The site has too few

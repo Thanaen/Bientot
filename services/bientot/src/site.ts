@@ -285,8 +285,18 @@ const PAGE_HEADERS = {
   "vercel-cdn-cache-control": `max-age=300, stale-while-revalidate=${30 * DAY}`,
 };
 
+// What the pages put between `<!-- linux:start -->` and `<!-- linux:end -->`: the Linux buttons, the
+// Linux section and the script that puts them first for a Linux visitor. Kept, without the markers,
+// while the site offers Linux; dropped otherwise.
+export function withLinux(html: string, offered: boolean): string {
+  return html.replace(/<!-- linux:start -->([\s\S]*?)<!-- linux:end -->/g, offered ? "$1" : "");
+}
+
 // One GET route per page and per file. `version` gives the latest release's version, or null.
-export function siteRoutes(version: () => Promise<string | null>): Record<string, { GET(request: Request): Response | Promise<Response> }> {
+export function siteRoutes(
+  version: () => Promise<string | null>,
+  linuxLaunched = LINUX_LAUNCHED,
+): Record<string, { GET(request: Request): Response | Promise<Response> }> {
   const routes: Record<string, { GET(request: Request): Response | Promise<Response> }> = {};
   for (const page of PAGES) {
     routes[page.path] = {
@@ -294,7 +304,8 @@ export function siteRoutes(version: () => Promise<string | null>): Record<string
         const redirect = moved(request);
         if (redirect) return redirect;
         const [html, latest] = await Promise.all([render(page), version()]);
-        return new Response(html.replace("<!-- version -->", versionNote(latest, page.language)), { headers: PAGE_HEADERS });
+        const body = withLinux(html, linuxOffered(linuxLaunched, latest)).replace("<!-- version -->", versionNote(latest, page.language));
+        return new Response(body, { headers: PAGE_HEADERS });
       },
     };
   }
