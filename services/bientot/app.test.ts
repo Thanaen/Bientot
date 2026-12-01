@@ -261,6 +261,45 @@ describe("/download", () => {
     }
   });
 
+  const pageOf = async (path: string, launched: boolean) => {
+    const site = createApp({ store: new MemoryStore(), linuxLaunched: launched, latest: async () => FIRST_LINUX_RELEASE });
+    const routes: Record<string, unknown> = site;
+    return (await (routes[path] as { GET(r: Request): Promise<Response> }).GET(new Request(`http://local${path}`))).text();
+  };
+
+  test.each([
+    ["/", "<title>Bientôt · suivi gratuit des heures de travail pour Windows et Linux</title>", "sous Windows 11 et Linux, sans rien saisir", "pour Windows et Linux</p>", "sur Linux, Mac ou Windows&nbsp;10&nbsp;?", "Sous Linux, oui"],
+    ["/en", "<title>Bientôt · free working hours tracker for Windows and Linux</title>", "on Windows 11 and Linux with nothing to type", "for Windows and Linux</p>", "Does Bientôt work on Linux, Mac or Windows&nbsp;10?", "On Linux, yes"],
+  ])("once Linux is out, %p names Linux in its title, description, eyebrow, FAQ and structured data", async (path, title, description, eyebrow, question, answer) => {
+    const page = await pageOf(path, true);
+    expect(page).toContain(title);
+    expect(page).toContain(eyebrow);
+    expect(page).toContain(question);
+    expect(page).toContain(answer);
+    expect(page).toContain('"operatingSystem":"Windows 11, Linux"');
+    expect(page).not.toContain('"operatingSystem":"Windows 11"');
+    expect(page.match(/<meta name="description" content="([^"]*)"/)![1]).toContain(description);
+    const faq = page.match(/<script type="application\/ld\+json">(\{"@context":"https:\/\/schema.org","@type":"FAQPage"[\s\S]*?)<\/script>/)![1]!;
+    expect(JSON.parse(faq).mainEntity.some((q: { acceptedAnswer: { text: string } }) => q.acceptedAnswer.text.startsWith(answer))).toBe(true);
+    expect(faq).toContain(`href=\\"https://bientot.dev${path}#linux\\"`);
+    expect(faq).not.toContain('href=\\"#linux\\"');
+    expect(page).not.toContain("<!-- ");
+  });
+
+  test.each([
+    ["/", "<title>Bientôt · suivi gratuit des heures de travail pour Windows</title>", "pour Windows</p>"],
+    ["/en", "<title>Bientôt · free working hours tracker for Windows</title>", "for Windows</p>"],
+  ])("until Linux is out, %p keeps its Windows wording", async (path, title, eyebrow) => {
+    const page = await pageOf(path, false);
+    expect(page).toContain(title);
+    expect(page).toContain(eyebrow);
+    expect(page).toContain('"operatingSystem":"Windows 11"');
+    expect(page).not.toContain("Windows et Linux");
+    expect(page).not.toContain("Windows and Linux");
+    expect(page).not.toContain("Windows 11, Linux");
+    expect(page).not.toContain("<!-- ");
+  });
+
   test.each([
     ["1.0.226", true],
     ["1.0.227", true],
