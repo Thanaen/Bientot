@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createPublicKey, verify } from "node:crypto";
 import { createApp } from "./src/app";
 import { FONTS } from "./src/fonts";
+import { FIRST_LINUX_RELEASE, holdsLinuxFiles } from "./src/releases";
 import { INDEXNOW_KEY, LINUX_LAUNCHED } from "./src/site";
 import { MemoryStore } from "./src/store";
 
@@ -133,10 +134,11 @@ describe("GET /updates/:file", () => {
     },
   );
 
-  test("/download points at the latest installer under the app's name", () => {
-    expect(app["/download"].GET().headers.get("location")).toBe(
-      `${releases}/latest/download/Bientot-Setup.exe`,
-    );
+  test("/download/windows points at the latest installer under the app's name", () => {
+    const response = app["/download/windows"].GET();
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`${releases}/latest/download/Bientot-Setup.exe`);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   test.each([
@@ -150,6 +152,95 @@ describe("GET /updates/:file", () => {
   });
 });
 
+describe("/download", () => {
+  const releases = "https://github.com/Thanaen/Bientot/releases/latest/download";
+  const setup = `${releases}/Bientot-Setup.exe`;
+  const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+  const FIREFOX_LINUX = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
+  const UBUNTU = "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
+  const ARM = "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+  const CHROMEOS = "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+
+  let asked: number;
+  const download = (options: { launched: boolean; version?: string | null }, headers: Record<string, string> = {}) => {
+    asked = 0;
+    const site = createApp({
+      store: new MemoryStore(),
+      linuxLaunched: options.launched,
+      latest: async () => {
+        asked++;
+        return options.version === undefined ? FIRST_LINUX_RELEASE : options.version;
+      },
+    });
+    return site["/download"].GET(new Request("http://local/download", { headers }));
+  };
+
+  test.each([WINDOWS, FIREFOX_LINUX, ANDROID, MAC])("until Linux is out, sends %p to the installer", async (agent) => {
+    const response = await download({ launched: LINUX_LAUNCHED }, { "user-agent": agent });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(setup);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("vary")).toBe("user-agent, accept-language");
+  });
+
+  test.each([
+    [FIREFOX_LINUX, "fr-FR,fr;q=0.8,en-US;q=0.5", "/#linux"],
+    [UBUNTU, "en-US,en;q=0.5", "/en#linux"],
+    [ARM, "de-DE,de;q=0.9", "/en#linux"],
+    [FIREFOX_LINUX, "FR", "/#linux"],
+    [FIREFOX_LINUX, "*", "/#linux"],
+  ])("once Linux is out, sends %p with Accept-Language %p to %p", async (agent, language, location) => {
+    const response = await download({ launched: true }, { "user-agent": agent, "accept-language": language });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(location);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("vary")).toBe("user-agent, accept-language");
+  });
+
+  test("once Linux is out, a Linux browser that names no language gets the French page", async () => {
+    const response = await download({ launched: true }, { "user-agent": FIREFOX_LINUX });
+    expect(response.headers.get("location")).toBe("/#linux");
+  });
+
+  test.each([WINDOWS, ANDROID, CHROMEOS, MAC])("once Linux is out, still sends %p to the installer without asking GitHub", async (agent) => {
+    const response = await download({ launched: true }, { "user-agent": agent, "accept-language": "fr-FR" });
+    expect(response.headers.get("location")).toBe(setup);
+    expect(asked).toBe(0);
+  });
+
+  test("a request with no User-Agent gets the installer", async () => {
+    const response = await download({ launched: true });
+    expect(response.headers.get("location")).toBe(setup);
+  });
+
+  test("once Linux is out, a latest release without the Linux files sends Linux to the installer", async () => {
+    const response = await download({ launched: true, version: "1.0.208" }, { "user-agent": FIREFOX_LINUX });
+    expect(response.headers.get("location")).toBe(setup);
+  });
+
+  test("once Linux is out, an unknown latest release still sends Linux to its section", async () => {
+    const response = await download({ launched: true, version: null }, { "user-agent": FIREFOX_LINUX });
+    expect(response.headers.get("location")).toBe("/#linux");
+  });
+
+  test.each([
+    ["1.0.226", true],
+    ["1.0.227", true],
+    ["1.0.1000", true],
+    ["1.1.0", true],
+    ["2.0.0", true],
+    ["1.0.225", false],
+    ["1.0.208", false],
+    ["0.2.0-alpha.53", false],
+    ["1.0.226-rc.1", false],
+    ["1.0.227-rc.1", true],
+  ])("release %p holds the Linux files: %p", (version, holds) => {
+    expect(holdsLinuxFiles(version)).toBe(holds);
+  });
+});
+
 describe("the site", () => {
   // The site's routes are generated, so the app's type does not name them.
   const get = async (path: string) => {
@@ -159,13 +250,13 @@ describe("the site", () => {
   };
   const html = async (path = "/") => (await get(path))!.text();
 
-  test("/ serves the page, which offers the Microsoft Store first and the installer through /download", async () => {
+  test("/ serves the page, which offers the Microsoft Store first and the installer through /download/windows", async () => {
     const response = (await get("/"))!;
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
     const page = await response.text();
     expect(page).toContain("<title>Bientôt");
     expect(page.indexOf('href="https://apps.microsoft.com/detail/9N4FL1HRF4KL"')).toBeGreaterThan(-1);
-    expect(page.indexOf('href="https://apps.microsoft.com/detail/9N4FL1HRF4KL"')).toBeLessThan(page.indexOf('href="/download"'));
+    expect(page.indexOf('href="https://apps.microsoft.com/detail/9N4FL1HRF4KL"')).toBeLessThan(page.indexOf('href="/download/windows"'));
     expect(page).not.toContain("<!-- head -->");
   });
 
@@ -219,7 +310,7 @@ describe("the site", () => {
     expect(page).toStartWith('<!doctype html>\n<html lang="en">');
     expect(page).toContain("<title>Bientôt · free working hours tracker for Windows</title>");
     expect(page).toContain('<p class="btn-note">The installer (version <span class="nb">0.2.0-alpha.53</span>) keeps the app up to date.');
-    expect(page.indexOf('href="https://apps.microsoft.com/detail/9N4FL1HRF4KL"')).toBeLessThan(page.indexOf('href="/download"'));
+    expect(page.indexOf('href="https://apps.microsoft.com/detail/9N4FL1HRF4KL"')).toBeLessThan(page.indexOf('href="/download/windows"'));
     expect(page).not.toContain("<!-- ");
   });
 
@@ -636,6 +727,7 @@ describe("the two domains", () => {
     ["GET", "/updates/Thanaen.WorkTime-win-Portable.zip"],
     ["GET", "/updates/RELEASES"],
     ["GET", "/download"],
+    ["GET", "/download/windows"],
     ["GET", "/statistiques/mensuel.csv"],
     ["GET", "/robots.txt"],
     ["GET", "/sitemap.xml"],
@@ -712,6 +804,7 @@ describe("HEAD", () => {
     ["/sitemap.xml", {}],
     ["/og/home.png", {}],
     ["/download", {}],
+    ["/download/windows", {}],
     ["/download/linux", {}],
     ["/download/linux-arm64", {}],
     ["/statistiques/:file", { file: "mensuel.csv" }],

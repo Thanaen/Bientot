@@ -1,6 +1,6 @@
 import { MAX_BODY_BYTES, parsePing, utcDay } from "./ping";
 import { APPIMAGES, SETUP, latestVersion, redirect, releaseUrl } from "./releases";
-import { moved, siteRoutes } from "./site";
+import { LINUX_LAUNCHED, homeFor, linuxOffered, moved, runsLinux, siteRoutes } from "./site";
 import { DATASETS, type Dataset, type PublicStats, firstDay, lastFinishedDay, publish, toCsv } from "./stats";
 import { renderPage } from "./stats-page";
 import type { UsageStore } from "./store";
@@ -10,10 +10,12 @@ export interface AppOptions {
   now?: () => Date;
   // The latest release's version, or null when it cannot be known.
   latest?: () => Promise<string | null>;
+  // Whether Bientôt for Linux is out; LINUX_LAUNCHED unless a test says otherwise.
+  linuxLaunched?: boolean;
 }
 
 // Nothing here logs the request, its body or the caller's address.
-export function createApp({ store, now = () => new Date(), latest = latestVersion }: AppOptions) {
+export function createApp({ store, now = () => new Date(), latest = latestVersion, linuxLaunched = LINUX_LAUNCHED }: AppOptions) {
   // The Release workflow publishes at most a few times a day: a warm function asks GitHub again
   // after ten minutes, or after one when GitHub did not answer. Once a version is known, pages show
   // it at once while the next answer is awaited, and keep it when GitHub does not answer.
@@ -100,7 +102,19 @@ export function createApp({ store, now = () => new Date(), latest = latestVersio
         return redirect(releaseUrl(request.params.file));
       },
     },
+    // The address to give anyone: the Linux section of the page in the visitor's language when they
+    // run Linux and the site offers it, the Windows installer otherwise. The answer depends on both
+    // headers, and nothing keeps it.
     "/download": {
+      async GET(request: Request): Promise<Response> {
+        const linux = runsLinux(request.headers.get("user-agent")) && linuxOffered(linuxLaunched, await latestRelease());
+        const location = linux ? `${homeFor(request.headers.get("accept-language"))}#linux` : releaseUrl(SETUP);
+        const response = redirect(location);
+        response.headers.set("vary", "user-agent, accept-language");
+        return response;
+      },
+    },
+    "/download/windows": {
       GET(): Response {
         return redirect(releaseUrl(SETUP));
       },

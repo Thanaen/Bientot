@@ -1,13 +1,13 @@
 // The Velopack releases of Bientôt, published as GitHub Releases by the Release workflow
 // (.github/workflows/release.yml). The installed app reads its feed at /updates/ (FEED_URL in
-// crates/bientot-app/src/platform/direct.rs), and /download serves the installer, /download/linux
-// and /download/linux-arm64 the AppImages: all stay at this address and redirect to the release
-// files, wherever those live.
+// crates/bientot-app/src/platform/direct.rs), /download/windows serves the installer, and
+// /download/linux and /download/linux-arm64 the AppImages: all stay at this address and redirect to
+// the release files, wherever those live. /download picks by the visitor's system (app.ts).
 
 const RELEASES = "https://github.com/Thanaen/Bientot/releases";
 
 // vpk names the files after the packId, Thanaen.WorkTime, which installed copies update by. The
-// Release workflow also publishes the installer under the app's name, which /download serves.
+// Release workflow also publishes the installer under the app's name, which /download/windows serves.
 export const SETUP = "Bientot-Setup.exe";
 
 // The AppImages, which /download/linux and /download/linux-arm64 serve: the Release workflow copies
@@ -43,6 +43,23 @@ const LATEST = new Set([
   "Bientot-Portable.zip",
   ...Object.values(APPIMAGES),
 ]);
+
+// The first release that holds the AppImages. Since then the Release workflow publishes both
+// platforms or neither (specs/005-linux-support, Q6), so every later release holds them too.
+export const FIRST_LINUX_RELEASE = "1.0.226";
+
+// Whether the release numbered `version` holds the Linux files. A pre-release comes before the
+// release of the same number, so it does not.
+export function holdsLinuxFiles(version: string): boolean {
+  const [numbers = "", label] = version.split("-", 2);
+  const parts = numbers.split(".").map(Number);
+  const first = FIRST_LINUX_RELEASE.split(".").map(Number);
+  for (let i = 0; i < first.length; i++) {
+    const part = parts[i] ?? 0;
+    if (part !== first[i]) return part > first[i]!;
+  }
+  return label === undefined;
+}
 
 // Where `file` is published, or null for a name the Release workflow never publishes.
 export function releaseUrl(file: string): string | null {
