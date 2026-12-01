@@ -56,7 +56,7 @@ export function createApp({ store, now = () => new Date(), latest = latestVersio
   };
 
   return withHead({
-    ...siteRoutes(latestRelease),
+    ...siteRoutes(latestRelease, linuxLaunched),
     "/v1/ping": {
       async POST(request: Request): Promise<Response> {
         const text = await request.text();

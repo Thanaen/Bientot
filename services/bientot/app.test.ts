@@ -226,6 +226,42 @@ describe("/download", () => {
   });
 
   test.each([
+    ["/", "fr", "Aussi pour Linux", "/aide/afficher-l-icone"],
+    ["/en", "en", "Also for Linux", "/en/help/show-the-icon"],
+  ])("once Linux is out, %p holds the Linux section that /download sends to", async (path, language, link, help) => {
+    const site = createApp({ store: new MemoryStore(), linuxLaunched: true, latest: async () => FIRST_LINUX_RELEASE });
+    const routes: Record<string, unknown> = site;
+    const page = await (await (routes[path] as { GET(r: Request): Promise<Response> }).GET(new Request(`http://local${path}`))).text();
+    const target = (await download({ launched: true }, { "user-agent": FIREFOX_LINUX, "accept-language": language })).headers.get("location")!;
+    expect(target).toBe(`${path}#linux`);
+    expect(page).toContain('<section class="dl-linux" id="linux" aria-labelledby="linux-title">');
+    expect(page).toContain('href="https://flathub.org/apps/dev.bientot.Bientot"');
+    expect(page).toContain('href="/download/linux"');
+    expect(page).toContain('href="/download/linux-arm64"');
+    expect(page).toContain(`<a class="nb" href="#linux">${link}</a>`);
+    expect(page).toContain(`href="${help}"`);
+    expect(page).toContain('h.classList.add("linux")');
+    expect(page).not.toContain("<!-- ");
+  });
+
+  test.each([
+    ["until Linux is out", false, FIRST_LINUX_RELEASE],
+    ["when the latest release has no Linux files", true, "1.0.208"],
+  ])("%s, the pages say nothing of Linux downloads", async (_, launched, version) => {
+    const site = createApp({ store: new MemoryStore(), linuxLaunched: launched, latest: async () => version });
+    const routes: Record<string, unknown> = site;
+    for (const path of ["/", "/en"]) {
+      const page = await (await (routes[path] as { GET(r: Request): Promise<Response> }).GET(new Request(`http://local${path}`))).text();
+      expect(page).not.toContain('id="linux"');
+      expect(page).not.toContain("#linux");
+      expect(page).not.toContain("flathub");
+      expect(page).not.toContain("/download/linux");
+      expect(page).not.toContain('classList.add("linux")');
+      expect(page).not.toContain("<!-- ");
+    }
+  });
+
+  test.each([
     ["1.0.226", true],
     ["1.0.227", true],
     ["1.0.1000", true],
@@ -270,7 +306,7 @@ describe("the site", () => {
 
   test("the page names the latest release's version", async () => {
     const page = await html();
-    expect(page).toContain('<p class="btn-note">Le programme d’installation (version <span class="nb">0.2.0-alpha.53</span>) met l’application à jour automatiquement.');
+    expect(page).toContain('<p class="btn-note btn-note--windows">Le programme d’installation (version <span class="nb">0.2.0-alpha.53</span>) met l’application à jour automatiquement.');
     expect(page).not.toContain("<!-- version -->");
   });
 
@@ -278,7 +314,7 @@ describe("the site", () => {
     const answers = [null, "0.2.0-alpha.54"];
     let asked = 0;
     app = createApp({ store: new MemoryStore(), now: () => clock, latest: async () => answers[asked++] ?? null });
-    expect(await html()).toContain('<p class="btn-note">Le programme d’installation met l’application à jour automatiquement.');
+    expect(await html()).toContain('<p class="btn-note btn-note--windows">Le programme d’installation met l’application à jour automatiquement.');
     await html();
     expect(asked).toBe(1);
     clock = new Date(clock.getTime() + 60_000);
@@ -309,7 +345,7 @@ describe("the site", () => {
     const page = await html("/en");
     expect(page).toStartWith('<!doctype html>\n<html lang="en">');
     expect(page).toContain("<title>Bientôt · free working hours tracker for Windows</title>");
-    expect(page).toContain('<p class="btn-note">The installer (version <span class="nb">0.2.0-alpha.53</span>) keeps the app up to date.');
+    expect(page).toContain('<p class="btn-note btn-note--windows">The installer (version <span class="nb">0.2.0-alpha.53</span>) keeps the app up to date.');
     expect(page.indexOf('href="https://apps.microsoft.com/detail/9N4FL1HRF4KL"')).toBeLessThan(page.indexOf('href="/download/windows"'));
     expect(page).not.toContain("<!-- ");
   });
