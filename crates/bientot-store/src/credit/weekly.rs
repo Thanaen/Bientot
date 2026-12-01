@@ -493,10 +493,27 @@ ORDER BY WeekStartDate;",
         }
         let heads = read_heads(&transaction, monday)?;
         validate_consistency(monday, &heads, &records).map_err(WeeklyCreditError::Inconsistent)?;
+        // A refresh that changed nothing writes nothing: the transaction ends without a commit.
+        if revisions_to_append.is_empty() && same_ledger(&transaction, monday, &records)? {
+            return Ok(());
+        }
         replace_week(&transaction, monday, &records)?;
         transaction.commit()?;
         Ok(())
     }
+}
+
+/// True when the week's stored ledger holds `records`, in any order, as they would be stored.
+fn same_ledger(
+    connection: &Connection,
+    monday: Date,
+    records: &[LedgerRecord],
+) -> Result<bool, WeeklyCreditError> {
+    let mut stored = replacement_records(monday, &read_week(connection, monday)?)?;
+    let mut records = records.to_vec();
+    stored.sort_by(|a, b| a.id().cmp(b.id()));
+    records.sort_by(|a, b| a.id().cmp(b.id()));
+    Ok(stored == records)
 }
 
 fn read_revision_vector(

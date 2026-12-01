@@ -1612,3 +1612,117 @@ fn an_absence_that_ended_since_the_last_refresh_offers_its_gains() {
         })
     );
 }
+
+/// Works 9 h from 08:00, earning credit, on each weekday of `weeks` weeks, refreshing at the end of each day, and
+/// leaves the clock on the next Monday at 08:00.
+fn work_weeks(machine: &Machine, host: &mut LiveHost, weeks: i64) {
+    use jiff::civil::Weekday;
+    let monday = machine.clock.now() + SignedDuration::from_hours(24 * 4);
+    machine
+        .clock
+        .advance(monday.duration_since(machine.clock.now()));
+    for _ in 0..weeks * 7 {
+        let weekday = TimeZone::UTC.to_datetime(machine.clock.now()).weekday();
+        if !matches!(weekday, Weekday::Saturday | Weekday::Sunday) {
+            machine.work(host, SignedDuration::from_hours(9));
+            host.refresh();
+            machine.clock.advance(SignedDuration::from_hours(15));
+        } else {
+            machine.clock.advance(SignedDuration::from_hours(24));
+        }
+    }
+}
+
+#[test]
+fn a_refresh_on_a_day_off_that_changes_nothing_writes_nothing() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.poll();
+    work_weeks(&machine, &mut host, 1);
+    // Saturday 10:00 of the week just worked.
+    machine.clock.advance(SignedDuration::from_hours(-48 + 2));
+    host.refresh();
+    let changes = machine.connection.total_changes();
+
+    for _ in 0..10 {
+        machine.clock.advance(SignedDuration::from_secs(30));
+        host.refresh();
+    }
+
+    assert_eq!(machine.connection.total_changes(), changes);
+    let movements: i64 = machine
+        .connection
+        .query_row("SELECT COUNT(*) FROM CreditLedgerEntry;", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert!(
+        movements > 0,
+        "the week earned credit, so its ledger is not empty"
+    );
+}
+
+/// What the periodic refresh writes at rest, see docs/perf/writes-at-rest.md. Run with
+/// `cargo test --release -p bientot-app --lib measure_writes_at_rest -- --ignored --nocapture
+/// --test-threads=1`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_writes_at_rest() {
+    use std::time::Instant;
+
+    /// Bytes this process asked to write so far, on Linux.
+    fn written() -> Option<u64> {
+        std::fs::read_to_string("/proc/self/io")
+            .ok()?
+            .lines()
+            .find_map(|line| line.strip_prefix("wchar: "))?
+            .parse()
+            .ok()
+    }
+
+    fn measure(machine: &Machine, host: &mut LiveHost, scenario: &str) {
+        const REFRESHES: u32 = 120;
+        host.refresh();
+        let changes = machine.connection.total_changes();
+        let bytes = written();
+        let started = Instant::now();
+        for _ in 0..REFRESHES {
+            machine.clock.advance(SignedDuration::from_secs(30));
+            host.refresh();
+        }
+        let elapsed = started.elapsed() / REFRESHES;
+        let rows = f64::from(u32::try_from(machine.connection.total_changes() - changes).unwrap())
+            / f64::from(REFRESHES);
+        let bytes = bytes
+            .zip(written())
+            .map_or("n/a".to_owned(), |(before, after)| {
+                ((after - before) / u64::from(REFRESHES)).to_string()
+            });
+        println!("| {scenario} | {rows:.1} | {bytes} | {elapsed:.2?} |");
+    }
+
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.poll();
+    work_weeks(&machine, &mut host, 4);
+    println!(
+        "| Scenario | Rows changed per refresh | Bytes written per refresh | Time per refresh |"
+    );
+    println!("| --- | --- | --- | --- |");
+    // Saturday 10:00 after the fourth week, whose credit is in the ledger.
+    machine.clock.advance(SignedDuration::from_hours(-46));
+    measure(&machine, &mut host, "Saturday, nothing changes");
+    // The next Monday, two hours into the day: `measure` ran for an hour.
+    machine.clock.advance(SignedDuration::from_hours(45));
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    measure(&machine, &mut host, "Monday, at work");
+    // Wednesday, two hours into the day, after two days that earned credit.
+    machine.work(&mut host, SignedDuration::from_hours(6));
+    host.refresh();
+    machine.clock.advance(SignedDuration::from_hours(15));
+    machine.work(&mut host, SignedDuration::from_hours(9));
+    host.refresh();
+    machine.clock.advance(SignedDuration::from_hours(15));
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    measure(&machine, &mut host, "Wednesday, at work");
+}
