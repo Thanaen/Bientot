@@ -15,7 +15,10 @@ check and the anonymous daily usage signal described below.
 The built-in activity source reads one value from Windows: the time of your
 last keyboard or mouse input (`GetLastInputInfo`). It never reads what you
 type, which keys you press, application names or window titles. It stores only
-the start and settled end of each active or idle period.
+the start and settled end of each active or idle period. On Linux it reads
+the same value from the session instead: the idle time that the XScreenSaver
+extension (X11), GNOME's idle monitor or the Wayland idle protocol gives, and
+whether logind sees the session locked or the computer asleep.
 
 At each start, Bientôt also reads two Windows event logs on the machine, for
 the current day only: when the computer started, slept and woke (the System
@@ -26,7 +29,16 @@ and nothing else from the logs. The time your session was open before the
 first start counts as work only provisionally, until you confirm or exclude
 it.
 
-Bientôt stores everything in `%LOCALAPPDATA%\Bientot`. Builds released
+On Linux, Bientôt reads the list of boots and the sleep and wake entries of the
+system journal (`journalctl`), when your account may read it, and otherwise the
+boot time the kernel gives (`/proc/stat`). On the first start it also asks
+logind when your session opened. Linux keeps no record of past locks, so
+nothing else is read. As on Windows, only the time and kind of each event are
+kept, and the time before the first start counts only provisionally.
+
+Bientôt stores everything in `%LOCALAPPDATA%\Bientot` on Windows, and in
+`Bientot` under `$XDG_DATA_HOME` on Linux (`~/.local/share/Bientot` when it
+is not set; `~/.var/app/dev.bientot.Bientot/data/Bientot` for the Flatpak). Windows builds released
 before the rename to Bientôt used `%LOCALAPPDATA%\WorkTime`, and the first
 start of a newer build renames that folder to `Bientot`. A run started with
 `--data-dir <folder>` uses that folder instead, and a `--demo` run uses a
@@ -49,6 +61,14 @@ payload are replaced with `[REDACTED]`. Bearer tokens and `key=value` secrets
 inside strings are replaced too.
 
 Accounting history does not expire automatically.
+
+On Linux, Bientôt also writes these files outside its data folder:
+
+| File | Written when | Removed when |
+| --- | --- | --- |
+| `$XDG_CONFIG_HOME/autostart/dev.bientot.Bientot.desktop` (`~/.config` when it is not set) | **Automatic startup** is on, for the AppImage. The Flatpak asks the desktop instead. | You turn the switch off. |
+| `dev.bientot.Bientot.desktop` in `$XDG_DATA_HOME/applications`, and its icon `dev.bientot.Bientot.png` in `$XDG_DATA_HOME/icons/hicolor/256x256/apps` | The first start of the AppImage, or when you turn on **App menu**. | You turn **App menu** off. A later start does not write them again. |
+| `<key>.sock` and `<key>.lock` in `$XDG_RUNTIME_DIR/bientot`, or in the `run` folder of the data folder when that variable is not set | Bientôt runs, so that a second launch opens the first one. | The socket at exit. The system clears `$XDG_RUNTIME_DIR` when you sign out. |
 
 A `.bientot` file exported from **Settings › Data**, or a `.worktime` file
 exported before the rename, holds a copy of the database and of
@@ -227,13 +247,14 @@ after the new archive is complete.
 
 ## Delete your data
 
-1. If **Start with Windows** is on, turn it off in the Bientôt
-   settings. Otherwise Bientôt starts again at the next sign-in.
+1. If **Start with Windows** (**Automatic startup** on Linux) is on, turn
+   it off in the Bientôt settings. Otherwise Bientôt starts again at the
+   next sign-in. On Linux, also turn off **App menu** if it is on.
 2. Quit Bientôt from the tray menu.
 3. Delete the `%LOCALAPPDATA%\Bientot` folder, which holds the installed
    plugins and their logs too, and `%LOCALAPPDATA%\WorkTime` if it is still
    there, or the folder you passed with `--data-dir` if you start Bientôt
-   that way.
+   that way. On Linux, delete the `Bientot` folder described above.
 4. Delete any `.bientot` or `.worktime` file you exported.
 
 The next start from the same data folder shows onboarding again and creates a
