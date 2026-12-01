@@ -316,6 +316,52 @@ describe("/download", () => {
   });
 });
 
+describe("the script that marks a Linux visitor", () => {
+  const LINUX = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
+  const ARM = "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const CHROME_LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+  const scriptOf = async (path: string) => {
+    const site = createApp({ store: new MemoryStore(), linuxLaunched: true, latest: async () => FIRST_LINUX_RELEASE });
+    const routes: Record<string, unknown> = site;
+    const page = await (await (routes[path] as { GET(r: Request): Promise<Response> }).GET(new Request(`http://local${path}`))).text();
+    return page.match(/<script>(\/\* Linux[\s\S]*?)<\/script>/)![1]!;
+  };
+
+  // Runs the page's script against a browser that reports `userAgent`, and, when given, the
+  // architecture that Chromium's `userAgentData` reports (or `null` when it refuses to say).
+  const classesFor = async (userAgent: string, architecture?: string | null) => {
+    const classes = new Set<string>();
+    const userAgentData =
+      architecture === undefined
+        ? undefined
+        : { getHighEntropyValues: async () => (architecture === null ? Promise.reject(new Error("denied")) : { architecture }) };
+    const document = { documentElement: { classList: { add: (name: string) => classes.add(name) } } };
+    new Function("navigator", "document", await scriptOf("/"))({ userAgent, userAgentData }, document);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return [...classes].sort();
+  };
+
+  test("both pages carry the same script", async () => {
+    expect(await scriptOf("/en")).toBe(await scriptOf("/"));
+  });
+
+  test.each([
+    ["Windows", [], WINDOWS, undefined],
+    ["Android", [], ANDROID, undefined],
+    ["Linux on Intel or AMD", ["linux"], LINUX, undefined],
+    ["Linux on ARM, named in the User-Agent", ["arm", "linux"], ARM, undefined],
+    ["Chromium on Linux that reports an ARM processor", ["arm", "linux"], CHROME_LINUX, "arm"],
+    ["Chromium on Linux that reports an x86 processor", ["linux"], CHROME_LINUX, "x86"],
+    ["Chromium on Linux that does not say its processor", ["linux"], CHROME_LINUX, null],
+    ["Chromium on Windows that reports an ARM processor", [], WINDOWS, "arm"],
+  ])("%s gets the classes %p", async (_, classes, userAgent, architecture) => {
+    expect(await classesFor(userAgent, architecture)).toEqual(classes);
+  });
+});
+
 describe("the site", () => {
   // The site's routes are generated, so the app's type does not name them.
   const get = async (path: string) => {
