@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ENDPOINT, PostHogStore, totalsFromRows } from "./src/store";
+import { ENDPOINT, MemoryStore, PostHogStore, totalsFromRows } from "./src/store";
 
 type Call = { url: string; init: RequestInit };
 
@@ -70,17 +70,22 @@ describe("PostHogStore.record", () => {
 
 describe("PostHogStore.totals", () => {
   const rows = {
-    columns: ["day", "version", "channel", "pings", "first_of_month"],
+    columns: ["day", "version", "channel", "desktop", "session", "pings", "first_of_month"],
     results: [
-      ["2026-09-30", "0.1.0", "zip", 4, 1],
-      ["2026-10-01", "0.2.0", "direct", 12, 12],
-      ["2026-10-01", "0.2.0", "zip", 3, 3],
-      ["2026-10-02", "0.2.0", "direct", 11, 0],
-      ["2026-10-23", "0.2.0", "direct", 9, 0],
+      ["2026-09-30", "0.1.0", "zip", "", "", 4, 1],
+      ["2026-10-01", "0.2.0", "direct", "", "", 12, 12],
+      ["2026-10-01", "0.2.0", "zip", "", "", 3, 3],
+      ["2026-10-01", "0.2.0", "flatpak", "gnome", "wayland", 2, 2],
+      ["2026-10-02", "0.2.0", "direct", "", "", 11, 0],
+      ["2026-10-02", "0.2.0", "flatpak", "gnome", "wayland", 2, 0],
+      ["2026-10-02", "0.2.0", "flatpak", "kde", "x11", 1, 1],
+      ["2026-10-23", "0.2.0", "direct", "", "", 9, 0],
     ],
   };
 
   test("runs the pinned endpoint version with the read key, and sums by day and by month cell", async () => {
+    // Version 2 answers the desktop and the session, empty for a Windows signal.
+    expect(ENDPOINT).toEqual({ name: "usage_daily", version: 2 });
     const posthog = fakePostHog(() => Response.json(rows));
     const totals = await store(posthog.fetch).totals("2026-10-01", "2026-10-22");
 
@@ -91,12 +96,14 @@ describe("PostHogStore.totals", () => {
     expect(JSON.parse(String(posthog.calls[0]!.init.body)).refresh).toBe("force");
     expect(totals).toEqual({
       days: [
-        { day: "2026-10-01", pings: 15 },
-        { day: "2026-10-02", pings: 11 },
+        { day: "2026-10-01", pings: 17 },
+        { day: "2026-10-02", pings: 14 },
       ],
       cells: [
         { month: "2026-10", version: "0.2.0", channel: "direct", active: 12 },
         { month: "2026-10", version: "0.2.0", channel: "zip", active: 3 },
+        { month: "2026-10", version: "0.2.0", channel: "flatpak", linux: { desktop: "gnome", session: "wayland" }, active: 2 },
+        { month: "2026-10", version: "0.2.0", channel: "flatpak", linux: { desktop: "kde", session: "x11" }, active: 1 },
       ],
     });
   });
@@ -111,6 +118,20 @@ describe("PostHogStore.totals", () => {
     const posthog = fakePostHog(() => new Response(null, { status: 429 }));
     await expect(store(posthog.fetch).totals("2026-10-01", "2026-10-22")).rejects.toThrow("429");
   });
+});
+
+test("MemoryStore counts each desktop and session apart", async () => {
+  const memory = new MemoryStore();
+  const gnome = { version: "1.0.0", channel: "flatpak", firstThisMonth: true, linux: { desktop: "gnome", session: "wayland" } } as const;
+  await memory.record(gnome, "2026-10-01");
+  await memory.record(gnome, "2026-10-01");
+  await memory.record({ ...gnome, linux: { desktop: "kde", session: "wayland" } }, "2026-10-01");
+  await memory.record({ version: "1.0.0", channel: "store", firstThisMonth: true }, "2026-10-01");
+  expect((await memory.totals("2026-10-01", "2026-10-01")).cells).toEqual([
+    { month: "2026-10", version: "1.0.0", channel: "flatpak", linux: { desktop: "gnome", session: "wayland" }, active: 2 },
+    { month: "2026-10", version: "1.0.0", channel: "flatpak", linux: { desktop: "kde", session: "wayland" }, active: 1 },
+    { month: "2026-10", version: "1.0.0", channel: "store", active: 1 },
+  ]);
 });
 
 test("totalsFromRows keeps only the days asked for", () => {

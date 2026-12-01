@@ -2,13 +2,15 @@
 // Publication rules (README.md, "Statistics"): only finished UTC days, and monthly figures only for
 // finished months, so that no total is published twice while it grows. No figure under 10, and a
 // small group is merged with others until the merge reaches 10 too, so that it cannot be found back
-// by subtracting the shown figures from a total. Version and channel figures are rounded to 5.
+// by subtracting the shown figures from a total. Version, channel, desktop and session figures are
+// rounded to 5.
 
 export const THRESHOLD = 10;
 const STEP = 5;
 export const MONTHS = 12;
 
-// What the store hands over: one row per finished day, and one per month, version and channel.
+// What the store hands over: one row per finished day, and one per month, version, channel and,
+// for Linux, desktop and session.
 export interface DayTotal {
   day: string;
   pings: number;
@@ -17,6 +19,7 @@ export interface MonthCell {
   month: string;
   version: string;
   channel: string;
+  linux?: { desktop: string; session: string };
   active: number;
 }
 
@@ -38,6 +41,9 @@ export interface PublicMonth {
   peakDaily: number | null;
   byVersion: Breakdown;
   byChannel: Breakdown;
+  // Linux installations only: none of these keys exists for Windows.
+  byDesktop: Breakdown;
+  bySession: Breakdown;
 }
 export interface PublicDay {
   day: string;
@@ -96,24 +102,43 @@ export function publish(days: DayTotal[], cells: MonthCell[], through: string): 
         active: hidden ? null : shown(active),
         averageDaily: shown(Math.round(published / daysInMonth(month))),
         peakDaily: shown(Math.max(0, ...daily)),
-        byVersion: hidden ? suppressed(own, "version") : breakdown(own, "version"),
-        byChannel: hidden ? suppressed(own, "channel") : breakdown(own, "channel"),
+        ...Object.fromEntries(
+          (Object.keys(DIMENSIONS) as Dimension[]).map((by) => [by, hidden ? suppressed(own, by) : breakdown(own, by)]),
+        ) as Record<Dimension, Breakdown>,
       };
     }),
     days: publicDays,
   };
 }
 
-// Every key merged into a hidden "autres".
-function suppressed(cells: MonthCell[], by: "version" | "channel"): Breakdown {
-  return { shares: [], others: { count: new Set(cells.map((cell) => cell[by])).size, active: null } };
+// How a month's actives split, each dimension with the key of a cell; a cell without that key
+// (a Windows cell, for the desktop and the session) is left out of that split.
+const DIMENSIONS = {
+  byVersion: (cell: MonthCell) => cell.version,
+  byChannel: (cell: MonthCell) => cell.channel,
+  byDesktop: (cell: MonthCell) => cell.linux?.desktop,
+  bySession: (cell: MonthCell) => cell.linux?.session,
+};
+type Dimension = keyof typeof DIMENSIONS;
+
+function keyed(cells: MonthCell[], by: Dimension): [string, number][] {
+  return cells.flatMap((cell) => {
+    const key = DIMENSIONS[by](cell);
+    return key === undefined ? [] : [[key, cell.active] as [string, number]];
+  });
 }
 
-// The actives of one month split by version or by channel. The keys under the threshold are merged;
-// while that merge is under the threshold too, the smallest shown key joins it.
-function breakdown(cells: MonthCell[], by: "version" | "channel"): Breakdown {
+// Every key merged into a hidden "autres".
+function suppressed(cells: MonthCell[], by: Dimension): Breakdown {
+  const count = new Set(keyed(cells, by).map(([key]) => key)).size;
+  return { shares: [], others: count ? { count, active: null } : null };
+}
+
+// The actives of one month split by one dimension. The keys under the threshold are merged; while
+// that merge is under the threshold too, the smallest shown key joins it.
+function breakdown(cells: MonthCell[], by: Dimension): Breakdown {
   const totals = new Map<string, number>();
-  for (const cell of cells) totals.set(cell[by], (totals.get(cell[by]) ?? 0) + cell.active);
+  for (const [key, active] of keyed(cells, by)) totals.set(key, (totals.get(key) ?? 0) + active);
   const kept = [...totals].sort(([, a], [, b]) => a - b);
   let count = 0;
   let small = 0;
@@ -122,7 +147,7 @@ function breakdown(cells: MonthCell[], by: "version" | "channel"): Breakdown {
     count += 1;
   }
   const shares = kept.map(([key, active]) => ({ key, active: rounded(active)! }));
-  shares.sort((a, b) => b.active - a.active || (by === "version" ? compareVersions(b.key, a.key) : a.key.localeCompare(b.key)));
+  shares.sort((a, b) => b.active - a.active || (by === "byVersion" ? compareVersions(b.key, a.key) : a.key.localeCompare(b.key)));
   return { shares, others: count > 0 ? { count, active: rounded(small) } : null };
 }
 
@@ -169,6 +194,8 @@ export const DATASETS = {
           [
             ["version", m.byVersion],
             ["mode", m.byChannel],
+            ["bureau", m.byDesktop],
+            ["session", m.bySession],
           ] as const
         ).flatMap(([par, { shares, others }]) => [
           ...shares.map((share) => ({ mois: m.month, par, valeur: share.key, actives: share.active })),

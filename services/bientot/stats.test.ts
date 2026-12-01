@@ -2,6 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { compareVersions, firstDay, lastFinishedDay, publish, toCsv, DATASETS } from "./src/stats";
 
 const cell = (month: string, version: string, channel: string, active: number) => ({ month, version, channel, active });
+const linux = (month: string, channel: string, desktop: string, session: string, active: number) => ({
+  month,
+  version: "1.2.0",
+  channel,
+  linux: { desktop, session },
+  active,
+});
 // A busy day, so that the month's actives stay under the published days' total.
 const busy = (month: string) => [{ day: `${month}-15`, pings: 1000 }];
 const detailsCsv = (stats: ReturnType<typeof publish>) => toCsv(DATASETS.details.columns, DATASETS.details.rows(stats));
@@ -24,6 +31,8 @@ describe("publish", () => {
         peakDaily: 10,
         byVersion: { shares: [], others: { count: 1, active: null } },
         byChannel: { shares: [], others: { count: 1, active: null } },
+        byDesktop: { shares: [], others: null },
+        bySession: { shares: [], others: null },
       },
     ]);
     expect(stats.days).toEqual([
@@ -101,7 +110,46 @@ describe("publish", () => {
     expect(publish([...days, { day: "2027-03-03", pings: 10 }], [cell("2027-03", "1.2.0", "direct", 19)], "2027-03-31").months[0]?.active).toBe(19);
   });
 
-  test("the details file lists each month by version, then by channel", () => {
+  test("splits the Linux installations by desktop and by session, under the same rules", () => {
+    const stats = publish(
+      busy("2027-03"),
+      [
+        cell("2027-03", "1.2.0", "store", 200),
+        linux("2027-03", "flatpak", "gnome", "wayland", 41),
+        linux("2027-03", "flatpak", "kde", "wayland", 12),
+        linux("2027-03", "appimage", "kde", "x11", 9),
+        linux("2027-03", "appimage", "xfce", "x11", 4),
+        linux("2027-03", "appimage", "other", "wayland", 3),
+      ],
+      "2027-03-31",
+    );
+    const month = stats.months[0]!;
+    expect(month.active).toBe(269);
+    expect(month.byChannel).toEqual({ shares: [{ key: "store", active: 200 }, { key: "flatpak", active: 55 }, { key: "appimage", active: 15 }], others: null });
+    // xfce (4) and other (3) stay under 10 together, so the smallest shown desktop joins them.
+    expect(month.byDesktop).toEqual({ shares: [{ key: "gnome", active: 40 }], others: { count: 3, active: 30 } });
+    expect(month.bySession).toEqual({ shares: [{ key: "wayland", active: 55 }, { key: "x11", active: 15 }], others: null });
+  });
+
+  test("hides the desktops and the sessions of a hidden month too", () => {
+    const stats = publish([{ day: "2027-03-01", pings: 10 }], [linux("2027-03", "flatpak", "gnome", "wayland", 11), linux("2027-03", "appimage", "kde", "x11", 1)], "2027-03-31");
+    expect(stats.months[0]).toMatchObject({
+      active: null,
+      byDesktop: { shares: [], others: { count: 2, active: null } },
+      bySession: { shares: [], others: { count: 2, active: null } },
+    });
+  });
+
+  test("a month without Linux installations has no desktop and no session", () => {
+    const month = publish(busy("2027-03"), [cell("2027-03", "1.2.0", "store", 40)], "2027-03-31").months[0]!;
+    expect(month.byDesktop).toEqual({ shares: [], others: null });
+    expect(month.bySession).toEqual({ shares: [], others: null });
+  });
+
+  test("the details file lists each month by version, by channel, then by desktop and session", () => {
+    expect(detailsCsv(publish(busy("2027-03"), [linux("2027-03", "flatpak", "gnome", "wayland", 12)], "2027-03-31"))).toBe(
+      "mois,par,valeur,actives\n2027-03,version,1.2.0,10\n2027-03,mode,flatpak,10\n2027-03,bureau,gnome,10\n2027-03,session,wayland,10\n",
+    );
     const stats = publish(busy("2027-03"), [cell("2027-03", "1.2.0", "direct", 248), cell("2027-03", "1.1.0", "zip", 41), cell("2027-03", "1.0.0", "zip", 6), cell("2027-03", "0.9.0", "zip", 4)], "2027-03-31");
     expect(detailsCsv(stats)).toBe(
       "mois,par,valeur,actives\n2027-03,version,1.2.0,250\n2027-03,version,1.1.0,40\n2027-03,version,autres,10\n2027-03,mode,direct,250\n2027-03,mode,zip,50\n",
