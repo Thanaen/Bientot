@@ -372,6 +372,44 @@ fn combined_commit_and_fresh_vector_retry_preserve_both_stores_and_other_weeks()
 }
 
 #[test]
+fn a_commit_that_changes_nothing_writes_nothing_and_a_new_ledger_still_replaces_the_week() {
+    let database = TemporaryDatabase::new();
+    let stores = stores(&database.connection);
+    let summaries = [
+        Summary {
+            earned: 30,
+            ..summary(monday(), 1, 450)
+        }
+        .build(),
+        Summary {
+            applied: 30,
+            ..summary(tuesday(), 1, 390)
+        }
+        .build(),
+    ];
+    let ledger = [
+        movement("earned", monday(), Earned, 30, monday(), 1),
+        movement("applied", tuesday(), Applied, 30, monday(), 1),
+    ];
+    stores.commit_fresh(&summaries, &ledger).unwrap();
+    let changes = database.connection.total_changes();
+
+    let reordered = [ledger[1].clone(), ledger[0].clone()];
+    stores.commit_fresh(&[], &reordered).unwrap();
+
+    assert_eq!(database.connection.total_changes(), changes);
+    assert_eq!(stores.ledger.read_week(monday()).unwrap(), ledger);
+
+    let smaller = [
+        movement("earned", monday(), Earned, 30, monday(), 1),
+        movement("applied-again", tuesday(), Applied, 30, monday(), 1),
+    ];
+    stores.commit_fresh(&[], &smaller).unwrap();
+
+    assert_eq!(stores.ledger.read_week(monday()).unwrap(), smaller);
+}
+
+#[test]
 fn sql_failure_after_summary_append_and_ledger_delete_rolls_back_both() {
     let database = TemporaryDatabase::new();
     let stores = stores(&database.connection);
