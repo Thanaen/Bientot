@@ -126,9 +126,8 @@ A sign-in launch opens no window, only the tray icon. See
   hand the update to the Store.
 - The AppImage on Linux checks and installs the way the `Setup.exe` build
   does. Other Linux builds never check.
-- The portable ZIP never checks. Download a newer version from
-  [bientot.dev/download](https://bientot.dev/download) or
-  the GitHub releases page.
+- The portable ZIP never checks. Download a newer `Bientot-Portable.zip`
+  from the [latest GitHub release](https://github.com/Thanaen/Bientot/releases/latest).
 - No offer appears: Bientôt already checked today, the check failed, or
   **Check for updates** is off in the General settings. Failed checks are
   logged as `update_check.failed`.

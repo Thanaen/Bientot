@@ -17,7 +17,7 @@ Bientôt (also written "Bientot"; called WorkTime until October 2026) is maintai
 ## Download
 
 - [Microsoft Store](https://apps.microsoft.com/detail/9N4FL1HRF4KL): signed by Microsoft, updated by the Store.
-- [Installer](https://bientot.dev/download): `Setup.exe`, updates itself; not code-signed yet, so SmartScreen may ask for confirmation.
+- [Installer](https://bientot.dev/download/windows): `Setup.exe`, updates itself; not code-signed yet, so SmartScreen may ask for confirmation.
 
 ## Links
 

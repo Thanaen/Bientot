@@ -1,6 +1,7 @@
 // The public pages and the files they use, served from site/. Each file is named with a literal URL
 // so that Vercel's file tracing ships it with the function.
 import { FONTS } from "./fonts";
+import { holdsLinuxFiles } from "./releases";
 
 export const ORIGIN = "https://bientot.dev";
 
@@ -21,6 +22,25 @@ export type Language = "fr" | "en";
 // Bientôt for Linux is not out yet (specs/005-linux-support, T186 sets this). Until then, its pages
 // answer, since the app already links to them, but search engines and the sitemap leave them out.
 export const LINUX_LAUNCHED = false;
+
+// Whether the site offers Bientôt for Linux: once it is launched, while the latest release holds the
+// Linux files. A version nobody knows, when GitHub did not answer, counts as holding them, since
+// every release since the first Linux one does.
+export function linuxOffered(launched: boolean, version: string | null): boolean {
+  return launched && (version === null || holdsLinuxFiles(version));
+}
+
+// The visitor runs Linux, by the browser's User-Agent. Android names Linux too, and is not.
+export function runsLinux(userAgent: string | null): boolean {
+  return userAgent !== null && /\bLinux\b/.test(userAgent) && !/\bAndroid\b/.test(userAgent);
+}
+
+// The page that matches the visitor's first language: French, the homepage's, unless the browser
+// prefers another language.
+export function homeFor(acceptLanguage: string | null): string {
+  const first = acceptLanguage?.split(",")[0]?.trim().toLowerCase() ?? "";
+  return first === "" || first === "*" || first.startsWith("fr") ? "/" : "/en";
+}
 
 export interface Page {
   path: string;
@@ -185,7 +205,7 @@ export function head(page: Page): string {
 }
 
 // The note under the download buttons is about the installer, the second choice after the Microsoft
-// Store: it names the version /download serves, filled in per request where the page says
+// Store: it names the version /download/windows serves, filled in per request where the page says
 // `<!-- version -->`.
 export function versionNote(version: string | null, language: Language): string {
   const nb = (text: string) => `<span class="nb">${text}</span>`;
@@ -287,9 +307,9 @@ export function siteRoutes(version: () => Promise<string | null>): Record<string
       },
     };
   }
-  // /download is not disallowed here. It redirects to GitHub, whose robots.txt blocks release
-  // downloads, so Search Console still lists it as « Indexed, though blocked by robots.txt »: that
-  // status is expected and harmless.
+  // /download and /download/windows are not disallowed here. They redirect to GitHub, whose
+  // robots.txt blocks release downloads, so Search Console still lists them as « Indexed, though
+  // blocked by robots.txt »: that status is expected and harmless.
   routes["/robots.txt"] = { GET: () => text(`User-agent: *\nDisallow: /v1/\nDisallow: /updates/\nSitemap: ${ORIGIN}/sitemap.xml\n`, "text/plain") };
   routes["/sitemap.xml"] = { GET: () => text(sitemap(), "application/xml") };
   return routes;

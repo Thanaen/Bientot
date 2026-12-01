@@ -26,7 +26,8 @@ statistics show no older version.
 | `GET /plugins/revocations.json` | The signed plugin revocation list, `site/plugins/revocations.json` (see Plugin revocation list) |
 | `POST /v1/ping` | `204`; `400` for any other shape, `413` above 256 bytes |
 | `GET /updates/<file>` | `302` to that file in the GitHub Releases (see Updates); `404` for a name the Release workflow never publishes |
-| `GET /download` | `302` to the latest installer, `Bientot-Setup.exe` (see Updates) |
+| `GET /download` | `302` to the Linux section of the homepage (`/#linux`, or `/en#linux` when the browser's first language is not French) for a Linux browser once Linux is launched and the latest release holds the Linux files (`linuxOffered` in `src/site.ts`); otherwise to the latest installer, as `/download/windows`. It answers with `Vary: user-agent, accept-language` |
+| `GET /download/windows` | `302` to the latest installer, `Bientot-Setup.exe` (see Updates) |
 | `GET /download/linux`, `/download/linux-arm64` | `302` to the latest AppImage of that architecture, `Bientot-x86_64.AppImage` or `Bientot-aarch64.AppImage` (see Updates) |
 
 Every `GET` route also answers `HEAD`, with the same status and headers and no body.
@@ -233,8 +234,9 @@ with no query string and no identifier. The service redirects, without caching:
 
 - the feeds, the installer, the portable ZIP and the AppImages to the latest release's copy;
 - a package to the release of its version;
-- `/download` to `Bientot-Setup.exe`, and `/download/linux` and `/download/linux-arm64` to the
-  AppImage of that architecture.
+- `/download/windows` to `Bientot-Setup.exe`, and `/download/linux` and `/download/linux-arm64` to
+  the AppImage of that architecture. `/download` sends a Linux browser to the page's Linux section
+  once Linux is launched, and anyone else to `Bientot-Setup.exe`.
 
 vpk also writes `assets.<channel>.json` and `RELEASES-<channel>`, which the app does not read, so
 the service does not serve them.

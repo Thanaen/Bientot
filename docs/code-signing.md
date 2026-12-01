@@ -18,7 +18,7 @@ v1 ships through the Store ([D-016](product-decisions.md)).
 | Build | Where it comes from | Signed by | What Windows shows |
 | --- | --- | --- | --- |
 | Microsoft Store | Microsoft Store | Microsoft, after certification | Nothing: the Store installs it. |
-| `Bientot-Setup.exe` | GitHub Releases, `bientot.dev/download` | Nobody | SmartScreen may ask to confirm with **More info › Run anyway**. |
+| `Bientot-Setup.exe` | GitHub Releases, `bientot.dev/download/windows` | Nobody | SmartScreen may ask to confirm with **More info › Run anyway**. |
 | `Bientot-Portable.zip` | GitHub Releases | Nobody | SmartScreen may warn the first time `bientot.exe` starts. |
 | `Bientot-<version>.msix` | The **Store package** workflow | Nobody | Not installable as is: it only goes to Partner Center, which signs it. The workflow submits it, or it is uploaded by hand. |
 | CI MSIX | The `Rust on Windows` job | Nobody | Installed with `-AllowUnsigned` to test the package, then removed. |
