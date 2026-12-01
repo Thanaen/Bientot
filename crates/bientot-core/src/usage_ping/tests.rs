@@ -156,6 +156,35 @@ fn a_linux_signal_adds_its_desktop_and_session_after_the_three_fields() {
 }
 
 #[test]
+fn a_windows_signal_stays_the_three_fields_even_when_told_a_desktop() {
+    for (channel, name) in [
+        (Channel::Store, "store"),
+        (Channel::Direct, "direct"),
+        (Channel::Zip, "zip"),
+    ] {
+        let fixture = Fixture::new();
+        let transport = ScriptedTransport::new([Ok(204)]);
+        let windows = Build::new("1.0.214", channel)
+            .unwrap()
+            .on_desktop(LinuxDesktop {
+                desktop: Desktop::Gnome,
+                session: Session::Wayland,
+            });
+
+        UsagePingSender::new(&transport, fixture.store(), windows)
+            .unwrap()
+            .send_if_due(true, TODAY);
+
+        assert_eq!(
+            bodies(&transport),
+            [format!(
+                r#"{{"version":"1.0.214","channel":"{name}","first_this_month":true}}"#
+            )]
+        );
+    }
+}
+
+#[test]
 fn one_signal_a_day_then_another_the_next_day() {
     let fixture = Fixture::new();
     let transport = ScriptedTransport::new([Ok(204), Ok(204)]);

@@ -1,5 +1,6 @@
 use std::ffi::OsString;
 
+use bientot_domain::usage_ping::Desktop;
 use bientot_platform::system::{InstallKind, SessionType, SystemDescription};
 
 use super::{describe, install_kind, os_release_paths, session_type};
@@ -84,6 +85,25 @@ fn a_session_without_display_names_no_desktop_and_no_session_type() {
             session_type: None,
         }
     );
+}
+
+/// The values of specs/005-linux-support/contracts/usage-signal.md, as the environment holds them.
+#[test]
+fn the_usage_signal_names_the_desktop_xdg_current_desktop_holds_from_its_closed_list() {
+    let sent = |value: Option<&str>| {
+        let variables: Vec<(&str, &str)> = value
+            .map(|value| ("XDG_CURRENT_DESKTOP", value))
+            .into_iter()
+            .collect();
+        Desktop::of(&describe(environment(&variables), None).desktops).as_str()
+    };
+    assert_eq!(sent(Some("ubuntu:GNOME")), "gnome");
+    assert_eq!(sent(Some("KDE")), "kde");
+    assert_eq!(sent(Some("X-Cinnamon")), "cinnamon");
+    assert_eq!(sent(Some("XFCE")), "xfce");
+    assert_eq!(sent(Some("sway")), "other");
+    assert_eq!(sent(Some("")), "other");
+    assert_eq!(sent(None), "other");
 }
 
 #[test]
