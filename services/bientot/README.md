@@ -65,7 +65,11 @@ The homepage's Linux downloads sit in `site/index.html` and `site/en.html` betwe
 `<!-- linux:start -->` and `<!-- linux:end -->`: the hero buttons and note for a Linux visitor, the
 « Aussi pour Linux » link, the `#linux` section and the script that marks a Linux or ARM visitor.
 `withLinux` keeps them only while `linuxOffered` holds (the flag is set and the latest release holds
-the Linux files) and drops them otherwise, so until the launch the pages are served as before.
+the Linux files) and drops them otherwise, so until the launch the pages are served as before. The
+wording that names Windows alone (the eyebrow, some FAQ answers, the JSON-LD) sits between
+`<!-- until-linux:start -->` and `<!-- until-linux:end -->`, which `withLinux` keeps only while Linux
+is not offered, next to the Linux wording that replaces it. A page's `linux` field in `PAGES` gives
+its title and meta description once Linux is offered.
 
 Browsers keep a page five minutes (`Cache-Control: public, max-age=300`). Vercel's CDN keeps it as
 long, then for 30 more days serves the copy it has at once while it asks the function for a fresh one

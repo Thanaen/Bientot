@@ -52,6 +52,8 @@ export interface Page {
   image: { path: string; alt: string };
   // Kept out of search engines and the sitemap.
   noindex?: boolean;
+  // The title and description once the site offers Linux, for a page that names Windows alone.
+  linux?: { title: string; description: string };
 }
 
 // The homepage's share image in each language, which the other pages use too.
@@ -76,6 +78,11 @@ export const PAGES: Page[] = [
     title: "Bientôt · suivi gratuit des heures de travail pour Windows",
     description:
       "Bientôt compte vos heures de travail sous Windows 11, sans rien saisir, et vous dit à quelle heure partir. Gratuit, open source, sans compte et hors ligne.",
+    linux: {
+      title: "Bientôt · suivi gratuit des heures de travail pour Windows et Linux",
+      description:
+        "Bientôt compte vos heures de travail sous Windows 11 et Linux, sans rien saisir, et vous dit à quelle heure partir. Gratuit, open source, sans compte et hors ligne.",
+    },
     image: IMAGES.fr,
   },
   {
@@ -85,6 +92,11 @@ export const PAGES: Page[] = [
     title: "Bientôt · free working hours tracker for Windows",
     description:
       "Bientôt counts your working hours on Windows 11 with nothing to type, and tells you what time you can leave. Free, open source, no account, works offline.",
+    linux: {
+      title: "Bientôt · free working hours tracker for Windows and Linux",
+      description:
+        "Bientôt counts your working hours on Windows 11 and Linux with nothing to type, and tells you what time you can leave. Free, open source, no account, works offline.",
+    },
     image: IMAGES.en,
   },
   // The app opens these two addresses from the notice it shows on a desktop without a tray
@@ -250,15 +262,19 @@ export function faqData(html: string): string {
   return `\n<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 }
 
-const rendered = new Map<Page, Promise<string>>();
+const rendered = new Map<string, Promise<string>>();
 
-function render(page: Page): Promise<string> {
-  let html = rendered.get(page);
+// The page as served, with or without Linux: its head, and the FAQ data read from the same text.
+function render(page: Page, linux: boolean): Promise<string> {
+  const key = `${page.path} ${linux}`;
+  let html = rendered.get(key);
   if (!html) {
+    const shown = linux && page.linux ? { ...page, ...page.linux } : page;
     html = Bun.file(page.file)
       .text()
-      .then((text) => text.replace("<!-- head -->", head(page) + faqData(text)));
-    rendered.set(page, html);
+      .then((text) => withLinux(text, linux))
+      .then((text) => text.replace("<!-- head -->", head(shown) + faqData(text)));
+    rendered.set(key, html);
   }
   return html;
 }
@@ -285,11 +301,15 @@ const PAGE_HEADERS = {
   "vercel-cdn-cache-control": `max-age=300, stale-while-revalidate=${30 * DAY}`,
 };
 
-// What the pages put between `<!-- linux:start -->` and `<!-- linux:end -->`: the Linux buttons, the
-// Linux section and the script that puts them first for a Linux visitor. Kept, without the markers,
-// while the site offers Linux; dropped otherwise.
+// What the pages put between `<!-- linux:start -->` and `<!-- linux:end -->` (the Linux buttons and
+// section, the script that puts them first for a Linux visitor, the wording that names Linux) is
+// kept, without the markers, while the site offers Linux, and dropped otherwise. What they put
+// between `<!-- until-linux:start -->` and `<!-- until-linux:end -->`, the wording for Windows alone,
+// goes the other way.
 export function withLinux(html: string, offered: boolean): string {
-  return html.replace(/<!-- linux:start -->([\s\S]*?)<!-- linux:end -->/g, offered ? "$1" : "");
+  return html
+    .replace(/<!-- linux:start -->([\s\S]*?)<!-- linux:end -->/g, offered ? "$1" : "")
+    .replace(/<!-- until-linux:start -->([\s\S]*?)<!-- until-linux:end -->/g, offered ? "" : "$1");
 }
 
 // One GET route per page and per file. `version` gives the latest release's version, or null.
@@ -303,9 +323,9 @@ export function siteRoutes(
       async GET(request) {
         const redirect = moved(request);
         if (redirect) return redirect;
-        const [html, latest] = await Promise.all([render(page), version()]);
-        const body = withLinux(html, linuxOffered(linuxLaunched, latest)).replace("<!-- version -->", versionNote(latest, page.language));
-        return new Response(body, { headers: PAGE_HEADERS });
+        const latest = await version();
+        const html = await render(page, linuxOffered(linuxLaunched, latest));
+        return new Response(html.replace("<!-- version -->", versionNote(latest, page.language)), { headers: PAGE_HEADERS });
       },
     };
   }
