@@ -18,3 +18,4 @@ The rules for this work:
 | --- | --- | --- |
 | Disk writes at rest (the 30-second refresh) | [writes-at-rest.md](writes-at-rest.md) | A day off with nothing to change: 37.6 KB written every 30 s → 0 |
 | Size of the Linux executable | [exe-size.md](exe-size.md) | 26.46 MB; the levers that cost nothing save 8 %, so nothing changed |
+| Wake-ups at rest on Linux | [wakeups-at-rest.md](wakeups-at-rest.md) | 5.38 → 3.30 wake-ups per second, flyout closed |

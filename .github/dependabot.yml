@@ -26,6 +26,10 @@ updates:
       # x11rb follows the version gpui-pre builds: a second x11rb would ship twice in the binary.
       - dependency-name: x11rb
         update-types: [version-update:semver-major, version-update:semver-minor]
+      # blocking 1.7.0 keeps an idle pool thread waking up every 500 ms for good
+      # (docs/perf/wakeups-at-rest.md). A later version goes through `Count the wake-ups at rest`.
+      - dependency-name: blocking
+        versions: ["1.7.0"]
     groups:
       cargo-minor-and-patch:
         update-types: [minor, patch]
