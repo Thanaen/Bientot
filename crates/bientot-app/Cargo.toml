@@ -80,7 +80,7 @@ raw-window-handle = "0.6"
 # `RootCerts::PlatformVerifier` never reads, but ureq 3.4.2 compiles its native-tls connector only
 # with this feature, not with `native-tls-no-default` alone.
 ureq = { version = "3.4.2", default-features = false, features = ["native-tls"], optional = true }
-tray-icon = { version = "0.26", default-features = false }
+tray-icon = { version = "0.27", default-features = false }
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",

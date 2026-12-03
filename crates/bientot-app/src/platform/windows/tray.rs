@@ -6,6 +6,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::num::NonZeroIsize;
+use std::sync::Arc;
 
 use bientot_core::diagnostics::DiagnosticLogLevel;
 use bientot_platform::placement::{Corner, Desktop, FlyoutPlacement, Frame, Rect, WorkArea};
@@ -86,11 +87,11 @@ impl NotificationArea {
                     .ok();
             }
         }));
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             events
                 .unbounded_send(TrayEvent::MenuChosen { id: event.id.0 })
                 .ok();
-        }));
+        })));
         let tray = Self {
             shown: RefCell::new(Shown::Pending),
             notes,
