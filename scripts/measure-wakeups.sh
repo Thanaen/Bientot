@@ -6,7 +6,8 @@
 # Usage: scripts/linux-desktop-harness.sh x11 scripts/measure-wakeups.sh <executable>
 #
 # A wake-up is a voluntary context switch: the thread went to sleep and something woke it. The
-# counts come from /proc and do not depend on the machine's speed; the CPU time does.
+# counts come from /proc and do not depend on the machine's speed; the CPU time does. A thread
+# that ends during the window is left out, and each run says how many did ("ended").
 # RUNS (default 3), SETTLE_SECONDS (default 10) and WINDOW_SECONDS (default 60) set the runs.
 # With WAKEUPS_BUDGET set, the script fails when the median rate is above it.
 set -euo pipefail
@@ -33,6 +34,7 @@ trap cleanup EXIT
 snapshot() {
   local task
   for task in /proc/"$pid"/task/*; do
+    [ -r "$task/status" ] || continue
     awk -v id="${task##*/}" '
       /^Name:/ { name = $0; sub(/^Name:[ \t]*/, "", name); gsub(/ /, "_", name) }
       /^voluntary_ctxt_switches:/ { voluntary = $2 }
@@ -40,6 +42,8 @@ snapshot() {
       END { printf "%s %s %s %s ", id, name, voluntary, involuntary }' "$task/status" 2>/dev/null &&
       awk '{ sub(/^.*\) /, ""); print $12 + $13 }' "$task/stat" 2>/dev/null
   done
+  # A thread can end between the listing and the reads: what is left is still a snapshot.
+  return 0
 }
 
 printf '| Run | Wake-ups per second | CPU (ms per minute) | Threads |\n| --- | --- | --- | --- |\n'
@@ -54,6 +58,13 @@ for run in $(seq 1 "$runs"); do
   snapshot > "$work/before"
   sleep "$window"
   snapshot > "$work/after"
+  # An exited app stays a zombie until it is waited for, with counters that no longer move.
+  state=$(awk '/^State:/ { print $2 }' "/proc/$pid/status" 2>/dev/null || true)
+  if [ -z "$state" ] || [ "$state" = Z ]; then
+    echo "::error::Bientôt exited during run ${run}. Its standard error:" >&2
+    cat "$work/stderr.$run" >&2
+    exit 1
+  fi
   kill "$pid"
   wait "$pid" 2>/dev/null || true
   pid=
@@ -61,11 +72,14 @@ for run in $(seq 1 "$runs"); do
     NR == FNR { voluntary[$1] = $3; cpu[$1] = $5; next }
     {
       woke = $3 - voluntary[$1]; used = $5 - cpu[$1]
-      total += woke; ticks_used += used; threads++
+      total += woke; ticks_used += used; threads++; seen[$1] = 1
       if (woke > 0) by_name[$2] += woke
     }
     END {
+      # A thread that ended during the window took its last counts with it.
+      for (id in voluntary) if (!(id in seen)) ended++
       printf "%.2f %.1f %d", total / window, ticks_used * 1000 / ticks * 60 / window, threads
+      printf " ended=%d", ended
       for (name in by_name) printf " %s=%.2f", name, by_name[name] / window
     }' "$work/before" "$work/after")
   read -r rate cpu threads detail <<< "$line"

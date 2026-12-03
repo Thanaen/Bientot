@@ -15,7 +15,9 @@ The script starts the executable with `--autostart`, as at sign-in, so the flyou
 on a throwaway data folder. After 10 seconds it reads, for each thread, the voluntary context
 switches and the CPU time in `/proc`, waits 60 seconds and reads them again. A voluntary context
 switch is a wake-up: the thread went to sleep and something woke it. It does this three times and
-prints the median and the range, and the wake-ups of each thread on standard error.
+prints the median and the range, and the wake-ups of each thread on standard error. A thread
+that ends during the window takes its last counts with it, so each run also says how many
+ended; none did in the runs below. A run fails if the app has exited by the end of the window.
 
 The timers drive these counts, so they do not depend on the machine's speed. The numbers below
 come from a release build without LTO, which changes how fast the code runs but not when it
