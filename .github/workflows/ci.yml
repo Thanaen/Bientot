@@ -661,6 +661,22 @@ jobs:
               | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
+      # How often the release executable wakes up at rest, flyout closed, against a budget: a count
+      # of context switches, which timers drive, so the runner's speed does not move it
+      # (docs/perf/wakeups-at-rest.md).
+      - name: Count the wake-ups at rest
+        env:
+          EGL_LOG_LEVEL: fatal
+          RUNS: 1
+          WINDOW_SECONDS: 30
+          WAKEUPS_BUDGET: 4
+        shell: bash
+        run: |
+          VK_ICD_FILENAMES=$(echo /usr/share/vulkan/icd.d/lvp_icd*.json)
+          export VK_ICD_FILENAMES
+          scripts/linux-desktop-harness.sh x11 scripts/measure-wakeups.sh artifacts/linux/bientot \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
       # The executable and the AppImage to try.
       - name: Upload executable and AppImage
         if: ${{ !cancelled() }}
