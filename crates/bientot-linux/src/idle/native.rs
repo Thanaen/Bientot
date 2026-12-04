@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use bientot_domain::sources::idle::IdleStateTracker;
 use bientot_platform::system::SessionType;
 use rustix::time::{ClockId, clock_gettime};
 
@@ -42,9 +43,10 @@ impl Backends for SystemBackends {
 }
 
 impl IdleWatch<Monotonic> {
-    /// The watch of the session this process runs in.
+    /// The watch of the session this process runs in, for the app's activity sample.
     pub fn of_this_session(log: impl Fn(IdleNote) + Send + 'static) -> std::io::Result<Self> {
-        Self::new(this_session(), SystemBackends, Monotonic, log)
+        let period = IdleStateTracker::DEFAULT_POLL_INTERVAL.unsigned_abs();
+        Self::new(this_session(), SystemBackends, Monotonic, period, log)
     }
 }
 

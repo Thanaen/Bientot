@@ -448,6 +448,9 @@ fn every_backend_has_a_name_of_its_own() {
 /// waited on it would take that long.
 const STUCK: Duration = Duration::from_secs(10);
 
+/// How often the app of these tests reads the watch.
+const PERIOD: Duration = Duration::from_millis(500);
+
 /// A desktop whose backend, idle for 42 s at every read, opens once `opening` says so, as the
 /// screensaver's unit check takes a second, and whose reads after the first say so on `stuck`
 /// and then wait for `reading`, as a bus that hangs.
@@ -512,7 +515,7 @@ fn stuck_watch(clock: &Clock) -> StuckWatch {
             reading,
         }),
     };
-    let watch = IdleWatch::new(WAYLAND, backends, clock.clone(), log).unwrap();
+    let watch = IdleWatch::new(WAYLAND, backends, clock.clone(), PERIOD, log).unwrap();
     StuckWatch {
         watch,
         notes,
@@ -608,5 +611,43 @@ fn dropping_the_watch_ends_its_thread_and_closes_the_backend() {
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => panic!("the watch's thread still runs"),
         }
+    }
+}
+
+#[test]
+fn the_watch_reads_the_backend_once_per_sample_of_the_app_just_before_it() {
+    let ms = Duration::from_millis;
+    let period = ms(5_000);
+    let cases = [
+        ("before the app's first read", None, ms(1_000)),
+        ("just after the app's read", Some(ms(10)), ms(4_740)),
+        (
+            "at the twentieth of a period before the app's next read",
+            Some(ms(4_750)),
+            ms(5_000),
+        ),
+        (
+            "after an app's read that came 10 ms late",
+            Some(ms(4_740)),
+            ms(5_010),
+        ),
+        (
+            "an app's read on a resume, 2 s ago",
+            Some(ms(2_000)),
+            ms(2_750),
+        ),
+        (
+            "an app's read on a resume, 4.5 s ago",
+            Some(ms(4_500)),
+            ms(5_250),
+        ),
+        (
+            "the app stopped reading 21 s ago",
+            Some(ms(21_000)),
+            ms(3_750),
+        ),
+    ];
+    for (what, since_asked, expected) in cases {
+        assert_eq!(until_next_read(period, since_asked), expected, "{what}");
     }
 }
