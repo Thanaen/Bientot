@@ -78,8 +78,8 @@ read of the app notes when it happened, and the thread reads a twentieth of a pe
 before the app's next read. Each sample of the app now sees the input up to 250 ms before it,
 where it saw up to a second before. The thread follows the app's last read, so it stays in step
 when the app's timer runs late, and an extra read, on a resume, shifts it to that read's step
-without a second read. Until the app first reads, and while the app chooses no source, it reads
-every second as before.
+without a second read. Until the app first reads, it reads every second as before. Once the app
+has read, it keeps that step even if the app stops reading, after a switch to another source.
 
 | Build | X11, median of 3 × 60 s | Range | Sway, 1 × 30 s |
 | --- | --- | --- | --- |
