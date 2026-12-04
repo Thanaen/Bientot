@@ -2,8 +2,9 @@
 
 Bientôt spends most of its life closed in the notification area. Each time one of its threads
 wakes up, the processor leaves its low-power state for a moment, which costs battery on a laptop
-even when the work itself is tiny. This pass counted those wake-ups with the flyout closed, found
-a thread that woke up twice a second for nothing, and removed it.
+even when the work itself is tiny. Two passes counted those wake-ups with the flyout closed. The
+first found a thread that woke up twice a second for nothing and removed it. The second made the
+thread that reads the idle time wake up once per sample of the app instead of every second.
 
 ## How to measure
 
@@ -12,21 +13,28 @@ scripts/linux-desktop-harness.sh x11 scripts/measure-wakeups.sh target/release/b
 ```
 
 The script starts the executable with `--autostart`, as at sign-in, so the flyout stays closed,
-on a throwaway data folder. After 10 seconds it reads, for each thread, the voluntary context
-switches and the CPU time in `/proc`, waits 60 seconds and reads them again. A voluntary context
-switch is a wake-up: the thread went to sleep and something woke it. It does this three times and
-prints the median and the range, and the wake-ups of each thread on standard error. A thread
-that ends during the window takes its last counts with it, so each run also says how many
-ended; none did in the runs below. A run fails if the app has exited by the end of the window.
+on a throwaway data folder whose settings choose the built-in activity source, as after the
+onboarding. After 10 seconds it reads, for each thread, the voluntary context switches and the CPU
+time in `/proc`, waits 60 seconds and reads them again. A voluntary context switch is a wake-up:
+the thread went to sleep and something woke it. It does this three times and prints the median
+and the range, and the wake-ups of each thread on standard error. A thread that ends during the
+window takes its last counts with it, so each run also says how many ended; none did in the runs
+below. A run fails if the app has exited by the end of the window. `wayland` in place of `x11`
+runs the same count under Sway.
 
 The timers drive these counts, so they do not depend on the machine's speed. The numbers below
 come from a release build without LTO, which changes how fast the code runs but not when it
 wakes up, under Xvfb with openbox and the D-Bus mocks of the desktop harness. The CPU time is
 under what `/proc` can resolve here (10 ms ticks): 0 to 20 ms per minute, before and after.
 
-## What woke it up
+The first pass ran with empty settings, where no activity source is chosen yet and the app never
+samples the idle time. The second pass chose the built-in source, as every user has after the
+onboarding, which adds the app's sample to the counts. Its numbers start again from main.
 
-Main at f7bb02f, three runs of 60 seconds: 5.38 wake-ups per second (5.30 to 5.40).
+## First pass: an idle thread of the `blocking` pool
+
+Main at f7bb02f, empty settings, three runs of 60 seconds: 5.38 wake-ups per second (5.30 to
+5.40).
 
 | Thread | Wake-ups per second | What it does |
 | --- | --- | --- |
@@ -43,32 +51,58 @@ threads than its limit, which is 500 by default. So a thread that ran a task onc
 startup, then wakes up every 500 ms for as long as the app runs. GPUI's Linux platform
 and zbus use that pool.
 
-## The change
-
 `Cargo.lock` takes `blocking` back to 1.6.2, which every crate that uses it accepts. Dependabot
 skips 1.7.0, and a later version has to pass the guard below.
-
-## Results
 
 | Build | Wake-ups per second (median of 3 × 60 s) | Range |
 | --- | --- | --- |
 | `blocking` 1.7.0, before | 5.38 | 5.30 to 5.40 |
 | `blocking` 1.6.2, after | 3.30 | 3.30 to 3.37 |
 
-That is 39 % fewer wake-ups at rest, about 7 500 fewer an hour. Nothing else changes: the
-pool's thread still starts when a task comes and stops 500 ms after the last one. Windows does
-not use this pool.
+That is 39 % fewer wake-ups at rest. Nothing else changes: the pool's thread still starts when a
+task comes and stops 500 ms after the last one. Windows does not use this pool.
+
+## Second pass: the idle time read once per sample
+
+Main at 683f590, built-in source chosen, three runs of 60 seconds: 3.43 wake-ups per second (3.38
+to 3.47). `bientot-idle` made 2.03 of them under X11 and 1.00 under Sway.
+
+`IdleWatch` reads the idle time on a thread of its own, so that the app's read never waits on a
+bus or a display server, and the app reads the watch once per activity sample, every 5 seconds.
+The thread read every second all the same. Each read wakes it twice under X11 (the end of its
+wait, then the server's reply) and once under Sway. Four reads out of five were never seen.
+
+Reading every 5 seconds on a clock of its own would have made the app see input up to 5 seconds
+late, and so notice a return from a break later. The thread now follows the app instead. Each
+read of the app notes when it happened, and the thread reads a twentieth of a period, 250 ms,
+before the app's next read. Each sample of the app now sees the input up to 250 ms before it,
+where it saw up to a second before. The thread follows the app's last read, so it stays in step
+when the app's timer runs late, and an extra read, on a resume, shifts it to that read's step
+without a second read. Until the app first reads, and while the app chooses no source, it reads
+every second as before.
+
+| Build | X11, median of 3 × 60 s | Range | Sway, 1 × 30 s |
+| --- | --- | --- | --- |
+| Read every second, before | 3.43 | 3.38 to 3.47 | 2.33 |
+| Read before each sample, after | 1.77 | 1.75 to 1.88 | 1.63 |
+
+That is 48 % fewer wake-ups at rest under X11 and 30 % under Sway. `bientot-idle` went from 2.03
+to 0.40 under X11 and from 1.00 to 0.20 under Sway. The schedule is a pure function with its own
+test (`the_watch_reads_the_backend_once_per_sample_of_the_app_just_before_it`). The desktop tests
+that type in the session and look for the activity in the ledger pass under X11 and Sway. Windows
+reads `GetLastInputInfo` on the UI thread and has no such thread.
 
 ## What guards it
 
 The `Rust on Linux` job runs the script once for 30 seconds on the release executable, in step
-`Count the wake-ups at rest`, and fails above 4 wake-ups per second. On this machine, the build
-from before the change fails it at 5.33 and the build after passes at 3.47.
+`Count the wake-ups at rest`, and fails above 2.5 wake-ups per second. On this machine, the
+build from before the second pass fails it at 3.60 and the build after passes at 1.90. The first
+pass's `blocking` thread alone would add 2.
 
 ## Next lead
 
-`bientot-idle` is now 61 % of what is left. It reads the idle time every second so that a read
-from the app never waits on the display server, while the app only asks every 5 seconds. Reading
-less often would make the app notice a return from a break later, so this needs the reading to
-follow the app's own sample rather than a slower clock. That is a change to how activity is
-detected, left for a later pass with its own tests.
+What is left follows the app's own timers: GPUI's `Timer` thread (0.5), its workers (0.5), the
+main thread (0.35), the idle thread (0.4) and the tray (0.07). Most of it is the 5-second sample,
+which wakes four threads each time. Going further means sampling less often when nothing changes,
+which changes how fast the app notices a return. That belongs to the activity detection, with its
+own tests, not to this sector.

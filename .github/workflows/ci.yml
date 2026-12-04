@@ -669,7 +669,7 @@ jobs:
           EGL_LOG_LEVEL: fatal
           RUNS: 1
           WINDOW_SECONDS: 30
-          WAKEUPS_BUDGET: 4
+          WAKEUPS_BUDGET: 2.5
         shell: bash
         run: |
           VK_ICD_FILENAMES=$(echo /usr/share/vulkan/icd.d/lvp_icd*.json)

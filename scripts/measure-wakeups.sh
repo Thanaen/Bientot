@@ -51,7 +51,8 @@ results=()
 for run in $(seq 1 "$runs"); do
   rm -rf "$work/data"
   mkdir "$work/data"
-  printf '{}' > "$work/data/settings.json"
+  # The built-in activity source chosen, as after the onboarding, so that the app samples it.
+  printf '{"activitySource":"built-in"}' > "$work/data/settings.json"
   "$executable" --autostart --data-dir "$work/data" 2> "$work/stderr.$run" &
   pid=$!
   sleep "$settle"

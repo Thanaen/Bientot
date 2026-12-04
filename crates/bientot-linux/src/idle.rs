@@ -22,7 +22,7 @@ pub use native::{Monotonic, SystemBackends};
 
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bientot_domain::sources::LastInputReading;
 use bientot_platform::activity::{LastInputProbe, reading_from_idle};
@@ -232,11 +232,18 @@ impl<B: Backends, C: MonotonicClock> LastInputProbe for IdleProbe<B, C> {
     }
 }
 
-/// How often an [`IdleWatch`] reads its probe.
-pub const SAMPLE: Duration = Duration::from_secs(1);
+/// How often an [`IdleWatch`] reads its probe until the app first reads the watch.
+pub const UNTIL_ASKED: Duration = Duration::from_secs(1);
 
-/// An [`IdleProbe`] made and read every [`SAMPLE`] on a thread of its own, so that a read never
-/// waits on the selection, a bus or a display server.
+/// An [`IdleProbe`] made and read on a thread of its own, so that a read never waits on the
+/// selection, a bus or a display server.
+///
+/// The app reads the watch once per `period`. The thread reads the probe once per period too,
+/// a twentieth of a period before the app's next read: each read of the app sees the input up to
+/// that long before it, and the thread wakes up once per period rather than every second
+/// (docs/perf/wakeups-at-rest.md). It follows the app's last read, so it keeps in step when the
+/// app's timer runs late or the app reads once more, on a resume. Until the app first reads, the
+/// thread reads every [`UNTIL_ASKED`].
 ///
 /// The thread keeps the monotonic instant of the last input it read, and [`LastInputProbe::read`]
 /// gives the idle time from it at the instant of the read: input since the thread's last read
@@ -244,31 +251,48 @@ pub const SAMPLE: Duration = Duration::from_secs(1);
 /// gives `None`. Dropping the watch ends the thread once it is done with the backend.
 pub struct IdleWatch<C> {
     clock: C,
-    last_input: Arc<Mutex<Option<Duration>>>,
+    shared: Arc<Mutex<Shared>>,
     _stop: mpsc::Sender<()>,
 }
 
+/// What the thread and the app's reads share.
+#[derive(Default)]
+struct Shared {
+    /// The monotonic instant of the last input the thread read.
+    last_input: Option<Duration>,
+    /// When the app last read the watch.
+    asked: Option<Instant>,
+}
+
 impl<C: MonotonicClock + Clone + 'static> IdleWatch<C> {
-    /// Starts the thread, which makes the probe as [`IdleProbe::new`] does.
+    /// Starts the thread, which makes the probe as [`IdleProbe::new`] does, for an app that reads
+    /// the watch once per `period`.
     pub fn new<B: Backends + 'static>(
         session: Option<SessionType>,
         backends: B,
         clock: C,
+        period: Duration,
         log: impl Fn(IdleNote) + Send + 'static,
     ) -> std::io::Result<Self> {
-        let last_input = Arc::new(Mutex::new(None));
+        let shared = Arc::new(Mutex::new(Shared::default()));
         let (stop, stopped) = mpsc::channel();
         std::thread::Builder::new()
             .name("bientot-idle".into())
             .spawn({
                 let clock = clock.clone();
-                let last_input = Arc::clone(&last_input);
+                let shared = Arc::clone(&shared);
                 move || {
                     let probe = IdleProbe::new(session, backends, clock, log);
                     loop {
                         let read = probe.idle().map(|(now, idle)| now.saturating_sub(idle));
-                        *lock(&last_input) = read;
-                        if stopped.recv_timeout(SAMPLE) != Err(RecvTimeoutError::Timeout) {
+                        let asked = {
+                            let mut shared = lock(&shared);
+                            shared.last_input = read;
+                            shared.asked
+                        };
+                        let since_asked = asked.map(|asked| asked.elapsed());
+                        let wait = until_next_read(period, since_asked);
+                        if stopped.recv_timeout(wait) != Err(RecvTimeoutError::Timeout) {
                             return;
                         }
                     }
@@ -276,15 +300,36 @@ impl<C: MonotonicClock + Clone + 'static> IdleWatch<C> {
             })?;
         Ok(Self {
             clock,
-            last_input,
+            shared,
             _stop: stop,
         })
     }
 }
 
+/// How long the thread waits after a read, when the app last read the watch `since_asked` ago:
+/// until a twentieth of a `period` before the app's next read, counted from its last one, and at
+/// least half a period, so that a read just before the app's never brings another just after it.
+fn until_next_read(period: Duration, since_asked: Option<Duration>) -> Duration {
+    let Some(since_asked) = since_asked else {
+        return UNTIL_ASKED;
+    };
+    let period_ns = period.as_nanos().max(1);
+    let lead_ns = period_ns / 20;
+    let phase = since_asked.as_nanos() % period_ns;
+    let to_target = (period_ns - lead_ns + period_ns - phase) % period_ns;
+    let wait = if to_target < period_ns / 2 {
+        to_target + period_ns
+    } else {
+        to_target
+    };
+    Duration::from_nanos(u64::try_from(wait).unwrap_or(u64::MAX))
+}
+
 impl<C: MonotonicClock> LastInputProbe for IdleWatch<C> {
     fn read(&self) -> Option<LastInputReading> {
-        let last_input = (*lock(&self.last_input))?;
+        let mut shared = lock(&self.shared);
+        shared.asked = Some(Instant::now());
+        let last_input = shared.last_input?;
         let now = self.clock.now();
         Some(reading_from_idle(now, now.saturating_sub(last_input)))
     }
