@@ -360,6 +360,29 @@ impl Head {
     }
 }
 
+/// `date(d, '-6 days', 'weekday 1')` is the Monday of the week of `d`, and
+/// `date(d, 'weekday 6')` its Saturday, so `later` looks for a later weekday of the same week.
+/// Each refresh runs this over the whole history. SQLite tests the terms in the order written,
+/// and that probe rejects most days, so it stays before the latest-revision probe
+/// (docs/perf/long-history.md).
+const PENDING_EXPIRY_WEEKS: &str =
+    "SELECT date(day.WorkdayDate, '-6 days', 'weekday 1') AS WeekStartDate
+FROM DailySummaryRevision AS day
+WHERE day.WorkdayDate < $beforeWeekStartDate
+  AND CAST(strftime('%w', day.WorkdayDate) AS INTEGER) BETWEEN 1 AND 5
+  AND (day.CarryAvailableTicks > 0 OR day.DebtPending = 1)
+  AND NOT EXISTS (
+      SELECT 1
+      FROM DailySummaryRevision AS later
+      WHERE later.WorkdayDate > day.WorkdayDate
+        AND later.WorkdayDate < date(day.WorkdayDate, 'weekday 6'))
+  AND NOT EXISTS (
+      SELECT 1
+      FROM DailySummaryRevision AS newer
+      WHERE newer.WorkdayDate = day.WorkdayDate
+        AND newer.Revision > day.Revision)
+ORDER BY WeekStartDate;";
+
 pub struct WeeklyCreditRepository<'a> {
     connection: &'a Connection,
 }
@@ -376,43 +399,7 @@ impl<'a> WeeklyCreditRepository<'a> {
         before_monday: Date,
     ) -> Result<Vec<Date>, WeeklyCreditError> {
         require_monday(before_monday)?;
-        let mut statement = self.connection.prepare(
-            "WITH LatestDailyHeads AS (
-    SELECT
-        current.WorkdayDate,
-        current.CarryAvailableTicks,
-        current.DebtPending
-    FROM DailySummaryRevision AS current
-    WHERE current.Revision = (
-        SELECT MAX(candidate.Revision)
-        FROM DailySummaryRevision AS candidate
-        WHERE candidate.WorkdayDate = current.WorkdayDate)
-      AND CAST(strftime('%w', current.WorkdayDate) AS INTEGER) BETWEEN 1 AND 5
-), WeekdayHeads AS (
-    SELECT
-        date(
-            WorkdayDate,
-            printf('-%d days', CAST(strftime('%w', WorkdayDate) AS INTEGER) - 1)
-        ) AS WeekStartDate,
-        WorkdayDate,
-        CarryAvailableTicks,
-        DebtPending,
-        ROW_NUMBER() OVER (
-            PARTITION BY date(
-                WorkdayDate,
-                printf('-%d days', CAST(strftime('%w', WorkdayDate) AS INTEGER) - 1)
-            )
-            ORDER BY WorkdayDate DESC
-        ) AS ObservedOrder
-    FROM LatestDailyHeads
-)
-SELECT WeekStartDate
-FROM WeekdayHeads
-WHERE ObservedOrder = 1
-  AND (CarryAvailableTicks > 0 OR DebtPending = 1)
-  AND WeekStartDate < $beforeWeekStartDate
-ORDER BY WeekStartDate;",
-        )?;
+        let mut statement = self.connection.prepare(PENDING_EXPIRY_WEEKS)?;
         let rows = statement.query_map(
             named_params! { "$beforeWeekStartDate": format_date(before_monday) },
             |row| Ok(StoredRow::new(row, history::TABLE).date("WeekStartDate")),

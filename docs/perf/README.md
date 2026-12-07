@@ -21,3 +21,4 @@ The rules for this work:
 | Wake-ups at rest on Linux | [wakeups-at-rest.md](wakeups-at-rest.md) | Two passes, flyout closed: 5.38 → 3.30, then 3.43 → 1.77 wake-ups per second with the built-in source |
 | Resident memory at rest on Linux | [memory-at-rest.md](memory-at-rest.md) | 27 MiB before the flyout first opens, 170 MiB after; GPUI keeps its GPU context, and the app alone can save 8 %, so nothing changed |
 | Startup on Linux, to the tray icon ready | [startup.md](startup.md) | 68 to 70 → 50 to 54 ms with the flyout closed: the two journal queries run at once and are waited on without polling |
+| The 30-second refresh on a long history | [long-history.md](long-history.md) | Two years of history: 2.5 → 1.5 ms per refresh; the read of the weeks still to expire no longer sorts every week of the history |
