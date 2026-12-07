@@ -18,9 +18,9 @@ sha2 = "0.11.1"
 # Pinned: a wasmi update changes the sandbox. `portable-dispatch` turns a `call_indirect` loop into
 # a trap where the default tail-call dispatcher overflows the native stack and aborts the process
 # (specs/003-plugin-runtime/research.md, R1).
-wasmi = { version = "=2.0.0", default-features = false, features = ["std", "validate", "portable-dispatch"] }
+wasmi = { version = "=2.0.3", default-features = false, features = ["std", "validate", "portable-dispatch"] }
 # Names the limiter error of `wasmi::ResourceLimiter`, which wasmi does not re-export.
-wasmi_core = { version = "=2.0.3", default-features = false }
+wasmi_core = { version = "=2.0.4", default-features = false }
 bientot-core = { path = "../bientot-core" }
 bientot-domain = { path = "../bientot-domain" }
 bientot-plugin-api = { path = "../bientot-plugin-api" }
