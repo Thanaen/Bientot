@@ -1613,6 +1613,23 @@ fn an_absence_that_ended_since_the_last_refresh_offers_its_gains() {
     );
 }
 
+/// Works 9 h from now, refreshes, and leaves the clock 24 h after the start.
+fn work_day(machine: &Machine, host: &mut LiveHost) {
+    machine.work(host, SignedDuration::from_hours(9));
+    host.refresh();
+    machine.clock.advance(SignedDuration::from_hours(15));
+}
+
+/// The mean time of `refreshes` refreshes, 30 seconds apart.
+fn time_refreshes(machine: &Machine, host: &mut LiveHost, refreshes: u32) -> std::time::Duration {
+    let started = std::time::Instant::now();
+    for _ in 0..refreshes {
+        machine.clock.advance(SignedDuration::from_secs(30));
+        host.refresh();
+    }
+    started.elapsed() / refreshes
+}
+
 /// Works 9 h from 08:00, earning credit, on each weekday of `weeks` weeks, refreshing at the end of each day, and
 /// leaves the clock on the next Monday at 08:00.
 fn work_weeks(machine: &Machine, host: &mut LiveHost, weeks: i64) {
@@ -1624,9 +1641,7 @@ fn work_weeks(machine: &Machine, host: &mut LiveHost, weeks: i64) {
     for _ in 0..weeks * 7 {
         let weekday = TimeZone::UTC.to_datetime(machine.clock.now()).weekday();
         if !matches!(weekday, Weekday::Saturday | Weekday::Sunday) {
-            machine.work(host, SignedDuration::from_hours(9));
-            host.refresh();
-            machine.clock.advance(SignedDuration::from_hours(15));
+            work_day(machine, host);
         } else {
             machine.clock.advance(SignedDuration::from_hours(24));
         }
@@ -1668,8 +1683,6 @@ fn a_refresh_on_a_day_off_that_changes_nothing_writes_nothing() {
 #[test]
 #[ignore = "a measurement, not a check"]
 fn measure_writes_at_rest() {
-    use std::time::Instant;
-
     /// Bytes this process asked to write so far, on Linux.
     fn written() -> Option<u64> {
         std::fs::read_to_string("/proc/self/io")
@@ -1685,12 +1698,7 @@ fn measure_writes_at_rest() {
         host.refresh();
         let changes = machine.connection.total_changes();
         let bytes = written();
-        let started = Instant::now();
-        for _ in 0..REFRESHES {
-            machine.clock.advance(SignedDuration::from_secs(30));
-            host.refresh();
-        }
-        let elapsed = started.elapsed() / REFRESHES;
+        let elapsed = time_refreshes(machine, host, REFRESHES);
         let rows = f64::from(u32::try_from(machine.connection.total_changes() - changes).unwrap())
             / f64::from(REFRESHES);
         let bytes = bytes
@@ -1720,9 +1728,39 @@ fn measure_writes_at_rest() {
     machine.work(&mut host, SignedDuration::from_hours(6));
     host.refresh();
     machine.clock.advance(SignedDuration::from_hours(15));
-    machine.work(&mut host, SignedDuration::from_hours(9));
-    host.refresh();
-    machine.clock.advance(SignedDuration::from_hours(15));
+    work_day(&machine, &mut host);
     machine.work(&mut host, SignedDuration::from_hours(2));
     measure(&machine, &mut host, "Wednesday, at work");
+}
+
+/// The periodic refresh on a long history, see docs/perf/long-history.md. Run with
+/// `cargo test --release -p bientot-app --lib measure_refresh_on_a_long_history -- --ignored
+/// --nocapture --test-threads=1`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_refresh_on_a_long_history() {
+    const RUNS: usize = 5;
+    println!("| Weeks of history | Time per refresh, median (range) |");
+    println!("| --- | --- |");
+    for weeks in [1, 26, 104] {
+        let machine = Machine::new();
+        let mut host = machine.start();
+        host.poll();
+        work_weeks(&machine, &mut host, weeks);
+        // Wednesday of the next week, two hours into the day, after two days that earned credit.
+        work_day(&machine, &mut host);
+        work_day(&machine, &mut host);
+        machine.work(&mut host, SignedDuration::from_hours(2));
+        host.refresh();
+        let mut times: Vec<_> = (0..RUNS)
+            .map(|_| time_refreshes(&machine, &mut host, 60))
+            .collect();
+        times.sort();
+        println!(
+            "| {weeks} | {:.2?} ({:.2?} to {:.2?}) |",
+            times[RUNS / 2],
+            times[0],
+            times[RUNS - 1]
+        );
+    }
 }
