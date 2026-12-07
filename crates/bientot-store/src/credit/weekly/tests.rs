@@ -226,78 +226,6 @@ fn read_week_returns_typed_heads_vector_and_ledger_and_rejects_corrupt_latest_br
 }
 
 #[test]
-fn pending_expiry_weeks_return_oldest_prior_weeks_whose_latest_observed_head_has_credit() {
-    let database = TemporaryDatabase::new();
-    let stores = stores(&database.connection);
-    let december_monday = date(2025, 12, 29);
-    let january_monday = date(2026, 1, 5);
-    let consumed_monday = date(2026, 8, 24);
-    let current_monday = date(2026, 9, 14);
-    let after = |day: Date, days: i64| day + Span::new().days(days);
-    for revision in [
-        Summary {
-            earned: 30,
-            ..summary(after(december_monday, 4), 1, 450)
-        },
-        Summary {
-            earned: 30,
-            ..summary(after(january_monday, 3), 1, 450)
-        },
-        Summary {
-            earned: 30,
-            ..summary(consumed_monday, 1, 450)
-        },
-        Summary {
-            applied: 30,
-            available: Some(0),
-            ..summary(after(consumed_monday, 1), 1, 390)
-        },
-        Summary {
-            earned: 30,
-            ..summary(current_monday, 1, 450)
-        },
-    ] {
-        stores.summaries.append(&revision.build()).unwrap();
-    }
-
-    let pending = stores
-        .weekly
-        .read_pending_expiry_weeks(current_monday)
-        .unwrap();
-
-    assert_eq!(pending, [december_monday, january_monday]);
-}
-
-/// The .NET test also reads with a cancelled token; a synchronous read has none.
-#[test]
-fn pending_expiry_weeks_use_the_latest_revision() {
-    let database = TemporaryDatabase::new();
-    let stores = stores(&database.connection);
-    stores
-        .summaries
-        .append(
-            &Summary {
-                earned: 30,
-                ..summary(monday(), 1, 450)
-            }
-            .build(),
-        )
-        .unwrap();
-    stores
-        .summaries
-        .append(
-            &Summary {
-                available: Some(0),
-                ..summary(monday(), 2, 420)
-            }
-            .build(),
-        )
-        .unwrap();
-
-    assert_eq!(stores.weekly.read_pending_expiry_weeks(day(7)).unwrap(), []);
-}
-
-#[test]
 fn combined_commit_and_fresh_vector_retry_preserve_both_stores_and_other_weeks() {
     let database = TemporaryDatabase::new();
     let stores = stores(&database.connection);
@@ -956,3 +884,5 @@ fn a_revision_vector_holds_non_negative_revisions_of_a_week_starting_on_monday()
     assert_eq!(vector.revision(day(4)), Some(5));
     assert_eq!(vector.revision(day(5)), None);
 }
+
+mod pending_expiry;
