@@ -8,7 +8,7 @@
 
 # The app
 crates/bientot-app/src/main.rs | #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")] | 1 | Only the crate root can carry the subsystem attribute.
-crates/bientot-app/tests/*.rs | #![cfg(all(feature = "screenshots", target_os = "linux"))] | 21 | The screenshot tests draw with GPUI's Linux backend, off screen.
+crates/bientot-app/tests/*.rs | #![cfg(all(feature = "screenshots", target_os = "linux"))] | 22 | The screenshot tests draw with GPUI's Linux backend, off screen.
 crates/bientot-app/tests/plugins_start.rs | #![cfg(all(feature = "screenshots", feature = "plugins", target_os = "linux"))] | 1 | The screenshot tests draw with GPUI's Linux backend, off screen.
 crates/bientot-app/tests/desktop_harness_*.rs | #![cfg(target_os = "linux")] | 4 | The desktop harness runs Linux sessions (scripts/linux-desktop-harness.sh).
 crates/bientot-app/src/shell.rs | #[cfg(target_os = "linux")] | 1 | The test of the flyout's layer surface: GPUI has WindowKind::LayerShell only on Linux.
