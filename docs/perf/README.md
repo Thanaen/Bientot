@@ -23,3 +23,4 @@ The rules for this work:
 | Startup on Linux, to the tray icon ready | [startup.md](startup.md) | 68 to 70 → 50 to 54 ms with the flyout closed: the two journal queries run at once and are waited on without polling |
 | The 30-second refresh on a long history | [long-history.md](long-history.md) | Two years of history: 2.5 → 1.5 ms per refresh; the read of the weeks still to expire no longer sorts every week of the history |
 | Frames of the week window | [week-frames.md](week-frames.md) | 2.5 to 3.2 ms of CPU per frame, about 80 % of it GPUI's layout and painting spread over every row, so nothing changed |
+| Opening of the flyout on Linux | [flyout-opening.md](flyout-opening.md) | About 70 ms from the click to the panel, 150 ms the first time; about 80 % of a later opening is GPUI building the shaders and pipelines of each new window, so nothing changed |

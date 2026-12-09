@@ -119,9 +119,14 @@ impl App {
 
     /// A primary click on the icon at `x`, `y`, as a host sends it.
     fn click(&self, x: i32, y: i32) {
+        self.click_item(&self.item(), x, y);
+    }
+
+    /// The same click on `item`, the bus name [`item`](Self::item) gave.
+    fn click_item(&self, item: &str, x: i32, y: i32) {
         busctl(&[
             "call",
-            &self.item(),
+            item,
             "/StatusNotifierItem",
             "org.kde.StatusNotifierItem",
             "Activate",
@@ -187,8 +192,8 @@ mod x11 {
     use x11rb::connection::Connection;
     use x11rb::protocol::shape::{ConnectionExt as _, SK};
     use x11rb::protocol::xproto::{
-        AtomEnum, ConnectionExt as _, CreateWindowAux, InputFocus, MapState, PropMode, Window,
-        WindowClass,
+        AtomEnum, ConnectionExt as _, CreateWindowAux, ImageFormat, InputFocus, MapState, PropMode,
+        Window, WindowClass,
     };
     use x11rb::rust_connection::RustConnection;
     use x11rb::wrapper::ConnectionExt as _;
@@ -330,13 +335,16 @@ mod x11 {
                     if attributes.map_state != MapState::VIEWABLE || owner != [pid] {
                         continue;
                     }
-                    let geometry = self.connection.get_geometry(id).unwrap().reply().unwrap();
-                    let origin = self
-                        .connection
-                        .translate_coordinates(id, self.root, 0, 0)
-                        .unwrap()
-                        .reply()
-                        .unwrap();
+                    // A window that closes between two requests is no longer shown.
+                    let (Ok(geometry), Ok(origin)) = (
+                        self.connection.get_geometry(id).unwrap().reply(),
+                        self.connection
+                            .translate_coordinates(id, self.root, 0, 0)
+                            .unwrap()
+                            .reply(),
+                    ) else {
+                        continue;
+                    };
                     let managed = !self
                         .cardinals(id, self.atoms.WM_STATE, self.atoms.WM_STATE)
                         .is_empty();
@@ -444,6 +452,16 @@ mod x11 {
             self.cardinals(window, self.atoms.WM_STATE, self.atoms.WM_STATE)
                 .first()
                 == Some(&3)
+        }
+
+        /// The bytes of the screen's pixel at `x`, `y`, as the display holds them.
+        pub fn pixel(&self, x: i16, y: i16) -> Vec<u8> {
+            self.connection
+                .get_image(ImageFormat::Z_PIXMAP, self.root, x, y, 1, 1, !0)
+                .unwrap()
+                .reply()
+                .unwrap()
+                .data
         }
 
         pub fn focus(&self) -> Window {
@@ -555,6 +573,77 @@ fn desktop_harness_x11_clicks_on_the_flyouts_shadow_reach_what_lies_behind() {
     });
     display.destroy(dock);
     display.destroy(compositor);
+}
+
+/// Times the flyout's opening under openbox (docs/perf/flyout-opening.md): from the click sent
+/// over D-Bus to the first pixels of the panel on the screen, for the first opening of a process
+/// and for the next ones. The flyout is an override-redirect window without a background, and
+/// openbox runs without a compositing manager, so mapping it changes no pixel: a few pixels near
+/// the bottom of the panel change with its first frame.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_flyout_opening() {
+    const RUNS: usize = 5;
+    const OPENS: usize = 10;
+    // Near the bottom of the panel, which openbox puts in the corner of the whole screen.
+    const WATCHED: [(i16, i16); 3] = [(1728, 1048), (1600, 1056), (1850, 1040)];
+    let _turn = HARNESS_TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    if session() != "x11" {
+        return;
+    }
+    let display = x11::Display::open();
+    let screen = || WATCHED.map(|(x, y)| display.pixel(x, y));
+    let ms = |since: Instant| since.elapsed().as_secs_f64() * 1000.0;
+
+    let mut pings = Vec::new();
+    println!("| Run | First opening | Next openings: median | range |");
+    println!("| --- | --- | --- | --- |");
+    for run in 1..=RUNS {
+        let app = App::start();
+        let item = app.item();
+        for _ in 0..5 {
+            let sent = Instant::now();
+            busctl(&[
+                "call",
+                &item,
+                "/StatusNotifierItem",
+                "org.freedesktop.DBus.Peer",
+                "Ping",
+            ]);
+            pings.push(ms(sent));
+        }
+        let mut opens = Vec::new();
+        for _ in 0..OPENS {
+            let background = screen();
+            let sent = Instant::now();
+            app.click_item(&item, 1909, 1064);
+            while screen() == background {
+                assert!(sent.elapsed() < WAIT, "the flyout did not show");
+                // Leaves the X server and the CPU to the app between two looks.
+                sleep(Duration::from_micros(500));
+            }
+            opens.push(ms(sent));
+            app.click_item(&item, 1909, 1064);
+            eventually("the flyout to close", || {
+                (display.shown(app.pid()).is_empty() && screen() == background).then_some(())
+            });
+            sleep(Duration::from_millis(300));
+        }
+        let mut next = opens[1..].to_vec();
+        next.sort_by(f64::total_cmp);
+        println!(
+            "| {run} | {:.0} ms | {:.0} ms | {:.0} to {:.0} ms |",
+            opens[0],
+            next[next.len() / 2],
+            next[0],
+            next[next.len() - 1]
+        );
+    }
+    pings.sort_by(f64::total_cmp);
+    println!(
+        "\nFrom the click sent. busctl's own round trip, a Ping to the tray item: median {:.1} ms.",
+        pings[pings.len() / 2]
+    );
 }
 
 /// A screenshot of the output, by `grim`: its width, height and RGB pixels.
