@@ -24,3 +24,4 @@ The rules for this work:
 | The 30-second refresh on a long history | [long-history.md](long-history.md) | Two years of history: 2.5 → 1.5 ms per refresh; the read of the weeks still to expire no longer sorts every week of the history |
 | Frames of the week window | [week-frames.md](week-frames.md) | 2.5 to 3.2 ms of CPU per frame, about 80 % of it GPUI's layout and painting spread over every row, so nothing changed |
 | Opening of the flyout on Linux | [flyout-opening.md](flyout-opening.md) | About 70 ms from the click to the panel, 150 ms the first time; about 80 % of a later opening is GPUI building the shaders and pipelines of each new window, so nothing changed |
+| Plugins: loading and calls | [plugins.md](plugins.md) | Each sample plugin costs 5 to 9 ms of the plugins thread when it loads, then 0.27 to 0.41 ms per `day.refreshed` at most every 30 s, so nothing changed |
