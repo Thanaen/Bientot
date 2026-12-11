@@ -569,6 +569,17 @@ describe("the site", () => {
     }
   });
 
+  // While a Sans file loads, the text is drawn with Arial scaled to Plex, so nothing moves when it
+  // arrives (scripts/fonts/subset.py, docs/perf/site.md).
+  test.each(["/", "/en", "/statistiques", "/aide/afficher-l-icone", "/en/help/show-the-icon"])("%p draws its Sans text with a fallback scaled to Plex", async (page) => {
+    const page_ = await html(page);
+    const plex = [...page_.matchAll(/@font-face \{ font-family: "IBM Plex Sans"; font-weight: (\d+);/g)].map((m) => m[1]);
+    const fallback = [...page_.matchAll(/@font-face \{ font-family: "Bientot Sans Fallback"; font-weight: (\d+); src: local\("Arial[^}]* size-adjust: \d+\.\d+%;/g)].map((m) => m[1]);
+    expect(plex.length).toBeGreaterThan(0);
+    expect(new Set(fallback)).toEqual(new Set(plex));
+    expect(page_).toContain('--font-sans: "IBM Plex Sans", "Bientot Sans Fallback", "Segoe UI", system-ui, sans-serif;');
+  });
+
   test.each(["/og/home.png", "/og/home-en.png"])("the share image %p is a 1200 × 630 PNG", async (path) => {
     const bytes = new DataView(await (await get(path))!.arrayBuffer());
     expect(bytes.getUint32(16)).toBe(1200);

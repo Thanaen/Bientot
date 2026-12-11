@@ -20,6 +20,9 @@
 @font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("/fonts/mono-400-ext.5242ecfc.woff2") format("woff2"); unicode-range: U+A1-AA, U+AC-B6, U+B8-BA, U+BC-DF, U+E1-E8, U+EA-FA, U+FC-17F; }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("/fonts/mono-500-core.fc127d43.woff2") format("woff2"); unicode-range: U+20-7E, U+A0, U+AB, U+B7, U+BB, U+E0, U+E9, U+FB, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+202F; }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("/fonts/mono-500-ext.1ca74e17.woff2") format("woff2"); unicode-range: U+A1-AA, U+AC-B6, U+B8-BA, U+BC-DF, U+E1-E8, U+EA-FA, U+FC-17F; }
+@font-face { font-family: "Bientot Sans Fallback"; font-weight: 400; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"), local("Arimo Regular"), local("Arimo-Regular"); size-adjust: 100.6609%; ascent-override: 101.8270%; descent-override: 27.3194%; line-gap-override: 0.0000%; unicode-range: U+20-7E, U+A0-17F, U+2011, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+202F, U+203A, U+2212; }
+@font-face { font-family: "Bientot Sans Fallback"; font-weight: 500; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"), local("Arimo Regular"), local("Arimo-Regular"); size-adjust: 104.7212%; ascent-override: 97.8789%; descent-override: 26.2602%; line-gap-override: 0.0000%; unicode-range: U+20-7E, U+A0-17F, U+2011, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+202F, U+203A, U+2212; }
+@font-face { font-family: "Bientot Sans Fallback"; font-weight: 600; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold"), local("Arimo Bold"), local("Arimo-Bold"); size-adjust: 97.2263%; ascent-override: 105.4242%; descent-override: 28.2845%; line-gap-override: 0.0000%; unicode-range: U+20-7E, U+A0-17F, U+2011, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+202F, U+203A, U+2212; }
 :root {
   --background: #dcdcdd; --surface: #ebebec; --editor: #fafafa;
   --border: #c9c9ca; --border-variant: #dfdfe0; --border-focused: #747ae6;
@@ -32,7 +35,7 @@
   --tl-pause: #c9c9ca; --tl-on-fill: #fafafa;
   --desktop: #c3c8cf; --taskbar: #e6e8eb;
   --shadow-modal: 0 2px 3px rgba(0,0,0,0.12), 0 3px 6px rgba(0,0,0,0.08), 0 6px 12px rgba(0,0,0,0.04), 0 1px 0 rgba(0,0,0,0.12);
-  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", "Bientot Sans Fallback", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
   --page: 1120px;
   color-scheme: light dark;
