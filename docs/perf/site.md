@@ -93,15 +93,27 @@ break.
 `services/bientot/app.test.ts` checks that every served page declares a fallback face for each
 Sans weight it declares, and that its stack lists the fallback right after Plex.
 
-## What is left
+## The hero buttons (#340)
 
-On the French homepage at 1366 px and wider, the two hero buttons fit on one row with Plex with
-0.3 px to spare (259.4 + 12 + 231.7 = 503.1 px in a 503.4 px column). Scaled Arial is 1.2 px
-wider on that text, so the row still wraps until Plex arrives. No fallback can match every line
-to a fraction of a pixel: the row needs a few pixels of slack. (The scale ignores Plex's
-kerning; shaping the text would bring it a little closer, but not reliably within 0.3 px.) That is a design and wording
-choice, tracked in #340. The same margin may already wrap the row with Plex on systems that
-round text widths differently.
+On the French homepage at 1366 px and wider, the two hero buttons fitted on one row with Plex
+with 0.2 px to spare (503.2 px in a 503.4 px column). Scaled Arial is 1.5 px wider on that text,
+so the row still wrapped until Plex arrived, and a system that rounds text widths differently
+could wrap it for good. No fallback can match every line to a fraction of a pixel (the scale
+also ignores Plex's kerning), so the row needed slack.
+
+The review panel compared a smaller gap between the buttons (4 px of slack), a wider text column
+(37 px, but the intro text and the app picture move) and less padding in the hero buttons. It
+chose `.cta .btn { padding: 0 14px; }`: the buttons are 4 px narrower, nothing else moves, and
+the row keeps 8.2 px of slack with Plex and 6.7 px with the fallback. The labels stay: « Programme
+d’installation » is the term the note under the button and the FAQ use. On a phone the buttons
+already take the full width, so nothing changes there.
+
+| Page | Viewport | CLS after the fallback | CLS after the padding |
+| --- | --- | --- | --- |
+| Homepage (French) | laptop 1366 px | 0.0837 | 0.0001 |
+| Homepage (French) | desktop 1920 px | 0.0762 | 0.0000 |
+
+Every page and viewport of the bench is now under 0.001.
 
 ## Tried and dropped
 
