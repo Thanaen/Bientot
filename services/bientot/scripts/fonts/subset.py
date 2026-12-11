@@ -20,6 +20,7 @@ import hashlib
 import io
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -50,6 +51,17 @@ FACES = [
     ("IBM Plex Mono", 400, "IBMPlexMono-Regular.ttf", "mono-400"),
     ("IBM Plex Mono", 500, "IBMPlexMono-Medium.ttf", "mono-500"),
 ]
+# While a page waits for a Sans file, browsers draw its text with the next font of the stack. Arial
+# scaled to Plex's widths and heights stands in, so lines break where they will with Plex and
+# nothing moves when Plex arrives. Arial ships with Windows and macOS; Liberation Sans and Arimo,
+# on Linux, share its metrics. Per Sans weight: the Arial face and its local() names, and the
+# metric-compatible file the scaling is computed from (found with fc-match).
+FALLBACK_FAMILY = "Bientot Sans Fallback"
+FALLBACKS = {
+    400: (["Arial", "ArialMT", "Liberation Sans", "LiberationSans", "Arimo", "Arimo Regular", "Arimo-Regular"], "Liberation Sans:style=Regular"),
+    500: (["Arial", "ArialMT", "Liberation Sans", "LiberationSans", "Arimo", "Arimo Regular", "Arimo-Regular"], "Liberation Sans:style=Regular"),
+    600: (["Arial Bold", "Arial-BoldMT", "Liberation Sans Bold", "LiberationSans-Bold", "Arimo Bold", "Arimo-Bold"], "Liberation Sans:style=Bold"),
+}
 CORE = set(range(0x20, 0x7F)) | {0xA0, 0x2018, 0x2019, 0x201C, 0x201D, 0xAB, 0xBB, 0x2013, 0x2014, 0x2026}
 EXTENDED = set(range(0xA0, 0x100)) | set(range(0x100, 0x180))
 FEATURES = ["kern", "liga"]
@@ -214,6 +226,33 @@ def ranges(codepoints: set) -> str:
     return ", ".join(f"U+{r[0]:X}" if len(r) == 1 else f"U+{r[0]:X}-{r[-1]:X}" for r in out)
 
 
+def advance(font: TTFont, text: str) -> float:
+    """The width of the text in ems, without kerning, over the characters the font draws."""
+    cmap, metrics, em = font.getBestCmap(), font["hmtx"].metrics, font["head"].unitsPerEm
+    return sum(metrics[cmap[ord(c)]][0] for c in text if ord(c) in cmap) / em
+
+
+def fallback_rule(face: tuple, text: str, unicode_range: str) -> str:
+    """The @font-face rule of the Arial face scaled to stand in for a Plex Sans face on this text."""
+    names, pattern = FALLBACKS[face[1]]
+    found = subprocess.run(["fc-match", "-f", "%{file}", pattern], capture_output=True, text=True, check=True).stdout
+    arial, plex = TTFont(found), TTFont(SOURCES / face[2])
+    if arial["head"].unitsPerEm != 2048 or arial["hmtx"].metrics[arial.getBestCmap()[ord("a")]][0] != 1139:
+        raise SystemExit(f"{found} does not have Arial's metrics")
+    text = "".join(c for c in text if c != "\n" and ord(c) in arial.getBestCmap() and ord(c) in plex.getBestCmap())
+    if not text:
+        raise SystemExit(f"{face[3]}: no text to scale the fallback on")
+    scale = advance(plex, text) / advance(arial, text)
+    em = plex["head"].unitsPerEm
+    # Browsers multiply the overrides by size-adjust too, so each is Plex's metric over the scale.
+    ascent, descent, gap = (plex["hhea"].ascent / em / scale, -plex["hhea"].descent / em / scale, plex["hhea"].lineGap / em / scale)
+    src = ", ".join(f'local("{n}")' for n in names)
+    return (
+        f'@font-face {{ font-family: "{FALLBACK_FAMILY}"; font-weight: {face[1]}; src: {src}; size-adjust: {scale:.4%}; '
+        f"ascent-override: {ascent:.4%}; descent-override: {descent:.4%}; line-gap-override: {gap:.4%}; unicode-range: {unicode_range}; }}\n"
+    )
+
+
 def main() -> None:
     report = json.loads(Path(sys.argv[1]).read_text())
     hinting = "--no-hinting" not in sys.argv
@@ -224,6 +263,7 @@ def main() -> None:
         families.setdefault(face[0], set()).update(ord(c) for c in t if c != "\n")
 
     files = {}  # face -> [(path, unicode-range)]
+    covered = {}  # face -> the characters its two files hold
     written = {}  # path -> bytes, written once every file passes its check
     for face in FACES:
         family, weight, source, stem = face
@@ -237,6 +277,7 @@ def main() -> None:
         extended = ((EXTENDED | drawn) & cmap) - core
         features = features_for(TTFont(source), text[face])
         files[face] = []
+        covered[face] = core | extended
         for part, unicodes in (("core", core), ("ext", extended)):
             data = cut(source, unicodes, features, hinting)
             name = f"{stem}-{part}.{hashlib.sha256(data).hexdigest()[:8]}.woff2"
@@ -251,6 +292,7 @@ def main() -> None:
         (OUT / name).write_bytes(data)
 
     rule = re.compile(r'@font-face \{ font-family: "(?P<family>[^"]+)"; font-weight: (?P<weight>\d+);(?P<display> font-display: \w+;)? src: url\("(?P<prefix>[^"]*?)fonts/[^"]+"\) format\("woff2"\);(?: unicode-range: [^;]+;)? \}\n')
+    fallback = re.compile(r'@font-face \{ font-family: "' + FALLBACK_FAMILY + r'";[^\n]*\}\n')
     preload = re.compile(r'<link rel="preload" href="/fonts/[^"]+" as="font" type="font/woff2" crossorigin>\n')
     for template in TEMPLATES:
         path = SERVICE / template
@@ -267,6 +309,10 @@ def main() -> None:
             )
         html = rule.sub(replace, html)
         if TEMPLATES[template][1]:
+            html = fallback.sub("", html)
+            last = list(rule.finditer(html))[-1]
+            rules = "".join(fallback_rule(f, text[f], ranges(covered[f])) for f in FACES if f[0] == "IBM Plex Sans")
+            html = html[: last.end()] + rules + html[last.end() :]
             links = "".join(
                 f'<link rel="preload" href="/fonts/{files[f][0][0]}" as="font" type="font/woff2" crossorigin>\n'
                 for f in FACES

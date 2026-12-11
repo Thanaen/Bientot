@@ -25,3 +25,4 @@ The rules for this work:
 | Frames of the week window | [week-frames.md](week-frames.md) | 2.5 to 3.2 ms of CPU per frame, about 80 % of it GPUI's layout and painting spread over every row, so nothing changed |
 | Opening of the flyout on Linux | [flyout-opening.md](flyout-opening.md) | About 70 ms from the click to the panel, 150 ms the first time; about 80 % of a later opening is GPUI building the shaders and pipelines of each new window, so nothing changed |
 | Plugins: loading and calls | [plugins.md](plugins.md) | Each sample plugin costs 5 to 9 ms of the plugins thread when it loads, then 0.27 to 0.41 ms per `day.refreshed` at most every 30 s, so nothing changed |
+| The bientot.dev site: loading and layout shifts | [site.md](site.md) | While the fonts arrive, the worst page moves 0.138 → 0.084 (CLS, Chromium bench) and no page moves at 375 px; a cold function still costs 1.9 s to the rare first visit after the CDN drops its copy |

@@ -124,7 +124,17 @@ The script renders every page and state with the service's code (`scripts/fonts/
 Chromium which characters each face draws (`scripts/fonts/browse.ts`), then writes the fonts, their
 `@font-face` rules and preloads in `site/index.html`, `site/statistiques.html` and
 `site/og/home.html`, and `src/fonts.ts`. It is not part of the build: run it by hand and commit what
-it writes. It needs bun, python3 and, once per checkout:
+it writes.
+
+Until a Sans file arrives, the pages draw its text with `Bientot Sans Fallback`: Arial (Liberation
+Sans or Arimo on Linux) scaled with `size-adjust` and the metric overrides so that the site's text
+is as wide and as tall as in Plex, so lines break in the same places and nothing moves when Plex
+arrives (`docs/perf/site.md`). The script computes the scale from the text each face draws and
+writes these rules too; it reads Arial's metrics from Liberation Sans, found with `fc-match`.
+`scripts/perf/layout-shift.ts` measures how far the pages move while their fonts load.
+
+The script needs bun, python3, Liberation Sans (`fonts-liberation` on Debian and Ubuntu) and, once
+per checkout:
 
 ```sh
 bun add --no-save playwright && bunx playwright install chromium
