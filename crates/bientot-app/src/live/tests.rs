@@ -1693,12 +1693,23 @@ fn measure_writes_at_rest() {
             .ok()
     }
 
-    fn measure(machine: &Machine, host: &mut LiveHost, scenario: &str) {
+    /// With `sampling`, the activity is sampled every 5 s between refreshes, as in the app,
+    /// and what the samples store is counted too.
+    fn measure(machine: &Machine, host: &mut LiveHost, scenario: &str, sampling: bool) {
         const REFRESHES: u32 = 120;
         host.refresh();
         let changes = machine.connection.total_changes();
         let bytes = written();
-        let elapsed = time_refreshes(machine, host, REFRESHES);
+        let elapsed = if sampling {
+            let started = std::time::Instant::now();
+            for _ in 0..REFRESHES {
+                machine.work(host, SignedDuration::from_secs(30));
+                host.refresh();
+            }
+            started.elapsed() / REFRESHES
+        } else {
+            time_refreshes(machine, host, REFRESHES)
+        };
         let rows = f64::from(u32::try_from(machine.connection.total_changes() - changes).unwrap())
             / f64::from(REFRESHES);
         let bytes = bytes
@@ -1719,18 +1730,24 @@ fn measure_writes_at_rest() {
     println!("| --- | --- | --- | --- |");
     // Saturday 10:00 after the fourth week, whose credit is in the ledger.
     machine.clock.advance(SignedDuration::from_hours(-46));
-    measure(&machine, &mut host, "Saturday, nothing changes");
+    measure(&machine, &mut host, "Saturday, nothing changes", false);
     // The next Monday, two hours into the day: `measure` ran for an hour.
     machine.clock.advance(SignedDuration::from_hours(45));
     machine.work(&mut host, SignedDuration::from_hours(2));
-    measure(&machine, &mut host, "Monday, at work");
+    measure(&machine, &mut host, "Monday, at work", false);
     // Wednesday, two hours into the day, after two days that earned credit.
     machine.work(&mut host, SignedDuration::from_hours(6));
     host.refresh();
     machine.clock.advance(SignedDuration::from_hours(15));
     work_day(&machine, &mut host);
     machine.work(&mut host, SignedDuration::from_hours(2));
-    measure(&machine, &mut host, "Wednesday, at work");
+    measure(&machine, &mut host, "Wednesday, at work", false);
+    measure(
+        &machine,
+        &mut host,
+        "Wednesday, at work, sampled every 5 s",
+        true,
+    );
 }
 
 /// The periodic refresh on a long history, see docs/perf/long-history.md. Run with
@@ -1763,4 +1780,134 @@ fn measure_refresh_on_a_long_history() {
             times[RUNS - 1]
         );
     }
+}
+
+/// Today's latest stored revision and the instant it was calculated at.
+fn stored_today(machine: &Machine) -> (i64, Timestamp) {
+    let today = WorkdayCalendar::new(&machine.zones)
+        .workday(machine.clock.now())
+        .date;
+    let head = DailySummaryRepository::new(&machine.connection)
+        .read_latest(today)
+        .unwrap()
+        .expect("today was stored");
+    (head.revision(), head.snapshot().computed_at())
+}
+
+/// Works `refreshes` periods of 30 s, sampling every 5 s and refreshing at the end of each.
+/// Returns the rows the refreshes changed, leaving out what the samples stored.
+fn work_refreshing(machine: &Machine, host: &mut LiveHost, refreshes: u32) -> u64 {
+    let mut changed = 0;
+    for _ in 0..refreshes {
+        machine.work(host, SignedDuration::from_secs(30));
+        let before = machine.connection.total_changes();
+        host.refresh();
+        changed += machine.connection.total_changes() - before;
+    }
+    changed
+}
+
+#[test]
+fn a_steady_working_stretch_stores_today_once_every_five_minutes() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.poll();
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    host.refresh();
+    let (revision, stored_at) = stored_today(&machine);
+    assert_eq!(stored_at, machine.clock.now());
+
+    assert_eq!(
+        work_refreshing(&machine, &mut host, 9),
+        0,
+        "the refreshes of four and a half minutes of work change no row"
+    );
+    assert_eq!(stored_today(&machine), (revision, stored_at));
+
+    assert!(work_refreshing(&machine, &mut host, 1) > 0);
+    assert_eq!(
+        stored_today(&machine),
+        (revision + 1, machine.clock.now()),
+        "the copy five minutes old is stored again"
+    );
+
+    work_refreshing(&machine, &mut host, 20);
+    assert_eq!(stored_today(&machine).0, revision + 3);
+}
+
+#[test]
+fn a_lock_stores_today_at_the_next_refresh() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.prepare_lifecycle(|| Some(SessionState::Unlocked), std::iter::empty());
+    host.poll();
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    host.refresh();
+    work_refreshing(&machine, &mut host, 2);
+    let (revision, _) = stored_today(&machine);
+
+    host.record_lifecycle(&session(&machine, SessionState::Locked));
+    machine.clock.advance(SignedDuration::from_secs(30));
+    host.refresh();
+
+    assert_eq!(stored_today(&machine), (revision + 1, machine.clock.now()));
+}
+
+#[test]
+fn the_week_shows_today_as_the_last_refresh_calculated_it() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.poll();
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    host.refresh();
+    let (_, stored_at) = stored_today(&machine);
+    work_refreshing(&machine, &mut host, 4);
+    assert_eq!(
+        stored_today(&machine).1,
+        stored_at,
+        "the refreshes kept today in memory"
+    );
+
+    let week = host.week().unwrap();
+    let today = week.days.iter().find(|day| day.is_today).unwrap();
+    let drawn_to = today
+        .segments
+        .iter()
+        .map(|segment| segment.interval.end())
+        .max()
+        .unwrap();
+    assert_eq!(drawn_to, machine.clock.now());
+}
+
+#[test]
+fn quitting_stores_today_that_only_the_last_refresh_knew() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.poll();
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    host.refresh();
+    let (revision, _) = stored_today(&machine);
+    work_refreshing(&machine, &mut host, 3);
+
+    host.shut_down();
+
+    assert_eq!(stored_today(&machine), (revision + 1, machine.clock.now()));
+}
+
+#[test]
+fn a_clock_moved_back_before_today_kept_in_memory_fails_the_refresh() {
+    let machine = Machine::new();
+    let mut host = machine.start();
+    host.poll();
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    host.refresh();
+    work_refreshing(&machine, &mut host, 4);
+    let stored = stored_today(&machine);
+    assert!(!host.refresh_failed());
+
+    machine.clock.advance(SignedDuration::from_secs(-60));
+    host.refresh();
+
+    assert!(host.refresh_failed());
+    assert_eq!(stored_today(&machine), stored);
 }

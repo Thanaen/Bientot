@@ -370,6 +370,7 @@ impl DemoHost {
             &self.connection,
             &accounting,
             &self.settings.recurring_appointments,
+            None,
             &self.environment,
             &self.zones,
             &self.gains,
