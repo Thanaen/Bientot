@@ -74,8 +74,8 @@ Recommended: **(a)**. Blocks: M4 (development bundle), M5.
 Options: (a) **a disk image holding the app**; (b) the `.pkg` installer
 Velopack can build; (c) both; (d) a ZIP.
 Consequence: (b) needs a Developer ID Installer certificate and shows an
-installer wizard; (d) cannot be stapled, so Gatekeeper needs the network
-at first open.
+installer wizard; (d) cannot be stapled itself, only the app inside it
+before zipping, and gives no Applications link to drag to.
 Recommended: **(a)**, signed, notarized and stapled, with an Applications
 link. Blocks: T052, T054, the file names of M7.
 

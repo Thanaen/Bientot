@@ -356,7 +356,7 @@ Mapping to `StartupRegistrationState`
 | `enabled` | `Enabled` |
 | `notRegistered` | `Disabled` |
 | `requiresApproval` | `DisabledByUser`, with `system_page()` opening Login Items |
-| `notFound` | `Unavailable` (not a bundle, as in development) |
+| `notFound` | From a bundle: `Disabled`, so the switch can call `register()`. Forum reports (threads 719862, 721737) say `mainApp` reports `notFound` before the first `register()`; Apple's documentation does not say. Only a binary run outside a bundle, as in development, gives `Unavailable`. T041 observes the status of a fresh install |
 
 A managed state (`EnabledByPolicy`, `DisabledByPolicy`) under an MDM
 profile is A-14. `register()` takes no arguments, so the Windows marker
@@ -389,7 +389,12 @@ uses only the standard library (`std::os::unix::net::UnixListener`,
 `File::try_lock`) and the protocol module beside it is portable. macOS
 limits `sun_path` to 104 bytes, against 108 on Linux; the socket goes in
 the per-user temporary folder (`$TMPDIR`, under `/var/folders`) with the
-same 41-character stem, and a test checks the length (A-15). Plan decision
+same 41-character stem, and a test checks the length (A-15). The lock does
+not: the `dirhelper` cleanup deletes files in `$TMPDIR` that nobody has
+accessed for 3 days, and a login item runs for longer. A deleted lock file
+lets the next launch lock a new file and replace the socket, so two owners
+share one data folder. The lock goes in the data folder's `run/`, and the
+owner binds its socket again when the cleanup deletes it. Plan decision
 D3 moves this code where both backends can use it. The reopen event also
 opens the flyout, for the common Finder case.
 

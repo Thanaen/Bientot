@@ -411,7 +411,9 @@ from Linux, and one that adds a macOS condition in shared code.
   days keep their zone, as on Linux.
 - **Socket path length.** macOS limits a Unix socket path to 104 bytes. The
   single-instance socket goes to the user's temporary folder with a short
-  name (A-15).
+  name (A-15). The lock stays in the data folder, because macOS deletes
+  files in the temporary folder that nobody has accessed for 3 days; the
+  running owner binds its socket again if it is deleted.
 - **No Metal device** (never on a supported Mac; possible in some virtual
   machines): Bientôt says it cannot start and why, never a silent exit.
 - **Reduced motion, increased contrast, reduced transparency** set in
@@ -474,7 +476,8 @@ from Linux, and one that adds a macOS condition in shared code.
   MUST say so.
 - **FR-014**: At each start, past sleep and shutdown MUST be recorded when
   the system lets the user read them, and left unknown otherwise; time is
-  never invented.
+  never invented. A past shutdown is recorded through the boot that
+  follows it, not from a shutdown line of the power log.
 - **FR-015**: The first-start rebuild MUST follow decision D-027 and MUST
   always be a review the user confirms.
 - **FR-016**: Bientôt MUST NOT need administrator rights to run, to count
@@ -669,7 +672,7 @@ on it. `research.md` gives what is known of each.
 | A-12 | The login time of the console session is readable without elevation | T035 |
 | A-13 | GPUI's notification integration delivers a click to the running app, and a click after quit opens the app | T040 |
 | A-14 | `SMAppService.mainApp` registers a Velopack bundle in `/Applications` or `~/Applications`, survives an update that replaces the bundle, reports a managed state, and a sign-in launch can be told from a manual one | T041 |
-| A-15 | The socket and lock of `bientot-linux` work unchanged on macOS within the 104-byte socket path limit | T042 |
+| A-15 | The socket and lock of `bientot-linux` work on macOS within the 104-byte socket path limit, with the lock in the data folder and the socket in `$TMPDIR` | T042 |
 | A-16 | `vpk pack` 1.2.161 for `osx-arm64` bundles the cargo executable, signs it with the hardened runtime and our entitlements, notarizes and staples it, and `UpdateMac` updates it in place | T050, T060 |
 | A-17 | The `aarch64-apple-darwin` release executable stays under 20 MB with the current release profile | T013 |
 | A-18 | VoiceOver reads the flyout, the settings and the week through GPUI's AccessKit adapter with the names Narrator reads | T026 |

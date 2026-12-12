@@ -62,8 +62,8 @@ strings, beside the Windows and Linux ones:
 
 | Origin | Written by | Rows |
 | --- | --- | --- |
-| `macos-power-history` | Power log reader | Sleep, wake, shutdown and boot boundaries |
-| `macos-boot-time` | Fallback without a readable power log | The current boot boundary |
+| `macos-power-history` | Power log reader | Sleep, wake and boot boundaries. No shutdown row is read: a boot after a sleep with no wake pairs as an unexpected restart, as on Windows (`contracts/macos-backends.md`). The boot boundary comes from `sysctl kern.boottime` |
+| `macos-boot-time` | Fallback without a readable power log | The same boot boundary from `sysctl kern.boottime`, alone, with `misses_sleep() = true` |
 | `macos-session-history` | First-start recovery | The login, and the « Avant Bientôt » review |
 
 Live lifecycle transitions and activity spans carry no platform mark. A
@@ -83,7 +83,8 @@ key names, resolved through the CLDR table.
 | --- | --- | --- |
 | The Login Items registration of the bundle | `SMAppService.mainApp`, when the user turns on start at sign-in | Turning the switch off, or deleting the app |
 | The notification permission | macOS, at the first request | The user, in System Settings › Notifications |
-| `$TMPDIR/bientot/<stem>.sock`, `.lock` (stem: the instance key's first 41 characters) | Single instance | The socket at exit, or by the next owner after a crash; macOS clears `$TMPDIR` periodically |
+| `<data folder>/run/<stem>.lock` (stem: the instance key's first 41 characters) | Single instance | Never; the lock is released when the owner exits. It lives in the data folder because macOS deletes files in `$TMPDIR` that nobody has accessed for 3 days, which would let a second owner take a new lock |
+| `$TMPDIR/bientot/<stem>.sock` | Single instance | The owner at exit, or the next owner after a crash. If macOS deletes it under a running owner, the owner binds it again (`contracts/macos-backends.md`) |
 | `~/Library/Caches/velopack/<packId>/packages/` | Velopack, when an update downloads | Velopack after it applies the update |
 | The menu bar position (AppKit's saved position of the status item, under the autosave name) | AppKit, when the user Command-drags the item | AppKit |
 

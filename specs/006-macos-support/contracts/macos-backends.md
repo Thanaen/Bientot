@@ -86,7 +86,7 @@ Backend name: `nsworkspace`, in `Backends::lifecycle`.
 | `.enabled` | `Enabled` |
 | `.notRegistered` | `Disabled` |
 | `.requiresApproval` | `DisabledByUser` |
-| `.notFound` | `Unavailable` |
+| `.notFound` | `Disabled` when running from a bundle (the state before the first `register()`, to confirm in T041); `Unavailable` only for a binary run outside a bundle |
 
 | Call | Effect |
 | --- | --- |
@@ -110,8 +110,10 @@ The protocol of spec 005 (one byte each way on a stream socket, an
 
 | Item | Value |
 | --- | --- |
-| Folder | `$TMPDIR/bientot`, mode 0700; `<data folder>/run` when `$TMPDIR` is unset |
-| Names | `<stem>.lock`, `<stem>.sock`, stem the instance key's first 41 characters |
+| Lock | `<data folder>/run/<stem>.lock`, folder mode 0700. Never in `$TMPDIR`: macOS deletes files there that nobody has accessed for 3 days, and a deleted lock lets the next launch take a new one beside a running owner |
+| Socket | `$TMPDIR/bientot/<stem>.sock`, folder mode 0700; `<data folder>/run` when `$TMPDIR` is unset |
+| Stem | The instance key's first 41 characters |
+| Lost socket | The owner checks at each refresh that its socket file still exists and binds it again when it does not. A second launch that cannot take the lock and cannot connect retries for 2 s, then exits without starting a second owner |
 | Path limit | 103 bytes plus the terminating zero (`sun_path` is 104 bytes on macOS). A longer path falls back to the data folder's `run/`, then to a stem cut to fit; a test covers each (A-15) |
 | Reopen | GPUI's `on_reopen` (the Finder reopening the running app) opens the flyout too |
 

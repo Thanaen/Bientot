@@ -265,8 +265,12 @@ only the standard library. They move to
 `crates/bientot-app/src/platform/unix_instance.rs`, inside the composition
 root where platform conditions are allowed, with their tests; `linux.rs`
 and `macos.rs` include it; `bientot-linux` loses the module in the same
-pull request. The runtime folder becomes a parameter: `$XDG_RUNTIME_DIR`
-on Linux, `$TMPDIR` on macOS, the data folder's `run/` otherwise.
+pull request. The lock folder and the socket folder become two parameters. Linux keeps
+both in `$XDG_RUNTIME_DIR`, as today. macOS puts the lock in the data
+folder's `run/`, because macOS deletes files in `$TMPDIR` that nobody has
+accessed for 3 days, and the socket in `$TMPDIR` for its short path; the
+owner binds its socket again if it disappears. The data folder's `run/` is
+the fallback for both.
 Rejected: `bientot-macos` depending on `bientot-linux` (shared code would
 name Linux, the reason spec 005 created `bientot-platform`); a copy.
 
