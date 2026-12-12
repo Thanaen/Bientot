@@ -7,6 +7,7 @@
 //! whose fingerprint matches its stored head keeps that revision, so repeated refreshes append
 //! nothing.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use bientot_domain::credit::{
@@ -21,8 +22,8 @@ use bientot_store::credit::{
     WeeklyCreditError, WeeklyCreditRepository, WeeklyCreditState, WeeklyRevisionVector,
 };
 use bientot_store::history;
-use jiff::Timestamp;
 use jiff::civil::{Date, Weekday};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::accounting::{
     AccountingError, ActivityReadDisposition, CalculationContext, WorkdayAccounting,
@@ -229,16 +230,51 @@ impl WeekPlan {
     }
 }
 
+/// The running day as a recalculation found it while its stored copy was recent and only time
+/// had passed since: that recalculation kept it here instead of storing it, see
+/// [`WeeklyRecalculation::checkpointing`].
+#[derive(Debug, Default)]
+pub struct RunningDay {
+    unstored: RefCell<Option<DailySummaryRevision>>,
+}
+
+impl RunningDay {
+    /// How old the stored copy of the running day may grow before a recalculation stores it
+    /// again although only time passed.
+    pub const CHECKPOINT: SignedDuration = SignedDuration::from_mins(5);
+
+    /// The running day newer than its stored copy, if the last recalculation kept one.
+    pub fn unstored(&self) -> Option<DailySummaryRevision> {
+        self.unstored.borrow().clone()
+    }
+}
+
 /// Recalculates weeks through `accounting` and commits them to `store`. Calls are expected one at
 /// a time; a concurrent writer is detected by the store's revision check and retried.
 pub struct WeeklyRecalculation<'a> {
     accounting: &'a WorkdayAccounting<'a>,
     store: &'a dyn WeeklyCreditStore,
+    running_day: Option<&'a RunningDay>,
 }
 
 impl<'a> WeeklyRecalculation<'a> {
     pub fn new(accounting: &'a WorkdayAccounting<'a>, store: &'a dyn WeeklyCreditStore) -> Self {
-        Self { accounting, store }
+        Self {
+            accounting,
+            store,
+            running_day: None,
+        }
+    }
+
+    /// Stores the running day only when more than time has passed since its stored copy, or
+    /// once that copy is [`RunningDay::CHECKPOINT`] old. Otherwise the week is not committed and
+    /// the running day is kept in `running_day`, so that a periodic refresh writes nothing while
+    /// the day only grows.
+    pub fn checkpointing(self, running_day: &'a RunningDay) -> Self {
+        Self {
+            running_day: Some(running_day),
+            ..self
+        }
     }
 
     /// Closes the past weeks still owed their expiry, then commits the current week and returns
@@ -333,6 +369,15 @@ impl<'a> WeeklyRecalculation<'a> {
         let context = self.resolve_context(plan, &state, captured)?;
         let workday_dates = plan.workday_dates();
         validate_clock_has_not_moved_backward(&state, &workday_dates, context.observed_at)?;
+        // The running day kept in memory is material too: the clock may not go back before it.
+        if matches!(plan, WeekPlan::CurrentObservedPrefix { .. })
+            && let Some(kept) = self.running_day.and_then(RunningDay::unstored)
+            && kept.snapshot().computed_at() > context.observed_at
+        {
+            return Err(WeeklyError::ClockRollbackPrecedesMaterial(
+                kept.workday_date(),
+            ));
+        }
 
         let persisted: HashMap<Date, &DailySummaryRevision> = state
             .latest_revisions()
@@ -457,6 +502,30 @@ impl<'a> WeeklyRecalculation<'a> {
             );
         }
 
+        let checkpointing = match plan {
+            WeekPlan::CurrentObservedPrefix { .. } => self.running_day,
+            WeekPlan::HistoricalClosure { .. } => None,
+        };
+        let running_day = match plan {
+            WeekPlan::CurrentObservedPrefix { today, .. } => checkpointing.zip(
+                workday_dates
+                    .iter()
+                    .zip(&finished)
+                    .any(|(&date, &is_finished)| date == today && !is_finished)
+                    .then_some(today),
+            ),
+            WeekPlan::HistoricalClosure { .. } => None,
+        };
+        if let Some((kept, today)) = running_day
+            && let [candidate] = revisions_to_append.as_slice()
+            && candidate.workday_date() == today
+            && let Some(head) = persisted.get(&today)
+            && only_time_passed(head.snapshot(), candidate.snapshot(), context.observed_at)
+        {
+            kept.unstored.replace(Some(candidate.clone()));
+            return Ok(current_summary);
+        }
+
         let ledger = build_ledger(
             &credit_results,
             &selected_revisions,
@@ -467,6 +536,9 @@ impl<'a> WeeklyRecalculation<'a> {
         .map_err(WeeklyError::Ledger)?;
         self.store
             .commit(monday, &revision_vector, &revisions_to_append, &ledger)?;
+        if let Some(kept) = checkpointing {
+            kept.unstored.replace(None);
+        }
         Ok(current_summary)
     }
 
@@ -546,6 +618,56 @@ fn has_equal_durable_material(left: &DailySummarySnapshot, right: &DailySummaryS
         && left.source_quality() == right.source_quality()
         && left.has_pending_review() == right.has_pending_review()
         && left.breakdown() == right.breakdown()
+}
+
+/// True when `candidate` is the running day `head` stored less than [`RunningDay::CHECKPOINT`]
+/// before `now`, and differs from it only by time passing: the same segments, of which only the
+/// last timed one may end later, the same corrections, reviews, target, indicator and source
+/// quality. The totals, the credit and the projected departure follow from those and the clock.
+fn only_time_passed(
+    head: &DailySummarySnapshot,
+    candidate: &DailySummarySnapshot,
+    now: Timestamp,
+) -> bool {
+    let age = now.duration_since(head.computed_at());
+    let recent = !age.is_negative() && age < RunningDay::CHECKPOINT;
+    let head_entries = head.breakdown().entries();
+    let candidate_entries = candidate.breakdown().entries();
+    let last_timed = head_entries
+        .iter()
+        .rposition(|entry| entry.interval().is_some());
+    let mut changed = head_entries
+        .iter()
+        .zip(candidate_entries)
+        .enumerate()
+        .filter(|(_, (stored, current))| stored != current);
+    let grown = match (changed.next(), changed.next()) {
+        (None, _) => true,
+        (Some((index, (stored, current))), None) => {
+            Some(index) == last_timed
+                && stored.disposition() == current.disposition()
+                && stored.label() == current.label()
+                && stored.adjustment_id() == current.adjustment_id()
+                && stored.review_id() == current.review_id()
+                && stored
+                    .interval()
+                    .zip(current.interval())
+                    .is_some_and(|(stored, current)| {
+                        stored.start() == current.start() && stored.end() < current.end()
+                    })
+        }
+        (Some(_), Some(_)) => false,
+    };
+    recent
+        && grown
+        && head_entries.len() == candidate_entries.len()
+        && head.workday() == candidate.workday()
+        && head.nominal_target() == candidate.nominal_target()
+        && head.effective_target() == candidate.effective_target()
+        && head.debt_pending() == candidate.debt_pending()
+        && head.indicator_state() == candidate.indicator_state()
+        && head.source_quality() == candidate.source_quality()
+        && head.has_pending_review() == candidate.has_pending_review()
 }
 
 fn window_end(calculation: &WorkdayCalculation) -> Timestamp {

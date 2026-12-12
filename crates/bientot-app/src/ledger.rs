@@ -24,7 +24,7 @@ use bientot_domain::configuration::{
     AppointmentProposal, ObservedDay, RecurringAppointment, Settings,
 };
 use bientot_domain::history::DailySummaryDisposition;
-use bientot_domain::history::{CurrentWeek, DailySummarySnapshot};
+use bientot_domain::history::{CurrentWeek, DailySummaryRevision, DailySummarySnapshot};
 use bientot_domain::intervals::UtcInterval;
 use bientot_domain::time::{Clock, LocalWorkday, TimeZoneProvider};
 use bientot_store::adjustments::{ManualAdjustmentError, ManualAdjustmentRepository};
@@ -77,19 +77,20 @@ impl<Day: Clone + PartialEq> GainsCache<Day> {
     }
 }
 
-/// The current week as the ledger stores it, placed on its timeline, with the locks it awaits
-/// an answer for as `accounting` resolves them, what it offers on each correction and the
-/// planned hours of `appointments`.
+/// The current week as the ledger stores it, with `running_day` in place of the stored copy it
+/// is newer than, placed on its timeline, with the locks it awaits an answer for as `accounting`
+/// resolves them, what it offers on each correction and the planned hours of `appointments`.
 pub fn read_week(
     connection: &Connection,
     accounting: &WorkdayAccounting,
     appointments: &[RecurringAppointment],
+    running_day: Option<&DailySummaryRevision>,
     clock: &dyn Clock,
     zones: &dyn TimeZoneProvider,
     cache: &GainsCache,
 ) -> anyhow::Result<WeekTimeline> {
     let week = HistoryService::new(DailySummaryRepository::new(connection), clock, zones)
-        .current_week()?;
+        .current_week_with(running_day)?;
     let reviews = pending_locks(&week, connection, accounting, clock, cache);
     let (offers, confirmed): (HashMap<_, _>, Vec<_>) = offers(connection, &week);
     Ok(WeekTimeline::project(

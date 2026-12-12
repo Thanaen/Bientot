@@ -22,7 +22,7 @@ use bientot_core::reviews::{
 use bientot_core::routing::{self, ActivitySourceRouter, ActivitySourceSwitch, SwitchError};
 use bientot_core::sources::{ActivityReadResult, ActivitySource};
 use bientot_core::tracking::TrackingControl;
-use bientot_core::weekly::{WeeklyRecalculation, WorkdayRefreshState};
+use bientot_core::weekly::{RunningDay, WeeklyRecalculation, WorkdayRefreshState};
 use bientot_domain::accounting::{AdjustmentId, OperationKey, SessionState, TrackingState};
 use bientot_domain::adjustments::ManualAdjustment;
 use bientot_domain::configuration::{AppointmentProposal, Settings};
@@ -231,6 +231,16 @@ pub struct LiveHost<'a> {
     /// The earlier days of the week read for automatic counts, by the stored summary they had.
     scanned_days: HashMap<Date, String>,
     gains: ledger::GainsCache,
+    /// Today as the last refresh calculated it, when only time passed since it was stored.
+    running_day: RunningDay,
+}
+
+/// Whether a recalculation may keep today in memory while only time passes, see
+/// [`WeeklyRecalculation::checkpointing`].
+#[derive(Clone, Copy)]
+enum Checkpoint {
+    On,
+    Off,
 }
 
 /// What a catch-up compares to tell whether the day shown changed.
@@ -344,6 +354,7 @@ impl<'a> LiveHost<'a> {
             failed_counts: HashSet::new(),
             scanned_days: HashMap::new(),
             gains: ledger::GainsCache::default(),
+            running_day: RunningDay::default(),
         };
         host.tracking = host.with_tracking(|tracking| tracking.reconcile_current_state())?;
         host.restore_app_state();
@@ -663,10 +674,14 @@ impl<'a> LiveHost<'a> {
         }
     }
 
-    /// Stores the settled boundary of the open activity span before the app quits.
+    /// Stores the settled boundary of the open activity span before the app quits, then today
+    /// if the last refresh only kept it in memory.
     pub fn shut_down(&mut self) {
         if let Err(error) = self.built_in.end_observation() {
             log_failure(&mut self.logger, "activity_sampling.failed", &error);
+        }
+        if self.running_day.unstored().is_some() {
+            self.recalculate_once("shutdown_refresh.failed", false, Checkpoint::Off);
         }
     }
 
@@ -740,9 +755,9 @@ impl<'a> LiveHost<'a> {
     /// Recalculates the week and publishes today, then again once the absences of automatic
     /// appointments are counted. `failed` carries a failure of the step before.
     fn recalculate(&mut self, failure_event: &str, failed: bool) {
-        self.recalculate_once(failure_event, failed);
+        self.recalculate_once(failure_event, failed, Checkpoint::On);
         if !self.refresh_failed && self.count_automatically() {
-            self.recalculate_once(failure_event, false);
+            self.recalculate_once(failure_event, false, Checkpoint::On);
         }
     }
 
@@ -855,7 +870,7 @@ impl<'a> LiveHost<'a> {
         counts
     }
 
-    fn recalculate_once(&mut self, failure_event: &str, mut failed: bool) {
+    fn recalculate_once(&mut self, failure_event: &str, mut failed: bool, checkpoint: Checkpoint) {
         self.recalculated_on = Some(self.today());
         let settings = self.settings.clone();
         let read_settings = move || settings.clone();
@@ -874,6 +889,10 @@ impl<'a> LiveHost<'a> {
         );
         let store = WeeklyCreditRepository::new(self.connection);
         let weekly = WeeklyRecalculation::new(&accounting, &store);
+        let weekly = match checkpoint {
+            Checkpoint::On => weekly.checkpointing(&self.running_day),
+            Checkpoint::Off => weekly,
+        };
         // A source failure publishes the previous summary without storing the week again.
         self.recalculated = match self
             .coordinator
@@ -1102,13 +1121,15 @@ impl<'a> LiveHost<'a> {
         ))
     }
 
-    /// The current week as the last refresh stored it.
+    /// The current week as the last refresh calculated it.
     pub fn week(&self) -> anyhow::Result<WeekTimeline> {
+        let running_day = self.running_day.unstored();
         self.with_accounting(|accounting| {
             ledger::read_week(
                 self.connection,
                 accounting,
                 &self.settings.recurring_appointments,
+                running_day.as_ref(),
                 self.clock,
                 self.zones,
                 &self.gains,

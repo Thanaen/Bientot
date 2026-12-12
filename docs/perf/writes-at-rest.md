@@ -77,9 +77,93 @@ Both fail without the change.
   Wednesday it cut the rows changed from 10 to 4.1 per refresh, but the bytes written stayed at
   35.4 KB: SQLite writes whole pages, and the same pages were touched. No gain, so not kept.
 
+## Working days (#343)
+
+On a working day the refresh still stored a new revision of today, and the week's ledger with
+it, every 30 seconds. Today's summary is calculated up to the current instant, so its fingerprint
+changes on every refresh, even when the only thing that happened is time passing.
+
+### The change
+
+The periodic refresh now runs the weekly recalculation in checkpointing mode
+(`WeeklyRecalculation::checkpointing` in `crates/bientot-core/src/weekly.rs`). It skips the
+commit when all of these hold:
+
+- the only revision to append is today's, and today is still running;
+- the stored copy of today is less than 5 minutes old (`RunningDay::CHECKPOINT`);
+- today differs from that copy only by time passing (`only_time_passed`): the same segments,
+  of which only the last timed one may end later, with the same start, kind and label; the same
+  corrections, reviews, target, indicator, source quality and debt flag.
+
+The totals, the credit and the projected departure follow from those and the clock, so they are
+left out of the comparison. When the commit is skipped, nothing is written: the stored day and
+its ledger stay the pair the last commit wrote, and the new calculation is kept in memory
+(`RunningDay`). Anything else stores at once: a new segment (a lock, an idle stretch, a pause),
+a correction, a review, the target reached.
+
+Three places use the copy in memory:
+
+- The week window shows today from it (`HistoryService::current_week_with`), so the week is as
+  fresh as the flyout.
+- Quitting the app stores it (`LiveHost::shut_down`).
+- The next commit replaces it.
+
+What it costs:
+
+- If the app is killed or the computer loses power, the stored copy of today can be up to 5
+  minutes old instead of 30 seconds. Quitting, logging off and shutting down store it. The
+  activity itself is stored separately by the sampler, so a later refresh of that week
+  recalculates the day from it. A week that is not refreshed again (the app next starts in a
+  later week, and the week owes no credit expiry) keeps the shorter day, and so does a data
+  export taken in the meantime, which copies the database as it is.
+- A settings change that moves only what the comparison leaves out (lunch, preferred departure,
+  a credit cap that changes only today's credit) reaches the stored copy up to 5 minutes later.
+  The flyout and the week show it at once.
+- The running day in memory counts as stored material for the clock check: a clock moved back
+  before it fails the refresh, as a clock moved back before a stored day already did.
+
+### Results
+
+Same bench, same machine, release build. The last row samples the activity every 5 seconds
+between refreshes, as the app does, and counts what the samples store too.
+
+| Situation | Rows changed per 30 s, before → after | Bytes written per 30 s, before → after |
+| --- | --- | --- |
+| Monday, at work | 2 → 0.2 | 8,480 → 1,064 |
+| Wednesday, at work | 10 → 1.0 | 35,532 → 3,502 |
+| Wednesday, at work, sampled every 5 s | 10.5 → 1.5 | 23,275 → 4,326 |
+
+The refresh itself writes about 10 times less on a working day: one commit every 5 minutes
+instead of every 30 seconds. With the sampler counted, the app writes 5.4 times less, about
+0.5 MB an hour instead of 2.8 MB. The time per refresh also drops (Wednesday, 0.9 → 0.6 ms),
+because most refreshes no longer write.
+
+The sampled row writes fewer bytes before the change than the unsampled one, with more rows.
+The likely cause, not verified, is that its summary rows are smaller: sampled activity makes one
+active segment, where an hour without samples gives a longer breakdown. Compare each row with
+itself.
+
+### What guards it
+
+In `crates/bientot-app/src/live/tests.rs`:
+
+- `a_steady_working_stretch_stores_today_once_every_five_minutes`: nine refreshes of steady
+  work change no row and keep the stored revision; the tenth stores today again, and 10 minutes
+  store it twice.
+- `a_lock_stores_today_at_the_next_refresh`: a change other than time is stored at once.
+- `the_week_shows_today_as_the_last_refresh_calculated_it`: after refreshes kept in memory, the
+  week draws today up to now.
+- `quitting_stores_today_that_only_the_last_refresh_knew`: quitting stores the copy in memory.
+- `a_clock_moved_back_before_today_kept_in_memory_fails_the_refresh`: the clock check still
+  sees the copy in memory.
+
+The first, third, fourth and fifth fail without the change. The week test also fails without the
+overlay alone.
+
 ## Next lead
 
-On a working day, each refresh stores a new revision of today's summary, about 8 to 35 KB every
-30 seconds. The week window reads the week as the last refresh stored it, so storing today less
-often would make that window show an older today. Changing it needs the week window to show
-today from the calculation in memory first. That is a design change, left for a later pass.
+The sampler now writes about as much as the refresh on a working day: it stores the settled
+boundary of the open activity span about once a minute (0.5 rows per 30 s in the sampled row).
+Storing it less often while the span stays open, the way the refresh now does, would halve the
+remaining writes. The checkpoints that copy the log into the database file are not counted
+here.
