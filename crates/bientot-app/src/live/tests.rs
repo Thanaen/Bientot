@@ -1693,22 +1693,33 @@ fn measure_writes_at_rest() {
             .ok()
     }
 
-    /// With `sampling`, the activity is sampled every 5 s between refreshes, as in the app,
-    /// and what the samples store is counted too.
-    fn measure(machine: &Machine, host: &mut LiveHost, scenario: &str, sampling: bool) {
+    /// What runs every 30 s during a measurement.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Load {
+        /// The refresh alone, with no activity sampled in between.
+        Refresh,
+        /// The activity sampled every 5 s, as in the app, then the refresh.
+        SampledRefresh,
+        /// The samples alone, to tell what the sampler stores from what the refresh stores.
+        Samples,
+    }
+
+    fn measure(machine: &Machine, host: &mut LiveHost, scenario: &str, load: Load) {
         const REFRESHES: u32 = 120;
         host.refresh();
         let changes = machine.connection.total_changes();
         let bytes = written();
-        let elapsed = if sampling {
+        let elapsed = if load == Load::Refresh {
+            time_refreshes(machine, host, REFRESHES)
+        } else {
             let started = std::time::Instant::now();
             for _ in 0..REFRESHES {
                 machine.work(host, SignedDuration::from_secs(30));
-                host.refresh();
+                if load == Load::SampledRefresh {
+                    host.refresh();
+                }
             }
             started.elapsed() / REFRESHES
-        } else {
-            time_refreshes(machine, host, REFRESHES)
         };
         let rows = f64::from(u32::try_from(machine.connection.total_changes() - changes).unwrap())
             / f64::from(REFRESHES);
@@ -1717,7 +1728,7 @@ fn measure_writes_at_rest() {
             .map_or("n/a".to_owned(), |(before, after)| {
                 ((after - before) / u64::from(REFRESHES)).to_string()
             });
-        println!("| {scenario} | {rows:.1} | {bytes} | {elapsed:.2?} |");
+        println!("| {scenario} | {rows:.2} | {bytes} | {elapsed:.2?} |");
     }
 
     let machine = Machine::new();
@@ -1730,23 +1741,34 @@ fn measure_writes_at_rest() {
     println!("| --- | --- | --- | --- |");
     // Saturday 10:00 after the fourth week, whose credit is in the ledger.
     machine.clock.advance(SignedDuration::from_hours(-46));
-    measure(&machine, &mut host, "Saturday, nothing changes", false);
+    measure(
+        &machine,
+        &mut host,
+        "Saturday, nothing changes",
+        Load::Refresh,
+    );
     // The next Monday, two hours into the day: `measure` ran for an hour.
     machine.clock.advance(SignedDuration::from_hours(45));
     machine.work(&mut host, SignedDuration::from_hours(2));
-    measure(&machine, &mut host, "Monday, at work", false);
+    measure(&machine, &mut host, "Monday, at work", Load::Refresh);
     // Wednesday, two hours into the day, after two days that earned credit.
     machine.work(&mut host, SignedDuration::from_hours(6));
     host.refresh();
     machine.clock.advance(SignedDuration::from_hours(15));
     work_day(&machine, &mut host);
     machine.work(&mut host, SignedDuration::from_hours(2));
-    measure(&machine, &mut host, "Wednesday, at work", false);
+    measure(&machine, &mut host, "Wednesday, at work", Load::Refresh);
     measure(
         &machine,
         &mut host,
         "Wednesday, at work, sampled every 5 s",
-        true,
+        Load::SampledRefresh,
+    );
+    measure(
+        &machine,
+        &mut host,
+        "Wednesday, at work, the samples alone",
+        Load::Samples,
     );
 }
 
