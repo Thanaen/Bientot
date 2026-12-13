@@ -160,10 +160,39 @@ In `crates/bientot-app/src/live/tests.rs`:
 The first, third, fourth and fifth fail without the change. The week test also fails without the
 overlay alone.
 
+## The sampler's writes (2026-12-13)
+
+The sampler checks the activity every 5 seconds and stores the settled end of the open activity
+span about once a minute. The bench now has a fifth row that samples for an hour without any
+refresh, to tell what the sampler stores from what the refresh stores. Three runs, identical
+counts:
+
+| Situation | Rows changed per 30 s | Bytes written per 30 s |
+| --- | --- | --- |
+| Wednesday, at work, sampled every 5 s | 1.51 | 4,326 |
+| Wednesday, at work, the samples alone | 0.46 | 1,888 |
+
+Each stored sample is one small update, and SQLite writes a whole 4 KB page to its log for it,
+so the sampler costs about 1.9 KB every 30 seconds: under half of what the app writes on a
+working day.
+
+What limits it is the page, not the row: a smaller row would write the same page. The only lever
+is to store the span less often. Storing it every 5 minutes, like the refresh, would cut the
+sampler's writes by 5 and the total by about 35 % (4.3 → 2.8 KB every 30 s).
+
+The code stays as it is:
+
+- The gain is far from an order of magnitude for the whole app.
+- The activity spans are the evidence everything else is calculated from. The refresh can skip a
+  commit because a later refresh calculates the day again from the spans; nothing can rebuild a
+  span that was never stored. If the app is killed or the computer loses power, up to a minute
+  of activity is lost today. Storing every 5 minutes would make that up to 5 minutes, lost for
+  good.
+
 ## Next lead
 
-The sampler now writes about as much as the refresh on a working day: it stores the settled
-boundary of the open activity span about once a minute (0.5 rows per 30 s in the sampled row).
-Storing it less often while the span stays open, the way the refresh now does, would halve the
-remaining writes. The checkpoints that copy the log into the database file are not counted
-here.
+On a working day the app now writes about 0.5 MB an hour, in two equal parts: the sampler's
+page a minute, and the refresh's commit every 5 minutes. A commit rewrites today's revision and
+the four ledger rows of the week, because each ledger row names the revisions it was calculated
+from. Neither part can shrink by an order of magnitude without storing less often, and so losing
+more on a crash. Writes at rest are done until another area changes what is stored.
