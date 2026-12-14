@@ -18,6 +18,12 @@ updates:
     commit-message:
       prefix: build(app)
     ignore:
+      # windows and windows-sys follow the versions gpui-pre builds: a second copy would ship twice
+      # in the binary, and a second windows_core breaks `#[implement]`.
+      - dependency-name: windows
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: windows-sys
+        update-types: [version-update:semver-major, version-update:semver-minor]
       # windows-core moves with the windows crate: two windows_core versions break the Windows build.
       - dependency-name: windows-core
         update-types: [version-update:semver-major, version-update:semver-minor]
