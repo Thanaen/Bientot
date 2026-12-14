@@ -76,9 +76,48 @@ once; with the queries one after the other, the first never ends and the read fa
 deadline. The test fails this way when the queries run one after the other. Other tests cover the
 output, the first line of an error, the kill at the deadline and a missing `journalctl`.
 
+## The main thread's work (2026-12-14)
+
+The second pass looked for what weighs in the main thread's own work. callgrind (valgrind 3.22)
+crashes on this executable and `perf` cannot be installed here, so it traced the main thread's
+system calls with `strace -T` on a release build with line tables, then timed the suspects on
+their own. Under `strace` the icon is ready after about 340 ms instead of about 55, so only the
+shares of the trace count, not its times.
+
+| Phase, in order | Share of the trace | What it does |
+| --- | --- | --- |
+| Start to the database ready | about 40 % | lock file, a scan of the zoneinfo folders, X11 connection, creation of the database with 17 `fsync` |
+| System fonts | about 50 % | the fontconfig files, then each font file opened and mapped (`fontdb`) |
+| Database ready to the icon | about 10 % | X11 round trips, the tray, the log file |
+
+The trace inflates phases made of many short calls, and the fonts are one: about 1,700 calls.
+Timed on their own, without `strace`:
+
+| Measure | Value |
+| --- | --- |
+| `cosmic_text::FontSystem::new()` alone, 149 faces, warm cache | 3.7 to 5.1 ms |
+| Startup with all system fonts (228 fontconfig entries, 142 MB) | median 56.2 ms (43.5 to 72.2) |
+| Startup with an empty font folder (`FONTCONFIG_FILE`) | median 45.6 ms (43.8 to 56.7) |
+| `pwrite64` and `fsync` while creating the database, under `strace` | 5.1 ms and 6.7 ms |
+
+The last two startup rows come from one session of 15 runs each, alternated. Their fastest runs
+are the same, so the 10 ms between the medians is at most what the fonts cost; the font system
+alone takes 4 to 5 ms.
+
+None of these is a lever for ×10, or even for 20 %:
+
+- The system fonts are loaded by gpui's Linux platform (`CosmicTextSystem::new`) before the app
+  gets control. The app needs them for the characters its own IBM Plex fonts lack. Loading them
+  later would mean patching gpui, for at most 5 to 10 ms.
+- The database is created once, at the first start. The bench starts on a new data folder each
+  time, so it pays this every run; a start at sign-in opens an existing database.
+- The other phases are spread over many short steps, none above about 2.5 ms in the trace.
+
+So startup stays as it is: about 45 to 55 ms to the icon, half of it in gpui's own setup.
+
 ## Next lead
 
-What is left is mostly the main thread's own work, 22 to 33 ms of CPU: opening the database,
-computing the day and creating the tray icon. Finding what weighs in it needs a profiler with
-symbols, which this container lacks. Windows reads its own event log through other code and was
-not measured.
+The time to the icon is spread over gpui's setup, the fonts, the database and X11, and no step
+weighs more than about 10 ms. A further gain would come from gpui loading the system fonts in the
+background, an upstream change. The flyout's first opening, about 200 ms, is the larger cost and
+a separate pass. Windows reads its own event log through other code and was not measured.
