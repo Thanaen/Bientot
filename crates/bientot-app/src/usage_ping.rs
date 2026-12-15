@@ -129,7 +129,7 @@ mod sending {
                         }
                     });
                 }
-                cx.background_executor().timer(CHECK_INTERVAL).await;
+                crate::timer::after(cx.background_executor(), CHECK_INTERVAL).await;
             }
         })
         .detach();

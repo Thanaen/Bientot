@@ -29,6 +29,7 @@ pub mod strings;
 pub mod text_input;
 pub mod theme;
 pub mod time_text;
+pub mod timer;
 pub mod transfer;
 pub mod tray_art;
 pub mod tray_model;

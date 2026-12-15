@@ -331,7 +331,7 @@ where
                 Ok(None) => {}
                 Err(error) => cx.update(|cx| log_check_failure(&error, cx)),
             }
-            cx.background_executor().timer(RECHECK_INTERVAL).await;
+            crate::timer::after(cx.background_executor(), RECHECK_INTERVAL).await;
         }
     })
     .detach();
