@@ -2,9 +2,10 @@
 
 Bientôt spends most of its life closed in the notification area. Each time one of its threads
 wakes up, the processor leaves its low-power state for a moment, which costs battery on a laptop
-even when the work itself is tiny. Two passes counted those wake-ups with the flyout closed. The
+even when the work itself is tiny. Three passes counted those wake-ups with the flyout closed. The
 first found a thread that woke up twice a second for nothing and removed it. The second made the
-thread that reads the idle time wake up once per sample of the app instead of every second.
+thread that reads the idle time wake up once per sample of the app instead of every second. The
+third stopped each tick of the app's timers from going through a worker thread.
 
 ## How to measure
 
@@ -92,17 +93,51 @@ test (`the_watch_reads_the_backend_once_per_sample_of_the_app_just_before_it`). 
 that type in the session and look for the activity in the ledger pass under X11 and Sway. Windows
 reads `GetLastInputInfo` on the UI thread and has no such thread.
 
+## Third pass: timers without a worker thread
+
+Main at 91f9241, built-in source chosen, three runs of 60 seconds: 1.70 wake-ups per second (1.70
+to 1.85). Nearly all of it followed the 5-second sample, which woke about eight threads each time:
+`Timer` twice, one of the `Worker` threads twice, the main thread, and `bientot-idle` twice.
+
+`BackgroundExecutor::timer` does not hand back the timer itself. It spawns a background task that
+awaits it. So a tick runs like this. The worker that first polls the task registers the timer with
+GPUI's `Timer` thread, which wakes to take it. At the deadline, `Timer` wakes again and wakes the
+background task, which a worker runs to its end. Only then is the app's task woken on the main
+thread. Every timer of the app waits on the main thread, so the two worker wake-ups bought
+nothing.
+
+`timer::after` awaits the scheduler's timer directly (`scheduler_executor().timer`), as the
+background task did. The deadline and the order of events stay the same; the tick reaches the main
+thread straight from `Timer`. Every timer of the app uses it: the sample, the 30-second refresh,
+the midnight rollover, and the rarer checks for updates, revocations and the usage signal.
+
+| Build | X11, median of 3 × 60 s | Range |
+| --- | --- | --- |
+| Timers through a worker, before | 1.70 | 1.70 to 1.85 |
+| Timers awaited on the main thread, after | 1.23 | 1.20 to 1.30 |
+
+That is 28 % fewer wake-ups at rest under X11. The four `Worker` threads went from 0.12 each
+(0.49 together) to 0: nothing wakes them at rest any more. `Timer` (0.48), the main thread
+(0.27), `bientot-idle` (0.40) and the tray (0.07) did not change. The worker hop does not depend
+on the display server, but Sway would not start in this container, so this pass counted X11 only.
+The app's tests pass unchanged, among them `plugins_start`, which moves GPUI's test clock past
+the plugins' startup timer. Windows spawns its timers the same way, so it saves the same hop, but
+it has not been measured.
+
 ## What guards it
 
 The `Rust on Linux` job runs the script once for 30 seconds on the release executable, in step
-`Count the wake-ups at rest`, and fails above 2.5 wake-ups per second. On this machine, the
-build from before the second pass fails it at 3.60 and the build after passes at 1.90. The first
-pass's `blocking` thread alone would add 2.
+`Count the wake-ups at rest`, and fails above 1.5 wake-ups per second. On this machine, the
+build from before the third pass fails it at 1.70 and the build after passes at 1.23; on CI, the
+build before it counted 1.67. A timer that goes back through a worker would add about 0.5, and
+the first pass's `blocking` thread alone would add 2.
 
 ## Next lead
 
-What is left follows the app's own timers: GPUI's `Timer` thread (0.5), its workers (0.5), the
-main thread (0.35), the idle thread (0.4) and the tray (0.07). Most of it is the 5-second sample,
-which wakes four threads each time. Going further means sampling less often when nothing changes,
+What is left follows the app's own timers: GPUI's `Timer` thread (0.5), the main thread (0.27),
+the idle thread (0.4) and the tray (0.07). Most of it is the 5-second sample, which still wakes
+three threads, five times in all: `Timer` once to take the timer and once at its deadline. A
+sample driven by the idle thread itself, which already wakes just before it, would save the
+`Timer` thread's two, about a third of what is left. Going further means sampling less often when nothing changes,
 which changes how fast the app notices a return. That belongs to the activity detection, with its
 own tests, not to this sector.

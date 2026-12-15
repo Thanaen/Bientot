@@ -316,7 +316,7 @@ fn load_active(cx: &mut App) {
     }
     day_changed(cx);
     cx.spawn(async move |cx| {
-        cx.background_executor().timer(STARTUP).await;
+        crate::timer::after(cx.background_executor(), STARTUP).await;
         cx.update(|cx| {
             if let Some(plugins) = cx.try_global::<Plugins>() {
                 plugins.marker.passed();
@@ -478,7 +478,7 @@ fn fetch_daily(cx: &mut App) {
     cx.spawn(async move |cx| {
         let mut wait = STARTUP;
         loop {
-            cx.background_executor().timer(wait).await;
+            crate::timer::after(cx.background_executor(), wait).await;
             wait = RECHECK_INTERVAL;
             cx.update(|cx| {
                 let plugins = cx.global::<Plugins>();

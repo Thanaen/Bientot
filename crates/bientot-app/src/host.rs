@@ -613,7 +613,7 @@ pub fn install(today: Today, cx: &mut App) {
     cx.on_action(|_: &UseBuiltInDetection, cx| settings_view::use_built_in_detection(cx));
     cx.spawn(async |cx| {
         loop {
-            cx.background_executor().timer(REFRESH_INTERVAL).await;
+            crate::timer::after(cx.background_executor(), REFRESH_INTERVAL).await;
             cx.update(|cx| change(cx, Today::refresh));
         }
     })
@@ -625,7 +625,7 @@ pub fn install(today: Today, cx: &mut App) {
     let sampling = IdleStateTracker::DEFAULT_POLL_INTERVAL.unsigned_abs();
     cx.spawn(async move |cx| {
         loop {
-            cx.background_executor().timer(sampling).await;
+            crate::timer::after(cx.background_executor(), sampling).await;
             cx.update(|cx| {
                 if let Some(host) = cx.global_mut::<Today>().live() {
                     host.poll();
@@ -667,9 +667,11 @@ fn watch_rollover(cx: &mut App) {
                     .live()
                     .and_then(|host| host.until_rollover())
             });
-            cx.background_executor()
-                .timer(rollover.unwrap_or(REFRESH_INTERVAL))
-                .await;
+            crate::timer::after(
+                cx.background_executor(),
+                rollover.unwrap_or(REFRESH_INTERVAL),
+            )
+            .await;
             cx.update(catch_up);
         }
     })
