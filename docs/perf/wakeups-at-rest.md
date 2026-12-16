@@ -117,10 +117,10 @@ the midnight rollover, and the rarer checks for updates, revocations and the usa
 | Timers through a worker, before | 1.70 | 1.70 to 1.85 | 1.47 |
 | Timers awaited on the main thread, after | 1.23 | 1.20 to 1.30 | 1.04 |
 
-That is 28 % fewer wake-ups at rest under X11 and 29 % under Sway. The four `Worker` threads went from 0.12 each
-(0.49 together) to 0: nothing wakes them at rest any more. `Timer` (0.48), the main thread
-(0.27), `bientot-idle` (0.40) and the tray (0.07) did not change. The Sway figures were counted
-the next day, once sway was installed in the container, on the same two builds.
+That is 28 % fewer wake-ups at rest under X11 and 29 % under Sway. The four `Worker` threads went
+from 0.12 each (0.49 together) to 0: nothing wakes them at rest any more. `Timer` (0.48), the main
+thread (0.27), `bientot-idle` (0.40) and the tray (0.07) did not change. The Sway figures were
+counted the next day, once sway was installed in the container, on the same two builds.
 The app's tests pass unchanged, among them `plugins_start`, which moves GPUI's test clock past
 the plugins' startup timer. Windows spawns its timers the same way, so it saves the same hop, but
 it has not been measured.

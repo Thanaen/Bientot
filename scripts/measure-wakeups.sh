@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Starts a Linux build of Bientôt as at sign-in, so that the flyout stays closed, on a throwaway
-# data folder (so it sends no usage signal), and counts how often its threads wake up and how much
-# CPU they use over a window, several times (docs/perf/wakeups-at-rest.md).
+# Starts a Linux build of Bientôt as at sign-in, so that the flyout stays closed unless
+# OPEN_FLYOUT=1, on a throwaway data folder (so it sends no usage signal), and counts how often its
+# threads wake up and how much CPU they use over a window, several times
+# (docs/perf/wakeups-at-rest.md).
 #
 # Usage: scripts/linux-desktop-harness.sh x11 scripts/measure-wakeups.sh <executable>
 #

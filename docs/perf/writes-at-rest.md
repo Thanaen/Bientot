@@ -18,8 +18,8 @@ cargo test --release -p bientot-app --lib measure_writes_at_rest -- --ignored --
 
 The bench (`measure_writes_at_rest` in `crates/bientot-app/src/live/tests.rs`) starts Bientôt on
 an empty data folder, then works 9 hours on each weekday of four weeks, so that each week earns
-credit. It then refreshes 120 times, 30 seconds apart with no activity, in three situations, and
-prints for each:
+credit. It then refreshes 120 times, 30 seconds apart with no activity, in three situations (the
+section on the sampler below adds two more), and prints for each:
 
 - the rows SQLite changed per refresh (`Connection::total_changes`);
 - the bytes the process wrote per refresh (`wchar` in `/proc/self/io`, Linux only);
@@ -191,8 +191,8 @@ The code stays as it is:
 
 ## Next lead
 
-On a working day the app now writes about 0.5 MB an hour, in two equal parts: the sampler's
-page a minute, and the refresh's commit every 5 minutes. A commit rewrites today's revision and
-the four ledger rows of the week, because each ledger row names the revisions it was calculated
-from. Neither part can shrink by an order of magnitude without storing less often, and so losing
-more on a crash. Writes at rest are done until another area changes what is stored.
+On a working day the app now writes about 0.5 MB an hour, in two parts of similar size: the
+sampler's page a minute (44 %), and the refresh's commit every 5 minutes (56 %). A commit rewrites
+today's revision and the four ledger rows of the week, because each ledger row names the revisions
+it was calculated from. Neither part can shrink by an order of magnitude without storing less often,
+and so losing more on a crash. Writes at rest are done until another area changes what is stored.
