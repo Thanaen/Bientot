@@ -9,6 +9,8 @@
 # counts come from /proc and do not depend on the machine's speed; the CPU time does. A thread
 # that ends during the window is left out, and each run says how many did ("ended").
 # RUNS (default 3), SETTLE_SECONDS (default 10) and WINDOW_SECONDS (default 60) set the runs.
+# With OPEN_FLYOUT=1 the app starts with its flyout open instead, which needs a GPU driver
+# (VK_ICD_FILENAMES pointing at Mesa's lavapipe, as in CI).
 # With WAKEUPS_BUDGET set, the script fails when the median rate is above it.
 set -euo pipefail
 
@@ -18,6 +20,8 @@ runs=${RUNS:-3}
 settle=${SETTLE_SECONDS:-10}
 window=${WINDOW_SECONDS:-60}
 ticks=$(getconf CLK_TCK)
+start=--autostart
+[ "${OPEN_FLYOUT:-0}" = 1 ] && start=--open-flyout
 
 work=$(mktemp -d)
 pid=
@@ -53,7 +57,7 @@ for run in $(seq 1 "$runs"); do
   mkdir "$work/data"
   # The built-in activity source chosen, as after the onboarding, so that the app samples it.
   printf '{"activitySource":"built-in"}' > "$work/data/settings.json"
-  "$executable" --autostart --data-dir "$work/data" 2> "$work/stderr.$run" &
+  "$executable" "$start" --data-dir "$work/data" 2> "$work/stderr.$run" &
   pid=$!
   sleep "$settle"
   snapshot > "$work/before"
