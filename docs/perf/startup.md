@@ -113,7 +113,8 @@ None of these is a lever for ×10, or even for 20 %:
   time, so it pays this every run; a start at sign-in opens an existing database.
 - The other phases are spread over many short steps, none above about 2.5 ms in the trace.
 
-So startup stays as it is: about 45 to 55 ms to the icon, half of it in gpui's own setup.
+So startup stays as it is: about 45 to 55 ms to the icon, at most about 10 ms of it in the
+system fonts that gpui loads.
 
 ## Next lead
 
