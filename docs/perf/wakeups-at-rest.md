@@ -5,7 +5,8 @@ wakes up, the processor leaves its low-power state for a moment, which costs bat
 even when the work itself is tiny. Three passes counted those wake-ups with the flyout closed. The
 first found a thread that woke up twice a second for nothing and removed it. The second made the
 thread that reads the idle time wake up once per sample of the app instead of every second. The
-third stopped each tick of the app's timers from going through a worker thread.
+third stopped each tick of the app's timers from going through a worker thread. A last section
+counts the app with its flyout open.
 
 ## How to measure
 
@@ -111,18 +112,51 @@ background task did. The deadline and the order of events stay the same; the tic
 thread straight from `Timer`. Every timer of the app uses it: the sample, the 30-second refresh,
 the midnight rollover, and the rarer checks for updates, revocations and the usage signal.
 
-| Build | X11, median of 3 × 60 s | Range |
-| --- | --- | --- |
-| Timers through a worker, before | 1.70 | 1.70 to 1.85 |
-| Timers awaited on the main thread, after | 1.23 | 1.20 to 1.30 |
+| Build | X11, median of 3 × 60 s | Range | Sway, 1 × 30 s |
+| --- | --- | --- | --- |
+| Timers through a worker, before | 1.70 | 1.70 to 1.85 | 1.47 |
+| Timers awaited on the main thread, after | 1.23 | 1.20 to 1.30 | 1.04 |
 
-That is 28 % fewer wake-ups at rest under X11. The four `Worker` threads went from 0.12 each
+That is 28 % fewer wake-ups at rest under X11 and 29 % under Sway. The four `Worker` threads went from 0.12 each
 (0.49 together) to 0: nothing wakes them at rest any more. `Timer` (0.48), the main thread
-(0.27), `bientot-idle` (0.40) and the tray (0.07) did not change. The worker hop does not depend
-on the display server, but Sway would not start in this container, so this pass counted X11 only.
+(0.27), `bientot-idle` (0.40) and the tray (0.07) did not change. The Sway figures were counted
+the next day, once sway was installed in the container, on the same two builds.
 The app's tests pass unchanged, among them `plugins_start`, which moves GPUI's test clock past
 the plugins' startup timer. Windows spawns its timers the same way, so it saves the same hop, but
 it has not been measured.
+
+## With the flyout open
+
+Everything above counts the app closed in the notification area. `OPEN_FLYOUT=1` starts it with
+its flyout open instead (`--open-flyout`), which needs a GPU driver; Mesa's lavapipe stands in
+for one, as in CI:
+
+```sh
+VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json OPEN_FLYOUT=1 \
+  scripts/linux-desktop-harness.sh x11 scripts/measure-wakeups.sh target/release/bientot
+```
+
+Main at a40e8df, built-in source chosen, three runs of 60 seconds each:
+
+| Session | Wake-ups per second, median | Range | CPU (ms per minute) | Main thread |
+| --- | --- | --- | --- | --- |
+| X11 (Xvfb, openbox) | 65.65 | 65.60 to 76.97 | 260 to 460 | 63.2 |
+| Wayland (Sway) | 3.43 | 3.32 to 3.75 | 30 to 50 | 0.5 |
+
+Under X11 the main thread wakes about 63 times per second while the flyout is shown, and the
+renderer's threads (`llvmpipe-*`) only about once every two or three seconds each. So the app
+does not draw 63 frames a second: something asks it whether it needs to. That is GPUI's X11
+client. For each visible window it runs a timer at the screen's refresh rate
+(`start_refresh_loop` in gpui-pre-linux 0.3.9, `x11/client.rs`), which calls the window's
+refresh, and the window draws only when something changed. The loop starts when the window is
+shown and stops when it is hidden, and nothing in the app can change its period. Under Wayland,
+GPUI waits for the compositor's frame callbacks instead, which come only after a frame was asked
+for, so the open flyout costs about two wake-ups per second more than the closed app.
+
+The flyout closes when it loses the focus, so it is usually open for seconds. The settings and
+week windows can stay open longer, and the same loop runs for them. Nothing changed in the code:
+the cost lives in GPUI. The lead is upstream: drive the X11 refresh from the Present extension's
+completion events, or stop the timer while a window has nothing to draw.
 
 ## What guards it
 
