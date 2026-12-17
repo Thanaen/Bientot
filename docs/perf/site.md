@@ -123,6 +123,37 @@ Every page and viewport of the bench is now under 0.001.
   first visit, which delays the first paint.
 - A per-line scale is impossible: one `size-adjust` applies to the whole face.
 
+## The statistics page and the usage signal (2026-12-17)
+
+Measured with `curl` from the cloud container, through its proxy (issue #366). Time to the first
+byte:
+
+| Request | Time to first byte |
+| --- | --- |
+| `/statistiques`, page in the CDN (`x-vercel-cache: HIT`) | 0.14 to 0.20 s |
+| `/statistiques?bench=<random>`, function warm | 0.20 to 0.24 s (4 of 5) |
+| `/statistiques?bench=<random>`, a new function instance | 1.39 s (1 of 5) |
+| `/statistiques/quotidien.json`, `/statistiques/details.csv`, in the CDN | 0.12 to 0.19 s |
+| `POST /v1/ping` with an empty object, answered 400 | 0.19 to 0.25 s |
+
+The page is 6.6 KB compressed and draws its figures on the server, so it needs no script to show
+them, and the lab bench above already finds no layout shift on it (under 0.001 at every
+viewport).
+
+A HIT costs the same as the homepage: most of it is the path from the container to the CDN. A
+miss on a warm function adds about 60 ms. The slow miss is a function that starts and asks
+PostHog for the totals: each instance computes the figures once per UTC day and keeps them, and
+the CDN keeps each answer until 00:05 UTC the next day, so a visitor waits for PostHog only on
+the first request at an edge after that. As on the homepage, there are too few visits for
+anything in the service to keep a function warm for them.
+
+The signal endpoint was timed with a body it refuses, so that the bench records no signal. A
+valid signal also waits for PostHog to accept the event (5 s at most) before it answers. The app
+sends it at most once a day from a background thread, and nothing in the app waits on the
+answer, so its time does not reach the user.
+
+Nothing here can gain 20 %: the code stays as it is.
+
 ## Run it again
 
 From `services/bientot`, after the one-time setup of the Fonts section of its README:
@@ -130,6 +161,9 @@ From `services/bientot`, after the one-time setup of the Fonts section of its RE
 ```sh
 bun scripts/perf/layout-shift.ts            # --font-delay <ms>, --runs <n>
 ```
+
+The server times come from `curl -s -o /dev/null -w '%{time_starttransfer}\n' <url>`, three to
+five requests each; add `?bench=$RANDOM` to a page to skip the CDN.
 
 The field figures come from PostHog project « Bientôt »: the `$web_vitals` events with
 `$host = 'bientot.dev'`, 75th percentile of `$web_vitals_CLS_value`, `$web_vitals_LCP_value` and
