@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::statements::CachedStatements;
 use bientot_domain::notifications::NotificationTrigger;
 use bientot_domain::time::LocalWorkday;
 use jiff::Timestamp;
@@ -87,7 +88,7 @@ impl<'a> NotificationReceiptRepository<'a> {
         let mut claimed = BTreeSet::new();
         let mut reserved = BTreeSet::new();
         for claim in claims.iter().filter(|claim| claimed.insert(claim.trigger)) {
-            let inserted = transaction.execute(
+            let inserted = transaction.cached_execute(
                 "INSERT OR IGNORE INTO NotificationReceipt
     (WorkdayDate, Trigger, EligibleAtUtc, ReservedAtUtc, CombinedDeliveryId)
 VALUES ($date, $trigger, $eligible, $reserved, $deliveryId);",

@@ -1830,6 +1830,40 @@ fn work_refreshing(machine: &Machine, host: &mut LiveHost, refreshes: u32) -> u6
 }
 
 #[test]
+fn refreshes_compile_no_statement_once_warm() {
+    use rusqlite::hooks::{AuthContext, Authorization};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    // SQLite asks the authorizer while it compiles a statement, never when it runs one.
+    let counting = Arc::new(AtomicBool::new(false));
+    let compiled = Arc::new(AtomicUsize::new(0));
+    let mut machine = Machine::new();
+    machine
+        .connection
+        .authorizer(Some({
+            let (counting, compiled) = (Arc::clone(&counting), Arc::clone(&compiled));
+            move |_: AuthContext<'_>| {
+                if counting.load(Ordering::Relaxed) {
+                    compiled.fetch_add(1, Ordering::Relaxed);
+                }
+                Authorization::Allow
+            }
+        }))
+        .expect("the authorizer is set");
+    let mut host = machine.start();
+    host.poll();
+    machine.work(&mut host, SignedDuration::from_hours(2));
+    // Six minutes, so that today is stored once and every statement of a working stretch has run.
+    work_refreshing(&machine, &mut host, 12);
+
+    counting.store(true, Ordering::Relaxed);
+    work_refreshing(&machine, &mut host, 12);
+
+    assert_eq!(compiled.load(Ordering::Relaxed), 0);
+}
+
+#[test]
 fn a_steady_working_stretch_stores_today_once_every_five_minutes() {
     let machine = Machine::new();
     let mut host = machine.start();

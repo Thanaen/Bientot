@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use crate::codec::format_instant;
+use crate::statements::CachedStatements;
 
 /// The schema version [`migrate`] brings a database to.
 pub const LATEST_SCHEMA_VERSION: i64 = schema::MIGRATIONS.len() as i64;
@@ -28,6 +29,7 @@ pub fn open(path: &Path) -> Result<Connection, DatabaseError> {
     connection.execute_batch(
         "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;",
     )?;
+    crate::statements::keep_compiled(&connection)?;
     Ok(connection)
 }
 
@@ -224,12 +226,15 @@ pub fn scope(
         ));
     }
     let nested = within && !connection.is_autocommit();
-    connection.execute_batch(match (nested, behavior) {
-        (true, _) => "SAVEPOINT worktime_scope",
-        (false, TransactionBehavior::Deferred) => "BEGIN DEFERRED",
-        (false, TransactionBehavior::Immediate) => "BEGIN IMMEDIATE",
-        (false, _) => "BEGIN EXCLUSIVE",
-    })?;
+    connection.cached_execute(
+        match (nested, behavior) {
+            (true, _) => "SAVEPOINT worktime_scope",
+            (false, TransactionBehavior::Deferred) => "BEGIN DEFERRED",
+            (false, TransactionBehavior::Immediate) => "BEGIN IMMEDIATE",
+            (false, _) => "BEGIN EXCLUSIVE",
+        },
+        [],
+    )?;
     OPEN.with_borrow_mut(|open| open.push(key));
     Ok(Scope {
         connection,
@@ -240,11 +245,14 @@ pub fn scope(
 
 impl Scope<'_> {
     pub fn commit(mut self) -> rusqlite::Result<()> {
-        self.connection.execute_batch(if self.nested {
-            "RELEASE worktime_scope"
-        } else {
-            "COMMIT"
-        })?;
+        self.connection.cached_execute(
+            if self.nested {
+                "RELEASE worktime_scope"
+            } else {
+                "COMMIT"
+            },
+            [],
+        )?;
         self.done = true;
         Ok(())
     }

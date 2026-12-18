@@ -1,6 +1,7 @@
 //! The built-in activity spans and the history of the selected activity source, ported from
 //! `Activity/ActivitySpanRepository.cs` and `Activity/ActivitySourceSelectionRepository.cs`.
 
+use crate::statements::CachedStatements;
 use bientot_domain::sources::{ActivitySourceKind, ActivitySourceSelection, IdleSpan, IdleState};
 use bientot_domain::time::Clock;
 use jiff::Timestamp;
@@ -83,7 +84,7 @@ impl<'a> ActivitySpanRepository<'a> {
         }
         let state = idle_state_storage(span.state());
         let start = format_instant(span.start());
-        transaction.execute(
+        transaction.cached_execute(
             "INSERT INTO ActivitySpan (State, StartUtc, SettledThroughUtc, CreatedAtUtc)
 VALUES ($state, $start, $settled, $created)
 ON CONFLICT (StartUtc, State) DO NOTHING;",
@@ -94,7 +95,7 @@ ON CONFLICT (StartUtc, State) DO NOTHING;",
                 "$created": format_instant(self.clock.now()),
             },
         )?;
-        let id = ActivitySpanId(transaction.query_row(
+        let id = ActivitySpanId(transaction.cached_query_row(
             "SELECT Id FROM ActivitySpan WHERE StartUtc = $start AND State = $state;",
             named_params! { "$state": state, "$start": start },
             |row| row.get(0),
@@ -122,7 +123,7 @@ ON CONFLICT (StartUtc, State) DO NOTHING;",
         if end <= start {
             return Err(ActivityError::EmptyInterval);
         }
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare_cached(
             "SELECT Id, State, StartUtc, SettledThroughUtc
 FROM ActivitySpan
 WHERE StartUtc < $end AND SettledThroughUtc > $start
@@ -144,7 +145,7 @@ fn advance(
     id: ActivitySpanId,
     settled_through: Timestamp,
 ) -> Result<(), ActivityError> {
-    connection.execute(
+    connection.cached_execute(
         "UPDATE ActivitySpan
 SET SettledThroughUtc = $settled
 WHERE Id = $id AND SettledThroughUtc < $settled;",
@@ -217,7 +218,7 @@ impl<'a> ActivitySourceSelectionRepository<'a> {
         if end.is_some_and(|end| end <= start) {
             return Err(ActivityError::EmptyInterval);
         }
-        let mut statement = self.connection.prepare(
+        let mut statement = self.connection.prepare_cached(
             "SELECT EffectiveFromUtc, Source FROM (
     SELECT EffectiveFromUtc, Source, Id
     FROM ActivitySourceSelection
@@ -256,7 +257,7 @@ SELECT EffectiveFromUtc, Source FROM (
         } else {
             ""
         };
-        let inserted = self.connection.execute(
+        let inserted = self.connection.cached_execute(
             &format!(
                 "INSERT INTO ActivitySourceSelection (EffectiveFromUtc, Source, CreatedAtUtc)
 SELECT $effective, $source, $created

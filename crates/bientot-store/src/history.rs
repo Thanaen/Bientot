@@ -6,6 +6,7 @@ mod breakdown;
 #[cfg(test)]
 pub(crate) use breakdown::serialize as serialize_breakdown;
 
+use crate::statements::CachedStatements;
 use bientot_domain::history::{
     DailySummaryRevision, DailySummarySnapshot, DailySummarySnapshotParts,
 };
@@ -333,7 +334,7 @@ impl<'a> DailySummaryRepository<'a> {
             });
         }
 
-        let latest: i64 = transaction.query_row(
+        let latest: i64 = transaction.cached_query_row(
             "SELECT COALESCE(MAX(Revision), 0) FROM DailySummaryRevision \
              WHERE WorkdayDate = $workdayDate;",
             named_params! { "$workdayDate": expected.workday_date },
@@ -350,7 +351,7 @@ impl<'a> DailySummaryRepository<'a> {
         }
 
         insert(transaction, &expected)?;
-        transaction.execute(
+        transaction.cached_execute(
             "DELETE FROM DailySummaryRevision WHERE WorkdayDate = $workdayDate AND Revision < $revision;",
             named_params! {
                 "$workdayDate": expected.workday_date,
@@ -369,7 +370,7 @@ impl<'a> DailySummaryRepository<'a> {
     ) -> Result<Option<DailySummaryRevision>, DailySummaryError> {
         let found = self
             .connection
-            .query_row(
+            .cached_query_row(
                 &format!(
                     "SELECT {COLUMNS} FROM DailySummaryRevision \
                      WHERE WorkdayDate = $workdayDate ORDER BY Revision DESC LIMIT 1;"
@@ -410,7 +411,7 @@ pub(crate) fn read_latest_week(
     monday: Date,
 ) -> Result<Vec<DailySummaryRevision>, DailySummaryError> {
     let [monday, .., friday] = weekdays(monday);
-    let mut statement = connection.prepare(&format!(
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT {COLUMNS}
 FROM DailySummaryRevision AS current
 WHERE current.WorkdayDate BETWEEN $monday AND $friday
@@ -436,7 +437,7 @@ fn find(
     revision: i64,
 ) -> Result<Option<SummaryRecord>, DailySummaryError> {
     let found = connection
-        .query_row(
+        .cached_query_row(
             &format!(
                 "SELECT {COLUMNS} FROM DailySummaryRevision \
                  WHERE WorkdayDate = $workdayDate AND Revision = $revision;"
@@ -449,7 +450,7 @@ fn find(
 }
 
 fn insert(connection: &Connection, record: &SummaryRecord) -> Result<(), DailySummaryError> {
-    connection.execute(
+    connection.cached_execute(
         "INSERT INTO DailySummaryRevision (
     WorkdayDate,
     Revision,

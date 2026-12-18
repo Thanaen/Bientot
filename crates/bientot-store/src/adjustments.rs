@@ -1,6 +1,7 @@
 //! The append-only history of manual adjustments, ported from
 //! `Adjustments/ManualAdjustmentRepository.cs`.
 
+use crate::statements::CachedStatements;
 use bientot_domain::accounting::{AccountingResult, AdjustmentId, LongLockReviewId};
 use bientot_domain::adjustments::{
     AdjustmentKind, AdjustmentValidationError, ManualAdjustment, ManualClassification,
@@ -327,7 +328,7 @@ impl<'a> ManualAdjustmentRepository<'a> {
     pub fn latest_created_at(&self) -> Result<Option<Timestamp>, ManualAdjustmentError> {
         let found = self
             .connection
-            .query_row(
+            .cached_query_row(
                 "SELECT CreatedAtUtc FROM ManualAdjustment ORDER BY CreatedAtUtc DESC LIMIT 1;",
                 [],
                 |row| Ok(StoredRow::new(row, "ManualAdjustment").instant("CreatedAtUtc")),
@@ -481,7 +482,7 @@ fn read_for_workday(
     connection: &Connection,
     workday: &LocalWorkday,
 ) -> Result<Vec<ManualAdjustment>, ManualAdjustmentError> {
-    let mut statement = connection.prepare(&format!(
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT {COLUMNS}
 FROM ManualAdjustment
 WHERE WorkdayDate = $workdayDate
@@ -509,7 +510,7 @@ fn find_by_id(
     fallback_time_zone_id: &str,
 ) -> Result<Option<ManualAdjustment>, ManualAdjustmentError> {
     let found = connection
-        .query_row(
+        .cached_query_row(
             &format!("SELECT {COLUMNS} FROM ManualAdjustment WHERE Id = $id;"),
             named_params! { "$id": id.as_str() },
             |row| {
@@ -528,7 +529,7 @@ fn find_successor_id(
     superseded_id: &AdjustmentId,
 ) -> Result<Option<AdjustmentId>, ManualAdjustmentError> {
     let found = connection
-        .query_row(
+        .cached_query_row(
             "SELECT Id FROM ManualAdjustment WHERE SupersedesId = $supersedesId LIMIT 1;",
             named_params! { "$supersedesId": superseded_id.as_str() },
             |row| {
@@ -541,7 +542,7 @@ fn find_successor_id(
 }
 
 fn insert(connection: &Connection, record: &AdjustmentRecord) -> Result<(), ManualAdjustmentError> {
-    connection.execute(
+    connection.cached_execute(
         "INSERT INTO ManualAdjustment (
     Id,
     WorkdayDate,

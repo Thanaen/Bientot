@@ -98,6 +98,8 @@ embed-resource = "3.0.12"
 
 [dev-dependencies]
 roxmltree = "0.21.1"
+# Counts the statements a refresh compiles (`live/tests.rs`).
+rusqlite = { version = "0.43.0", features = ["hooks"] }
 tempfile = "3.27.0"
 
 # The usage signal's test names the error that comes out of ureq's rustls.

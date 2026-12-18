@@ -399,7 +399,7 @@ impl<'a> WeeklyCreditRepository<'a> {
         before_monday: Date,
     ) -> Result<Vec<Date>, WeeklyCreditError> {
         require_monday(before_monday)?;
-        let mut statement = self.connection.prepare(PENDING_EXPIRY_WEEKS)?;
+        let mut statement = self.connection.prepare_cached(PENDING_EXPIRY_WEEKS)?;
         let rows = statement.query_map(
             named_params! { "$beforeWeekStartDate": format_date(before_monday) },
             |row| Ok(StoredRow::new(row, history::TABLE).date("WeekStartDate")),
@@ -508,7 +508,7 @@ fn read_revision_vector(
     monday: Date,
 ) -> Result<WeeklyRevisionVector, WeeklyCreditError> {
     let days = weekdays(monday);
-    let mut statement = connection.prepare(
+    let mut statement = connection.prepare_cached(
         "SELECT WorkdayDate, MAX(Revision) AS Revision
 FROM DailySummaryRevision
 WHERE WorkdayDate BETWEEN $monday AND $friday
@@ -548,7 +548,7 @@ fn read_heads(
     monday: Date,
 ) -> Result<BTreeMap<Date, Head>, WeeklyCreditError> {
     let [monday, .., friday] = weekdays(monday);
-    let mut statement = connection.prepare(
+    let mut statement = connection.prepare_cached(
         "SELECT
     current.WorkdayDate,
     current.Revision,

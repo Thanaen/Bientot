@@ -8,6 +8,7 @@ pub use weekly::{
     WeeklyInconsistency, WeeklyRevisionVector,
 };
 
+use crate::statements::CachedStatements;
 use bientot_domain::credit::{
     CreditLedgerEntry, CreditLedgerEntryId, CreditLedgerEntryKind, CreditOrigin,
 };
@@ -178,7 +179,7 @@ pub(crate) fn read_week(
     connection: &Connection,
     monday: Date,
 ) -> Result<Vec<CreditLedgerEntry>, CreditLedgerError> {
-    let mut statement = connection.prepare(
+    let mut statement = connection.prepare_cached(
         "SELECT
     Id,
     WorkdayDate,
@@ -203,12 +204,12 @@ pub(crate) fn replace_week(
     monday: Date,
     records: &[LedgerRecord],
 ) -> Result<(), CreditLedgerError> {
-    transaction.execute(
+    transaction.cached_execute(
         "DELETE FROM CreditLedgerEntry WHERE WeekStartDate = $weekStartDate;",
         named_params! { "$weekStartDate": format_date(monday) },
     )?;
     for record in records {
-        transaction.execute(
+        transaction.cached_execute(
             "INSERT INTO CreditLedgerEntry (
     Id,
     WorkdayDate,
