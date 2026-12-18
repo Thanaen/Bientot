@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use crate::statements::CachedStatements;
 use bientot_domain::accounting::{
     AutomaticOrigin, OperationKey, PowerState, Recorded, RecordedTransition,
     SESSION_HISTORY_SOURCE_ID, SessionState, TrackingState, WorkdayEventHistory, WorkdayEventId,
@@ -289,7 +290,7 @@ impl<'a> SessionEventRepository<'a> {
 
     /// Whether a session state was ever recorded: Bientôt has watched this user's session before.
     pub fn has_session_state(&self) -> Result<bool, SessionEventError> {
-        Ok(self.connection.query_row(
+        Ok(self.connection.cached_query_row(
             "SELECT EXISTS (SELECT 1 FROM SessionEvent WHERE Source = $source)",
             named_params! { "$source": Lane::WindowsSession.storage() },
             |row| row.get(0),
@@ -346,7 +347,7 @@ fn find_by_operation_key(
     operation_key: &OperationKey,
 ) -> Result<Option<StoredTransition>, SessionEventError> {
     let found = transaction
-        .query_row(
+        .cached_query_row(
             &format!("SELECT {COLUMNS} FROM SessionEvent WHERE OperationKey = $operationKey;"),
             named_params! { "$operationKey": operation_key.as_str() },
             |row| Ok(parse(&StoredRow::new(row, "SessionEvent"))),
@@ -361,7 +362,7 @@ fn read_predecessor_in_lane(
 ) -> Result<Option<StoredTransition>, SessionEventError> {
     let lane = lane_and_kind(transition.kind()).0;
     let found = transaction
-        .query_row(
+        .cached_query_row(
             &format!(
                 "SELECT {COLUMNS}
 FROM SessionEvent
@@ -386,7 +387,7 @@ fn read_anchor(
     lane: Lane,
     before: Timestamp,
 ) -> Result<Option<StoredTransition>, SessionEventError> {
-    let mut statement = transaction.prepare(&format!(
+    let mut statement = transaction.prepare_cached(&format!(
         "SELECT {COLUMNS}
 FROM SessionEvent
 WHERE Source = $source
@@ -420,7 +421,7 @@ fn read_in_window(
     transaction: &Connection,
     window: &WorkdayWindow,
 ) -> Result<Vec<StoredTransition>, SessionEventError> {
-    let mut statement = transaction.prepare(&format!(
+    let mut statement = transaction.prepare_cached(&format!(
         "SELECT {COLUMNS}
 FROM SessionEvent
 WHERE OccurredAtUtc >= $start
@@ -444,7 +445,7 @@ fn insert(
     created_at: &str,
 ) -> Result<WorkdayEventId, SessionEventError> {
     let (lane, kind) = lane_and_kind(transition.kind());
-    let id = transaction.query_row(
+    let id = transaction.cached_query_row(
         "INSERT INTO SessionEvent (
     OccurredAtUtc,
     TimezoneId,

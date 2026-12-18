@@ -22,6 +22,7 @@ mod row;
 pub mod secrets;
 pub mod sessions;
 pub mod settings;
+mod statements;
 pub mod transfer;
 
 pub use row::{InvalidStoredValue, StorageError};

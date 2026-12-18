@@ -1,6 +1,7 @@
 //! Mutually exclusive resolutions of long-lock reviews, ported from
 //! `Reviews/LongLockResolutionRepository.cs` and the types of `ILongLockResolutionStore.cs`.
 
+use crate::statements::CachedStatements;
 use bientot_domain::accounting::{BlankIdentifier, LongLockReviewId};
 use bientot_domain::time::LocalWorkday;
 use jiff::Timestamp;
@@ -139,7 +140,7 @@ impl<'a> LongLockResolutionRepository<'a> {
     ) -> Result<ClaimLongLockResolutionResult, LongLockResolutionError> {
         let transaction = crate::database::scope(self.connection, TransactionBehavior::Immediate)?;
         let existing = transaction
-            .query_row(
+            .cached_query_row(
                 "SELECT ActionKind, ActionIdentity, CanonicalCreatedAtUtc
 FROM LongLockResolution
 WHERE WorkdayDate = $workdayDate
@@ -172,7 +173,7 @@ WHERE WorkdayDate = $workdayDate
             });
         }
 
-        transaction.execute(
+        transaction.cached_execute(
             "INSERT INTO LongLockResolution (
     WorkdayDate,
     TimezoneId,
@@ -219,7 +220,7 @@ pub(crate) fn delete(
     claim: &LongLockResolutionClaim,
     generation: Option<Timestamp>,
 ) -> rusqlite::Result<bool> {
-    let deleted = connection.execute(
+    let deleted = connection.cached_execute(
         "DELETE FROM LongLockResolution
 WHERE WorkdayDate = $workdayDate
   AND TimezoneId = $timezoneId
@@ -248,7 +249,7 @@ pub(crate) fn is_held(
     generation: Timestamp,
 ) -> rusqlite::Result<bool> {
     Ok(transaction
-        .query_row(
+        .cached_query_row(
             "SELECT 1
 FROM LongLockResolution
 WHERE WorkdayDate = $workdayDate
