@@ -135,9 +135,30 @@ authorizer calls during 12 refreshes of a working stretch, after 12 refreshes th
 It expects 0. It counts 4,325 without the guarantee, and 170 when `BEGIN` and `COMMIT` do not go
 through the cache.
 
+## The read of the weeks still to expire, again (2026-12-19)
+
+After the change above, the same profile (`perf record` on the bench, all three histories) put
+36 % of the refresh in `read_pending_expiry_weeks`, the part that grows with the history. The
+query still reads the latest summary of every weekday before the current week: on two years of
+weekdays it takes about 0.3 ms, about a third of a 0.8 to 1 ms refresh. Most of that time goes to
+the date functions it calls for each day (`strftime`, `date`).
+
+Two changes were weighed, and neither was kept:
+
+- A recursive query that walks back week by week (the latest summarized day before the week,
+  then the last weekday of that week, then its latest revision) instead of reading every day. It
+  returns the same weeks as the windowed reference in the property test, but on two years of
+  weekdays it took 242 µs instead of 297 µs, 19 % less: the date functions it calls once a week
+  cost about as much as the ones the current query calls once a day. A refresh would save about
+  7 %.
+- Remembering that no earlier week is pending, until something writes a past summary. SQLite has
+  no change counter for one table, so this needs a trigger and a migration, and an import that
+  brings the same counter value would leave a week unexpired. The refresh after two years would
+  save about 0.3 ms every 30 seconds, which is not worth that risk.
+
 ## Next lead
 
 What is left of a refresh after two years grows with the history: the read of the weeks still to
-expire reads the summary of every day (above). After one week, the refresh is mostly the
-recalculation itself. Storing today's summary less often is the lead already noted in
-[writes-at-rest.md](writes-at-rest.md).
+expire reads the summary of every day (above), and no change found so far saves 20 %. After one
+week, the refresh is mostly the recalculation itself. Storing today's summary less often is the
+lead already noted in [writes-at-rest.md](writes-at-rest.md).
