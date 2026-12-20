@@ -1967,3 +1967,96 @@ fn a_clock_moved_back_before_today_kept_in_memory_fails_the_refresh() {
     assert!(host.refresh_failed());
     assert_eq!(stored_today(&machine), stored);
 }
+
+/// The size of the database and the time of an export and an import on a long history, see
+/// docs/perf/database-size.md. Run with `cargo test --release -p bientot-app --lib
+/// measure_database_size_on_a_long_history -- --ignored --nocapture --test-threads=1`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_database_size_on_a_long_history() {
+    const RUNS: usize = 5;
+    for weeks in [1, 26, 104] {
+        let machine = Machine::new();
+        let mut host = machine.start();
+        host.poll();
+        work_weeks(&machine, &mut host, weeks);
+        machine
+            .connection
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .unwrap();
+        let file = std::fs::metadata(machine.directory().database_file())
+            .unwrap()
+            .len();
+        println!("{weeks} weeks: database file {file} bytes");
+        let mut tables = machine
+            .connection
+            .prepare("SELECT name, SUM(pgsize), SUM(ncell) FROM dbstat GROUP BY name ORDER BY 2 DESC LIMIT 6;")
+            .unwrap();
+        for table in tables
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            })
+            .unwrap()
+        {
+            let (name, bytes, cells) = table.unwrap();
+            println!("  {name}: {bytes} bytes, {cells} cells");
+        }
+
+        let exported = machine.folder.path().join("export.bientot");
+        let median = |mut times: Vec<std::time::Duration>| {
+            times.sort();
+            times[RUNS / 2]
+        };
+        let export = median(
+            (0..RUNS)
+                .map(|_| {
+                    let _ = std::fs::remove_file(&exported);
+                    let started = std::time::Instant::now();
+                    bientot_store::transfer::export(
+                        &machine.directory(),
+                        &exported,
+                        machine.clock.now(),
+                    )
+                    .unwrap();
+                    started.elapsed()
+                })
+                .collect(),
+        );
+        let inspect = median(
+            (0..RUNS)
+                .map(|_| {
+                    let started = std::time::Instant::now();
+                    bientot_store::transfer::inspect(&exported).unwrap();
+                    started.elapsed()
+                })
+                .collect(),
+        );
+        // The import a restart applies, on a PC where Bientôt never ran.
+        let import = median(
+            (0..RUNS)
+                .map(|_| {
+                    let other = tempfile::tempdir().unwrap();
+                    let directory = DataDirectory::from(other.path().to_owned());
+                    let started = std::time::Instant::now();
+                    bientot_store::transfer::stage(&exported, &directory).unwrap();
+                    bientot_store::transfer::apply_staged(
+                        &directory,
+                        machine.clock.now(),
+                        &TimeZone::UTC,
+                    )
+                    .unwrap()
+                    .expect("the import was staged");
+                    started.elapsed()
+                })
+                .collect(),
+        );
+        println!(
+            "  export {export:.2?} ({} bytes), inspect {inspect:.2?}, import {import:.2?}",
+            std::fs::metadata(&exported).unwrap().len()
+        );
+    }
+}
