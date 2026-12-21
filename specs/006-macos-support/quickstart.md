@@ -46,17 +46,19 @@ The file names are those of `contracts/packaging.md`; T050 fixes them.
 
 Run before the launch and before any release that touches
 `bientot-macos`, `platform/macos.rs`, `platform/tray_icon.rs` or
-`platform/unix_instance.rs` (SC-004). Run it on the minimum macOS version
-and on the newest one (T080). Use a fresh user account, or quit Bientôt
+`platform/unix_instance.rs` (SC-004). Run it on the reference Mac, the
+owner's MacBook on macOS 27 (Q9, T080). No real Mac runs macOS 15: the
+`macos-15` runner of `Rust on macOS` is the only check of the minimum
+version, and the record says so. Use a fresh user account, or quit Bientôt
 and move `~/Library/Application Support/Bientot` aside. Record the date,
 the Mac model, the macOS version, the build and the result of each step in
 `research.md`, « Validation results ».
 
 **Install and first start**
 
-1. On a Mac that never ran Bientôt, download the disk image with Safari
-   and open it. Observe: the disk image shows the app and an Applications
-   link; no warning appears.
+1. In a user account that never ran Bientôt (there is no second Mac,
+   Q9), download the disk image with Safari and open it. Observe: the disk
+   image shows the app and an Applications link; no warning appears.
 2. Drag Bientôt to Applications and open it from the Applications folder.
    Observe: one dialog, the standard « downloaded from the Internet »
    confirmation, which names the developer; no « damaged » or « cannot be

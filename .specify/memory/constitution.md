@@ -23,13 +23,14 @@ MUST be surfaced; it MUST NOT be silently guessed as worked time.
 ### III. Tray-first calm UX
 
 The primary experience MUST remain available from the system tray of the
-desktop (the notification area on Windows, a StatusNotifierItem host on Linux)
-and must not require a permanently open window. Where a Linux desktop has no
-tray host, Bientôt says so and runs in a window; that fallback is never the
-default on a desktop that has one. The application MUST communicate the
-current state at a glance, remain usable with colour-vision deficiencies, and
-avoid unsolicited notifications by default. Settings and diagnostic detail MAY
-use a conventional window.
+desktop (the notification area on Windows, a StatusNotifierItem host on Linux,
+the menu bar on macOS) and must not require a permanently open window. Where a
+Linux desktop has no tray host, Bientôt says so and runs in a window; that
+fallback is never the default on a desktop that has one. Where macOS hides the
+menu bar item for lack of room, opening Bientôt again shows the flyout. The
+application MUST communicate the current state at a glance, remain usable with
+colour-vision deficiencies, and avoid unsolicited notifications by default.
+Settings and diagnostic detail MAY use a conventional window.
 
 ### IV. Resilient activity source boundary
 
@@ -62,13 +63,13 @@ decision (Principle I).
 
 ### VII. Platform parity
 
-Windows and Linux are equal. A feature is designed, specified, built and
-tested for both before it ships on either, unless the platform cannot provide
-it; that case is written in the parity matrix of `docs/platforms.md` with what
-the user sees instead.
+Windows, Linux and macOS are equal. A feature is designed, specified, built
+and tested for both before it ships on either, unless the platform cannot
+provide it; that case is written in the parity matrix of `docs/platforms.md`
+with what the user sees instead.
 
-- Every pull request compiles, lints and tests both platforms. Neither set of
-  checks is optional for a change to shared code.
+- Every pull request compiles, lints and tests every platform. No platform's
+  checks are optional for a change to shared code.
 - Platform-specific code lives in the platform crates and in the one
   composition root of the app. A platform condition anywhere else is a defect;
   CI refuses it.
@@ -81,17 +82,18 @@ the user sees instead.
 
 ## Product and quality constraints
 
-- Bientôt supports Windows and Linux. The supported versions, distributions
-  and desktops are listed in `docs/platforms.md` and change by pull request.
+- Bientôt supports Windows, Linux and macOS. The supported versions,
+  distributions and desktops are listed in `docs/platforms.md` and change by
+  pull request.
 - The default installation and runtime require no cloud account.
 - Core calculations require boundary-focused unit tests, including lunch-window
   overlap, midnight, daylight-saving transitions, and exact colour thresholds.
 - ActivityWatch integration requires recorded contract fixtures and an
   end-to-end smoke test against a supported local ActivityWatch version.
-- The built-in activity source requires injected-clock tests and a Windows
-  smoke check with real input.
-- Session-lock tracking requires a Windows integration test or a documented
-  manual release checklist where automation is impractical.
+- The built-in activity source requires injected-clock tests and a smoke check
+  with real input on each platform.
+- Session-lock tracking requires an integration test or a documented manual
+  release checklist on each platform where automation is impractical.
 - Accessibility is a release criterion: state is conveyed by text/icon shape or
   tooltip in addition to colour.
 
@@ -112,7 +114,7 @@ require a documented rationale and an update to affected specifications. The
 initial constitution becomes ratified when the first product specification is
 approved.
 
-**Version**: 1.3.0 | **Ratified**: 2026-07-27 | **Last Amended**: 2026-11-28
+**Version**: 1.4.0 | **Ratified**: 2026-07-27 | **Last Amended**: 2026-12-21
 
 Amendment 1.1.0 (2026-10-11): ActivityWatch is no longer a prerequisite. The
 owner chose a built-in idle detection source as the default (decision D-021 in
@@ -129,3 +131,11 @@ Windows. Principle VII states parity; Principles III and V and the platform
 constraint no longer name Windows alone. Decision D-026 in
 `docs/product-decisions.md` records the evidence Linux gives. Affected
 specifications: `specs/005-linux-support/`.
+
+Amendment 1.4.0 (2026-12-21): the owner made macOS a platform equal to
+Windows and Linux (question Q12 of `specs/006-macos-support/lots.md`).
+Principle III names the menu bar of macOS and what Bientôt does when macOS
+hides its item; Principle VII and the product constraints name three
+platforms, and the smoke check and the session-lock check apply to each
+platform. Decision D-027 in `docs/product-decisions.md` records the evidence
+macOS gives. Affected specifications: `specs/006-macos-support/`.

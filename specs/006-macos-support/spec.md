@@ -4,8 +4,8 @@
 
 **Created**: 2026-12-12
 
-**Status**: Draft. The open questions of `lots.md` wait for the owner. The
-plan is written for each recommended answer.
+**Status**: Approved: the owner answered the open questions of `lots.md`,
+the last on 2026-12-21 (« Clarifications » below).
 
 **Input**: Lot M0 of epic #345 (issue #346). Bientôt runs on macOS as a
 native, signed and notarized app, a platform of the same standing as Windows
@@ -35,6 +35,44 @@ questions.
   Developer ID signing and notarization in CI, with the secrets in the
   `release` environment; M6 in-app updates; M7 release, site and usage
   signal; M8 the launch.
+
+### Answers to Q1–Q13 (2026-12-21)
+
+The owner answered Q1 to Q13 of `lots.md`, one at a time: Q1 on
+2026-12-13, Q2 on 2026-12-17, the others on 2026-12-21. Every answer is the
+recommended one. Q9 adds one fact: the owner's Mac runs macOS 27, not the
+minimum version.
+
+- Q1: the minimum is macOS 15 Sequoia (`LSMinimumSystemVersion` 15.0).
+- Q2: Apple silicon only. An Intel Mac cannot open the app.
+- Q3: direct download only, signed with Developer ID and notarized. No Mac
+  App Store build, so no App Sandbox.
+- Q4: the bundle identifier is `dev.bientot.Bientot`, the Linux app id.
+- Q5: the download is a disk image holding the app, signed, notarized and
+  stapled, with a link to Applications. No `.pkg` is published, so no
+  Developer ID Installer certificate is needed.
+- Q6: one release for all platforms or none. Mac files ship in releases as
+  « preview » from M7, unlisted on the site until the launch (T086).
+- Q7: « Avant Bientôt » covers the login to the first start, minus known
+  sleep, as one provisional review that says locks are unknown, as on Linux
+  (D-026). This is recorded as D-027.
+- Q8: lock and unlock come from `com.apple.screenIsLocked` and
+  `com.apple.screenIsUnlocked`, which Apple does not document. When they do
+  not arrive, the lock state is unknown (FR-013). T031 checks them again on
+  each major version of macOS.
+- Q9: the **[DESKTOP]** tasks run on the owner's Apple silicon MacBook with a
+  notch, with a second display. That Mac runs macOS 27, not macOS 15, so
+  every check by hand runs on macOS 27. macOS 15 is covered only by the CI
+  runner `macos-15`, a virtual machine with no lid, no notch and no real
+  sleep. No real Mac runs macOS 15 or 26. Claude drives the MacBook remotely
+  when the owner connects it, as the Linux virtual machines of spec 005.
+- Q10: CI notarizes with an App Store Connect API key, kept in the `release`
+  environment.
+- Q11: the owner's individual Apple Developer membership signs the app.
+  Gatekeeper and `codesign -dv` show the account holder's legal name.
+- Q12: constitution 1.4.0 is ratified as written in `plan.md` (T003).
+- Q13: the app is `Bientôt.app` in the Finder. The executable inside stays
+  `bientot`.
 
 ## Background: where the code stands
 
@@ -86,9 +124,9 @@ In scope:
 Out of scope:
 
 - Multi-machine sync, pairing and any network permission it needs (spec 007).
-- The Mac App Store (open question Q3 recommends against it).
-- Intel Macs, unless the owner answers Q2 otherwise.
-- macOS versions older than the minimum of Q1.
+- The Mac App Store (Q3).
+- Intel Macs (Q2).
+- macOS versions older than macOS 15 (Q1).
 - Homebrew casks maintained by the project. A community cask is welcome
   and can point at the release files.
 - A setting to hide the menu bar item or to show the remaining time as text
@@ -97,13 +135,13 @@ Out of scope:
   either).
 - Translations beyond French and English.
 
-## Supported macOS (proposed, waits for Q1 and Q2)
+## Supported macOS
 
-| Item | Proposal | Why |
+| Item | Value | Why |
 | --- | --- | --- |
-| Minimum version | macOS 15 Sequoia | The oldest version Apple still patches in December 2026, and the oldest image of GitHub's macOS runners: every supported version can be tested. Every Apple silicon Mac runs it. `SMAppService` needs macOS 13 |
+| Minimum version | macOS 15 Sequoia | The oldest version Apple still patches in December 2026, and the oldest image of GitHub's macOS runners: every supported version can be tested in CI. Every Apple silicon Mac runs it. `SMAppService` needs macOS 13 |
 | Architecture | Apple silicon (arm64) only | macOS 27 runs on Apple silicon only; Rust demoted `x86_64-apple-darwin` to Tier 2; GitHub retires its Intel macOS runners in 2027 (`research.md`, R15) |
-| Validation | One real Apple silicon Mac for every **[DESKTOP]** task, plus the GitHub runner for what CI can prove | Lock, sleep, the notch, a second display and Gatekeeper need real hardware (Q9) |
+| Validation | The owner's Apple silicon MacBook with a notch, on macOS 27, with a second display, for every **[DESKTOP]** task; the GitHub `macos-15` runner for what CI can prove, and for macOS 15 | Lock, sleep, the notch, a second display and Gatekeeper need real hardware (Q9). No real Mac runs macOS 15 or 26: a behaviour that differs there and needs real hardware is not checked by hand |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -390,7 +428,7 @@ from Linux, and one that adds a macOS condition in shared code.
   appearance. The icon art reads on both: Bientôt draws for the appearance
   of the status button, or one art with its own contrast (A-5, panel
   review).
-- **Apple silicon and Intel.** The proposal ships arm64 only (Q2). macOS
+- **Apple silicon and Intel.** Bientôt ships arm64 only (Q2). macOS
   refuses to open an arm64-only app on an Intel Mac; the download page
   says that Bientôt needs a Mac with Apple silicon.
 - **Rosetta.** An arm64 build never runs under Rosetta.
@@ -664,7 +702,7 @@ on it. `research.md` gives what is known of each.
 | A-4 | The item's rect maps onto GPUI's display bounds on every display, including a menu bar on a second display at another scale | T022 |
 | A-5 | The menu bar's light or dark appearance can be read from the status button and its changes observed | T023 |
 | A-6 | The HID idle time needs no permission, works in a hardened, unsandboxed app, and ignores events other apps post | T030 |
-| A-7 | `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` are posted on macOS 15, 26 and 27 for Lock Screen, the lock shortcut, the screen saver and display sleep with a password, and lid close | T031 |
+| A-7 | `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` are posted on every supported macOS for Lock Screen, the lock shortcut, the screen saver and display sleep with a password, and lid close. T031 observes them on macOS 27, the owner's Mac, and again on each new major version (Q8). No real Mac checks macOS 15 or 26 (Q9); where they do not arrive, the lock state is unknown (FR-013) | T031 |
 | A-8 | The `NSWorkspace` session notifications fire for fast user switching and for a remote session taking the console | T031 |
 | A-9 | `willSleep` and `didWake` reach an accessory app with no visible window | T032 |
 | A-10 | App Nap does not stretch the 5-second sampling past the SC-005 tolerance, or a process activity that allows idle sleep prevents it | T033 |
@@ -683,8 +721,9 @@ on it. `research.md` gives what is known of each.
 
 Other assumptions:
 
-- The owner has, or will buy, one Apple silicon Mac on the minimum macOS
-  version for **[DESKTOP]** tasks (Q9).
+- The **[DESKTOP]** tasks run on the owner's Apple silicon MacBook with a
+  notch, on macOS 27, with a second display (Q9). macOS 15 is tested only by
+  the `macos-15` CI runner, which has no lid, no notch and no real sleep.
 - The owner's Apple Developer Program membership stays active. Releases
   stop, but installed copies keep running, if it lapses (`research.md`,
   R13).
@@ -710,8 +749,8 @@ and no more:
 
 ## Dependencies
 
-- Constitution 1.4.0 and decision D-027 ratified (Lot M0, second pull
-  request) before M1 merges its gate change and before M3 records history.
+- Constitution 1.4.0 and decision D-027, which M1's gate change and M3's
+  history need: ratified on 2026-12-21 (Lot M0, T003 and T004).
 - Spec 005 (Linux) is far enough that the ports and the composition root
   exist; its later lots are independent.
 - Spec 003 (plugins) is unchanged; its tests gain a macOS run.

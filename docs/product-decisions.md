@@ -564,6 +564,28 @@ inhibits idle (a video call) makes the user look active. That is accepted,
 written to the diagnostic log and documented in `docs/platforms.md` (question
 Q12).
 
+### D-027 — Evidence on macOS
+
+Decided on 2026-12-21 by the owner (questions Q7 and Q8 of
+`specs/006-macos-support/lots.md`). Specified in `specs/006-macos-support/`.
+
+The accounting rules of macOS are those of Windows. Evidence comes from the
+system: input idle time from Core Graphics' HID event state, lock and unlock
+from the screen-lock notifications macOS posts to other apps, the session
+becoming inactive from `NSWorkspace`, sleep and wake from `NSWorkspace`, past
+sleep from the power management log when the user may read it.
+
+The screen-lock notifications are not a documented interface. When none
+arrives, the session state is unknown and the day is accounted from activity
+alone, as D-026 says for Linux; the diagnostic export says so. Whether they
+still arrive is checked again on each major version of macOS.
+
+macOS keeps no readable record of past locks. The first-start rebuild
+(« Avant Bientôt ») follows D-026: from the login to the first start, minus
+known sleep, as one provisional review whose text says that locked time is not
+known. It is never credited without the review. When the login time is not
+known, nothing is rebuilt.
+
 ## Later decisions
 
 - whether and under which license to open-source the repository;

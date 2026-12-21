@@ -55,14 +55,15 @@ the macOS decoder and require identical ledger rows; a socket-path length
 test. Real Macs are validated by hand with `quickstart.md`.
 
 **Target Platform**: Windows 11 x64 and Linux as today. macOS 15 and later
-on Apple silicon, as proposed in Q1 and Q2.
+on Apple silicon (Q1, Q2).
 
 **Project Type**: desktop application, Cargo workspace.
 
 **Performance Goals**: same as Windows. Flyout visible under 1 s from a
 click on a warm start; ready file under 1 s from process start; under
 60 MB resident at rest. Reported on the hosted runner, enforced on the
-reference Mac by hand before the launch.
+reference Mac, the owner's MacBook on macOS 27 (Q9), by hand before the
+launch.
 
 **Constraints**: stripped `release` and `direct` executables under 20 MB,
 enforced in `Rust on macOS` once measured (A-17). No administrator rights,
@@ -76,24 +77,25 @@ folder; one CI job and one release job; one site section.
 
 ## Constitution Check
 
-Checked against constitution 1.3.0, then against the 1.4.0 proposed below.
+Checked against constitution 1.3.0, then against 1.4.0, below, which the
+owner ratified on 2026-12-21 (Q12).
 
 | Principle | Check | Result |
 | --- | --- | --- |
 | I. Local data and privacy | macOS reads input idle time only, never events; asks for no input permission. The power log and the session dictionary are read locally. The usage signal gains a channel value, no field (`contracts/usage-signal.md`) | Pass |
-| II. Truthful accounting | Missing lock reports, an unreadable power log and refused notifications are shown, never guessed. « Avant Bientôt » cannot know past locks: decision D-027 (Q7) before M3 records history | Pass, Q7 open |
+| II. Truthful accounting | Missing lock reports, an unreadable power log and refused notifications are shown, never guessed. « Avant Bientôt » cannot know past locks: decision D-027 (Q7, Q8), recorded before M3 records history | Pass |
 | III. Tray-first experience | The menu bar is the tray of macOS; the text names it in the amendment. A hidden item is a stated limit with a way back (FR-009) | Pass with amendment |
 | IV. Performance budget | Same budgets, measured by the same scripts | Pass |
 | V. Simple modular design | One backend crate, one new binding crate (`objc2-service-management`). The tray adapter is shared with Windows; the single-instance code with Linux | Pass |
 | VI. Plugin extensions | The runtime is pure Rust; its tests and hostile corpus run on macOS | Pass |
-| VII. Platform parity | Names two platforms. Amended to three | Pass with amendment |
+| VII. Platform parity | Names two platforms. Amended to three. Until M1 adds `Rust on macOS` (T012), pull requests run no macOS job; no macOS backend exists before M1 (T010, T011) | Pass with amendment |
 | Constraints: « Bientôt supports Windows and Linux » | Amended | Pass with amendment |
-| Workflow rule 2 (accounting changes need a recorded decision) | D-027 proposed below | Pass once ratified |
+| Workflow rule 2 (accounting changes need a recorded decision) | D-027, below, in `docs/product-decisions.md` | Pass |
 
 ### Proposed amendment: constitution 1.4.0
 
-Applied by task T003 after the owner ratifies it (Q12). Minor version: texts
-widened, nothing removed.
+The owner ratified it as written on 2026-12-21 (Q12); task T003 applied it.
+Minor version: texts widened, nothing removed.
 
 1. **Principle III**: replace « the system tray of the desktop (the
    notification area on Windows, a StatusNotifierItem host on Linux) » with
@@ -115,8 +117,8 @@ widened, nothing removed.
 
 ### Proposed decision: D-027
 
-Added to `docs/product-decisions.md` by task T004 once Q7 and Q8 are
-answered. Text for the recommended answers:
+The owner took the recommended answers to Q7 and Q8 on 2026-12-21; task
+T004 added this text to `docs/product-decisions.md`:
 
 > **D-027: Evidence on macOS.** The accounting rules of macOS are those of
 > Windows. Evidence comes from the system: input idle time from Core
@@ -128,6 +130,8 @@ answered. Text for the recommended answers:
 > The screen-lock notifications are not a documented interface. When none
 > arrives, the session state is unknown and the day is accounted from
 > activity alone, as D-026 says for Linux; the diagnostic export says so.
+> Whether they still arrive is checked again on each major version of
+> macOS.
 >
 > macOS keeps no readable record of past locks. The first-start rebuild
 > (« Avant Bientôt ») follows D-026: from the login to the first start,
@@ -147,7 +151,7 @@ specs/006-macos-support/
 ├── data-model.md        # new variants, placement, ledger origins, files
 ├── quickstart.md        # manual validation on a real Mac
 ├── tasks.md             # tasks by lot
-├── lots.md              # one row per GitHub issue, open questions
+├── lots.md              # one row per GitHub issue, the questions
 ├── checklists/requirements.md
 └── contracts/
     ├── macos-backends.md   # API per port, states, selection
@@ -296,7 +300,7 @@ show the same step without a prompt. **[UI]**, panel review.
 packaging/macos/Bientot.entitlements`. A development build skips signing
 and notarizing. Contract: `contracts/packaging.md`.
 
-**D8. No App Sandbox, no Mac App Store.** As recommended in Q3. The
+**D8. No App Sandbox, no Mac App Store.** As the owner answered Q3. The
 hardened runtime is on; the entitlements file lists no exception.
 
 ### No scattered conditions
@@ -338,8 +342,10 @@ R17).
   panel (designer critique, UX writing, screenshot review) and update the
   GPUI mockups and the design system in the same pull request.
 - **Real Macs.** Tasks marked **[DESKTOP]** cannot be proven by CI. Each
-  says what to observe. Results go to `research.md` under « Validation
-  results » with the date, the Mac model, the macOS version and the build.
+  says what to observe. They run on the owner's MacBook, on macOS 27 (Q9);
+  macOS 15 is covered only by `Rust on macOS`. Results go to `research.md`
+  under « Validation results » with the date, the Mac model, the macOS
+  version and the build.
 - **Owner.** Tasks marked **[OWNER]** need the Apple account, a secret or a
   decision only the owner has.
 - **Issues.** One issue per lot under epic #345, opened when the lot

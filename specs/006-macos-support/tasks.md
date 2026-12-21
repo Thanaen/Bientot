@@ -30,7 +30,11 @@ Three marks beside the task:
   machine does not count: no lid, no Touch ID, no notch, no real sleep).
   The task says what to observe; the result goes to `research.md`,
   « Validation results », with the date, the Mac model, the macOS version
-  and the build.
+  and the build. The reference Mac is the owner's Apple silicon MacBook
+  with a notch, on macOS 27, with a second display; Claude drives it when
+  the owner connects it (Q9). No real Mac runs macOS 15 or 26: the
+  `macos-15` runner of `Rust on macOS` is the only check of the minimum
+  version.
 - **[OWNER]**: needs the Apple account, a secret or a decision only the
   owner has.
 
@@ -44,11 +48,11 @@ through code all platforms share.
 **PR M0b** `docs(repo): ratify macOS in the constitution and D-027`. M0b
 blocks the gate change of M1 and the history of M3.
 
-- [ ] T001 [OWNER] Ask Q1 to Q13 of `specs/006-macos-support/lots.md` one at a time; record the answers in a « Clarifications » section of `spec.md`; adjust the parity matrix, `contracts/`, `data-model.md` and the tasks each answer changes.
-- [ ] T002 Rerun the `speckit-analyze` checks on `specs/006-macos-support/` after T001 and fix every critical finding in the same pull request.
-- [ ] T003 Amend `.specify/memory/constitution.md` to 1.4.0 with the text of `plan.md` (Principles III and VII, the product constraints); update the sync impact report at its head. Needs Q12.
-- [ ] T004 Add D-027 to `docs/product-decisions.md` with the text of `plan.md`, corrected by the answers to Q7 and Q8.
-- [ ] T005 [P] Add a « macOS » section to `docs/platforms.md` (supported versions and architecture from Q1 and Q2, « in progress », no date) and a macOS column to its parity matrix from `spec.md`; fix the data-folder row of Linux, which says `~/.local/share/bientot` where `docs/privacy.md` and the code say `Bientot`.
+- [x] T001 [OWNER] Ask Q1 to Q13 of `specs/006-macos-support/lots.md` one at a time; record the answers in a « Clarifications » section of `spec.md`; adjust the parity matrix, `contracts/`, `data-model.md` and the tasks each answer changes. Done 2026-12-21: every answer is the recommended one, so the parity matrix stands. Q5 publishes no `.pkg`, so `contracts/packaging.md` and T052 drop the Installer certificate; Q2 removes the Intel alternatives of `contracts/`. Q9: the reference Mac runs macOS 27, not macOS 15, so every **[DESKTOP]** check runs on macOS 27 and only CI covers macOS 15 (T027, T031, T080, `quickstart.md`).
+- [x] T002 Rerun the `speckit-analyze` checks on `specs/006-macos-support/` after T001 and fix every critical finding in the same pull request. Done 2026-12-21: one finding conflicts with the constitution as amended: until M1, pull requests run no macOS job; `plan.md` now says so (Constitution Check, VII). Q9 also left checks that needed a second Mac (T034, T056, step 1 of `quickstart.md`, the M5 row of `lots.md`); they now run on the reference Mac.
+- [x] T003 Amend `.specify/memory/constitution.md` to 1.4.0 with the text of `plan.md` (Principles III and VII, the product constraints); update the sync impact report at its head. Needs Q12. Done 2026-12-21: version 1.4.0 with the three texts of `plan.md`; the amendment note follows 1.3.0's at the end of the file.
+- [x] T004 Add D-027 to `docs/product-decisions.md` with the text of `plan.md`, corrected by the answers to Q7 and Q8. Done 2026-12-21: the text of `plan.md`, plus the check on each major macOS version that Q8 asks for.
+- [x] T005 [P] Add a « macOS » section to `docs/platforms.md` (supported versions and architecture from Q1 and Q2, « in progress », no date) and a macOS column to its parity matrix from `spec.md`; fix the data-folder row of Linux, which says `~/.local/share/bientot` where `docs/privacy.md` and the code say `Bientot`. Done 2026-12-21: the Linux and Flatpak cells now say `Bientot`, as `crates/bientot-store/src/data_directory.rs` does.
 
 **Checkpoint**: the constitution names three platforms; D-027 exists.
 
@@ -81,7 +85,7 @@ the menu bar icon, its menu and the flyout on macOS`.
 - [ ] T024 [DESKTOP] On a notched MacBook, fill the menu bar until the item hides; then turn Bientôt off in System Settings › Menu Bar (macOS 26 and later). Open the app again from Applications: observe the flyout at the top right of the main display. Command-drag the item, restart: observe it keeps its place (A-22).
 - [ ] T025 [US2] Move `crates/bientot-app/src/platform/windows/tray.rs` to `platform/tray_icon.rs`, used by `windows.rs` and `macos.rs` (plan D2); Windows behaviour unchanged. Add `FlyoutPlacement::Below` to `crates/bientot-platform/src/placement.rs` and its mapping to GPUI window bounds in `crates/bientot-app/src/shell.rs`, with placement tests for a menu bar on a second display, a scale of 2, and the clamp at the right edge (plan D5). Implement the macOS `Desktop` and `Tray` in `platform/macos.rs` per `contracts/macos-backends.md`.
 - [ ] T026 [UI] [DESKTOP] `ReducedMotion` from `accessibilityDisplayShouldReduceMotion` in `crates/bientot-macos/src/motion.rs`. Observe: the flyout follows light and dark; turning on Reduce motion stops its transitions; VoiceOver reads the remaining time, the buttons and the week with the names Narrator reads (A-18); Tab reaches every control.
-- [ ] T027 [UI] `.Mac` variants of the menu bar and startup texts of `contracts/copy.md` in `crates/bientot-app/strings/{fr-FR,en-US}.resw`; widen the SC-012 test of `crates/bientot-app/src/strings/tests.rs` to three platforms with its lists of texts each platform never shows. The panel checks Apple's French names against macOS 15 and 26.
+- [ ] T027 [UI] `.Mac` variants of the menu bar and startup texts of `contracts/copy.md` in `crates/bientot-app/strings/{fr-FR,en-US}.resw`; widen the SC-012 test of `crates/bientot-app/src/strings/tests.rs` to three platforms with its lists of texts each platform never shows. The panel checks Apple's French names against macOS 27 on the reference Mac (Q9).
 - [ ] T028 [UI] Replace `ctrl-` with GPUI's `secondary-` in `crates/bientot-app/src/text_input.rs` and `crates/bientot-app/src/flyout.rs`; `KeyControl.Mac` shows ⌘. Windows and Linux screenshots identical; a test reads each binding's modifier per platform.
 - [ ] T029 [UI] Screenshots of the flyout, the week and the settings on macOS: from `bientot-screenshots` on the runner if T012 found GPUI renders there, else captured on the real Mac and attached to the pull request.
 
@@ -94,10 +98,10 @@ the menu bar icon, its menu and the flyout on macOS`.
 M3b needs D-027 (T004).
 
 - [ ] T030 [US2] [DESKTOP] `crates/bientot-macos/src/idle.rs`: read the HID and the combined-session idle times side by side in a test build; type, move the pointer, use the trackpad, then run a mouse-jiggler app and `caffeinate -u`. Observe which table each resets, and that no permission prompt appears in a hardened, signed build (A-6). Keep the table that ignores posted events. Pick the uptime clock with the golden-ledger test against the Windows decoder.
-- [ ] T031 [US2] [DESKTOP] Log every distributed and workspace notification while doing, on macOS 15 and 26 (and 27 when a Mac runs it): Apple menu › Lock Screen, Control-Command-Q, the screen saver with « Require password » immediately, display sleep with the same, lid close and open, Touch ID unlock, fast user switching, a Screen Sharing session. Record which post `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked`, which post the session notifications, and whether `CGSessionCopyCurrentDictionary` holds `CGSSessionScreenIsLocked` (A-7, A-8).
+- [ ] T031 [US2] [DESKTOP] Log every distributed and workspace notification while doing, on macOS 27, the reference Mac's version (Q9), and again on each new major version (Q8): Apple menu › Lock Screen, Control-Command-Q, the screen saver with « Require password » immediately, display sleep with the same, lid close and open, Touch ID unlock, fast user switching, a Screen Sharing session. Record which post `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked`, which post the session notifications, and whether `CGSessionCopyCurrentDictionary` holds `CGSSessionScreenIsLocked` (A-7, A-8).
 - [ ] T032 [US2] `crates/bientot-macos/src/lifecycle.rs`: the portable state machine from notifications to `LifecycleChange`, with `Unavailable → Live` lock reporting and duplicate suppression, tested on any OS; the `native` observers. Golden-ledger test: one timeline through the Windows decoder and the macOS decoder gives identical rows (SC-001). [DESKTOP] Sleep from the Apple menu and by closing the lid; observe the sleep in the day with the right bounds (A-9).
 - [ ] T033 [DESKTOP] Run Bientôt for one hour with no window open, on battery, and log the gap between activity samples; repeat with a `userInitiatedAllowingIdleSystemSleep` activity. Keep the activity only if the gaps exceed the SC-005 tolerance without it (A-10).
-- [ ] T034 [US7] [DESKTOP] Capture `pmset -g log` as a standard user on two Macs, keep only the `Sleep`, `Wake`, `DarkWake` and `Start` lines as fixtures; write `crates/bientot-macos/src/power_log.rs` (parser, `PowerBoundaryLog`, boot time fallback) with fixture tests (A-11). Origins `macos-power-history` and `macos-boot-time`.
+- [ ] T034 [US7] [DESKTOP] Capture `pmset -g log` as a standard user on the reference Mac (Q9: there is no second Mac), keep only the `Sleep`, `Wake`, `DarkWake` and `Start` lines as fixtures; write `crates/bientot-macos/src/power_log.rs` (parser, `PowerBoundaryLog`, boot time fallback) with fixture tests (A-11). Origins `macos-power-history` and `macos-boot-time`.
 - [ ] T035 [US7] [DESKTOP] Read the console login time from `utmpx` and from the `loginwindow` process start; compare with the real login time after a restart and after a sleep; check that `log show` cannot give past locks without elevation. Write `crates/bientot-macos/src/session_history.rs` with `LockHistory::NotRecorded` (A-12).
 - [ ] T036 [US7] [UI] « Avant Bientôt » on macOS per D-027 through the existing recovery of `crates/bientot-platform/src/session_history.rs`; the review text of `contracts/copy.md`; origin `macos-session-history`. [DESKTOP] On a new data folder at mid-day, observe the review with the macOS text; accepting and refusing both work.
 - [ ] T037 [US3] Diagnostic export: the macOS version, the architecture, the install kind and each backend in `Backends`, no computer name, user name or serial number; a missing backend is named, not left out; a test over the export (FR-031, SC-006).
@@ -127,11 +131,11 @@ instance on macOS`.
 
 - [ ] T050 [US5] `scripts/release-direct.sh --target osx-arm64` without signing: `cargo build --features direct`, `vpk pack` for `osx`. Run it in `Rust on macOS`; record every file vpk writes and its name; amend `contracts/packaging.md` (A-16, bundle half).
 - [ ] T051 [US5] `vpk pack --plist` takes the `Info.plist` of T040; add `packaging/macos/Bientot.entitlements` (no exception), the `.icns` rendered from the Store logo's SVG; `plutil -lint` in `Rust on macOS`. [DESKTOP] Sign locally with the hardened runtime and run with plugins installed: observe they load and run (A-21).
-- [ ] T052 [OWNER] Create the Developer ID Application certificate (and the Installer one if Q5 keeps a `.pkg`) and the notarization credential chosen in Q10; add the secrets of `contracts/packaging.md` to the `release` environment.
+- [ ] T052 [OWNER] Create the Developer ID Application certificate under the individual membership (Q11) and an App Store Connect API key for notarization (Q10); add the secrets of `contracts/packaging.md` to the `release` environment.
 - [ ] T053 [US5] Signing and notarization in `scripts/release-direct.sh` when the secrets are present: temporary keychain in `$RUNNER_TEMP`, `notarytool store-credentials`, `vpk pack` with the signing options, keychain deleted on failure too.
 - [ ] T054 [US5] The disk image of Q5: `hdiutil create` from the stapled bundle with an `/Applications` link, signed, notarized, stapled.
 - [ ] T055 [US5] The release gates of `contracts/packaging.md` (signature, notarization, Gatekeeper, architecture) as a script run by the release job.
-- [ ] T056 [US5] [DESKTOP] On a Mac that never ran Bientôt, download the draft release's disk image with Safari, open it, drag the app to Applications, open it; repeat with the network off. Observe only the standard « downloaded from the Internet » confirmation, then the onboarding; time it (SC-003).
+- [ ] T056 [US5] [DESKTOP] On the reference Mac, in a user account that never ran Bientôt (Q9: there is no second Mac), download the draft release's disk image with Safari, open it, drag the app to Applications, open it; repeat with the network off. Observe only the standard « downloaded from the Internet » confirmation, then the onboarding; time it (SC-003).
 - [ ] T057 [P] `docs/code-signing.md`: the macOS build, who signs it, what Gatekeeper shows, how to check it with `codesign --verify`, `spctl --assess` and `gh attestation verify`.
 
 **Checkpoint**: a release job can produce a notarized Mac app.
@@ -170,7 +174,7 @@ send the usage signal from macOS`).
 **PR M8a** `docs(repo): document Bientôt on three platforms`.
 **PR M8b** `feat(app): ship Bientôt for macOS`.
 
-- [ ] T080 [DESKTOP] Run every step of `quickstart.md` on the reference Mac at the minimum macOS version and on the newest macOS, with the release build from a preview release; record each result.
+- [ ] T080 [DESKTOP] Run every step of `quickstart.md` on the reference Mac (macOS 27, Q9), with the release build from a preview release; record each result, and that macOS 15 was covered by `Rust on macOS` only.
 - [ ] T081 [DESKTOP] Run the Windows checks and the Linux quickstart of spec 005 on the same release, to prove the release workflow change broke neither.
 - [ ] T082 Close every assumption A-1 to A-22 of `spec.md` with its result and the task that settled it; correct the parity matrix where one failed.
 - [ ] T083 [P] `README.md`, `CONTRIBUTING.md` (building on a Mac, `Rust on macOS`), `docs/platforms.md` (macOS out of « in progress »), `docs/architecture.md`, `docs/startup-registration.md` (a macOS section), `docs/troubleshooting.md`.

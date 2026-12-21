@@ -31,9 +31,8 @@ Nothing else changes: three keys, same cadence, same opt-out, same
 run`, no bundle) sends nothing, as today.
 
 Not proposed: the macOS version, the Mac model, the architecture (the
-release ships arm64 only; if Q2 adds Intel, the download counts of each
-file give it), the locale. Each would be new data leaving the machine
-(Principle I) for no testing decision this spec needs. Linux's two extra
+release ships arm64 only, Q2), the locale. Each would be new data leaving
+the machine (Principle I) for no testing decision this spec needs. Linux's two extra
 keys exist because Linux desktops need different backends; every Mac uses
 the same ones.
 
