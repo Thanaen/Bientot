@@ -46,6 +46,8 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 ```
 
+On Windows and macOS, leave out `--all-features`: the `screenshots` feature builds only on Linux.
+
 The first version of the app, then called WorkTime, was a .NET app, removed in October
 2026. The Rust app reads the same data files, so several tests replay what the .NET code
 computed or wrote:
@@ -87,9 +89,9 @@ bun test
 ```
 
 To fuzz what Bientôt reads from disk (`settings.json`, transfer files, and the dates and
-instants of the ledger), install nightly Rust and
+instants of the ledger) or receives from plugins, install nightly Rust and
 [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html), then run a target of `fuzz/`
-(`codec`, `settings` or `transfer`):
+([the list](docs/ci-quality-gates.md#fuzzing)):
 
 ```bash
 cp Cargo.lock fuzz/Cargo.lock
@@ -97,8 +99,8 @@ fuzz/seed.sh
 cd fuzz && cargo +nightly fuzz run settings -- -max_total_time=60
 ```
 
-A failing input lands in `fuzz/artifacts/<target>/`. Turn it into a regular test of
-`bientot-store` once it is fixed.
+A failing input lands in `fuzz/artifacts/<target>/`. Turn it into a regular test of the
+crate it broke once it is fixed.
 
 ### Check both platforms
 
@@ -353,7 +355,9 @@ The project follows [GitHub Spec Kit](https://github.com/github/spec-kit).
     public holidays.
   - `005-linux-support` holds the Linux build: the platform ports, the Linux
     backends, the packages and their CI gates.
-- `.specify/feature.json` names the active feature folder.
+  - `006-macos-support` holds the macOS build, specified and not started.
+- `.specify/feature.json` names the active feature folder. Git ignores it: each
+  checkout has its own.
 - `.specify/templates/` and `.specify/scripts/` are the Spec Kit templates and
   PowerShell scripts.
 - The Spec Kit skills are in `.claude/skills/` (Claude Code, `/speckit-plan`)

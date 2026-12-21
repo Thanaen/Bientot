@@ -3,9 +3,8 @@
 Bientôt is one Rust process with a [GPUI](https://www.gpui.rs/) interface,
 built for Windows and for Linux. The rules live in crates that build and test
 on any OS; only the system calls and the windows on screen need the system
-they are for. The Linux build runs but is not released, and it records no
-activity ([Platforms](#platforms)). This page describes the code as of
-November 2026.
+they are for. The Linux build runs but is not released
+([Platforms](#platforms)).
 
 ## Crates
 
@@ -112,8 +111,8 @@ window that says why and offers the diagnostic export
    threshold (180 s by default) and stores the settled ones. Time before
    Bientôt starts and the pending tail after the last input stay unknown. See
    the [built-in source contract](../specs/001-core-workday-indicator/contracts/built-in-activity-source.md).
-   On Linux the probe answers « unknown », so the source reports that it
-   cannot read input and records no span.
+   On Linux, when no idle backend of the session answers, the source reports
+   that it cannot read input and records no span.
 2. **Routing.** `bientot_core::routing` sends each part of a read to the
    source selected at that instant. ActivityWatch, an optional source of the
    first .NET app, is no longer read: the days it covered keep their stored
