@@ -97,6 +97,6 @@ the same contents as on the other platforms (`docs/privacy.md`). Its
 | Item | Value | Fixed by |
 | --- | --- | --- |
 | Bundle identifier | `dev.bientot.Bientot` | Q4. Cannot change after the launch without losing the notification permission and the Login Items entry |
-| Signing team | The owner's Developer ID team | The Apple account (Q11) |
+| Signing team | The owner's Developer ID team | The owner's individual Apple Developer membership (Q11) |
 | Velopack pack id | `<packId>`: the pack id of Windows and Linux, unchanged | `scripts/release-direct.sh` |
 | Display name | `Bientôt` | Q13 |

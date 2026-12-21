@@ -14,15 +14,15 @@ on.
 
 | Lot | PR title | Goal | Tasks | Depends on | Verification | Size | Needs owner decision |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M0 | `docs(repo): spec macOS support (specs/006-macos-support)` (+ `docs(repo): ratify macOS in the constitution and D-027`) | The spec is reviewed; the project's rules name three platforms; the accounting decision for macOS is recorded | T001 to T005 | none | `speckit-analyze` checks clean; constitution at 1.4.0; D-027 in `docs/product-decisions.md`; `docs/platforms.md` has a macOS section | S | **Yes**: Q1 to Q13 |
+| M0 | `docs(repo): spec macOS support (specs/006-macos-support)` (+ `docs(repo): ratify macOS in the constitution and D-027`) | The spec is reviewed; the project's rules name three platforms; the accounting decision for macOS is recorded | T001 to T005 | none | `speckit-analyze` checks clean; constitution at 1.4.0; D-027 in `docs/product-decisions.md`; `docs/platforms.md` has a macOS section | S | Q1 to Q13: answered on 2026-12-21 |
 | M1 | `ci(repo): build and test Bientôt on macOS in every pull request` | Every pull request compiles, lints and tests three platforms; a macOS executable is measured and started | T010 to T018 | M0 (gate change) | `Rust on macOS` green on `macos-15`; size reported against 20 MB; gate refuses a seeded macOS condition; Windows and Linux screenshots identical to `main`; T016 on a real Mac | M | Add `Rust on macOS` to required checks (T018) |
 | M2 | `build(app): show the menu bar icon, its menu and the flyout on macOS` (+ `build(app): spike the menu bar item and the flyout on macOS`) | The menu bar item, its menu and the flyout behave like the Windows tray; assumptions A-1 to A-5 and A-22 become facts first | T020 to T029 | M1 | « Spike results (M2) » in `research.md`; placement tests; steps 4 to 15 of `quickstart.md`; panel approval of the icon and texts; screenshots | L | Only if the spike fails with no fallback (A-1 to A-3) |
 | M3 | `build(app): detect activity, lock and sleep on macOS` (+ `build(app): recover power and session history on macOS`) | A day on a Mac is counted by the rules of Windows; past sleep and the time before the first start by D-027 | T030 to T038 | M2, M0 (D-027) | Golden ledger identical to the Windows decoder (SC-001); fixture tests from real `pmset` logs; steps 16 to 24, 27 and 28; one full day within 2 minutes (SC-005) | L | Answered by Q7 and Q8 |
 | M4 | `build(app): show reminders, start at sign-in and keep one instance on macOS` | Reminders, Login Items and one instance, with truthful states; data crosses platforms | T040 to T046 | M2 | Startup state mapping tests; two-process test on macOS and Linux; cross-platform fixtures (SC-010); steps 25, 26 and 29 to 37 in a development bundle; panel approval | M | No |
-| M5 | `build(app): package Bientôt as a macOS app bundle` (+ `ci(repo): sign and notarize the macOS app in the release workflow`) | A release job produces a signed, notarized and stapled disk image | T050 to T057 | M4, T052 | `plutil -lint`, `codesign --verify`, `spctl --assess`, `stapler validate` and `lipo` gates green on a draft release; steps 1 and 2 on a clean Mac (SC-003) | L | **Yes**: certificates and secrets (T052), Q5, Q10, Q11 |
+| M5 | `build(app): package Bientôt as a macOS app bundle` (+ `ci(repo): sign and notarize the macOS app in the release workflow`) | A release job produces a signed, notarized and stapled disk image | T050 to T057 | M4, T052 | `plutil -lint`, `codesign --verify`, `spctl --assess`, `stapler validate` and `lipo` gates green on a draft release; steps 1 and 2 in a user account that never ran Bientôt (SC-003) | L | **Yes**: certificates and secrets (T052); Q5, Q10 and Q11 are answered |
 | M6 | `build(app): update the macOS app from the app` | An installed copy updates itself like `Setup.exe`, or says why it cannot | T060 to T063 | M5 | Install-kind tests; steps 39 to 41 with two real pre-releases (SC-011) | M | No |
 | M7 | `ci(repo): release Windows, Linux and macOS together` (+ `feat(site): offer Bientôt for macOS`, `docs(repo): describe the usage signal on macOS`) | One release carries three platforms; the site can serve the Mac file; the usage signal counts Mac installs | T070 to T077 | M6 | A draft release holds every file of `contracts/packaging.md` with attestations; script tests; service and app tests of `contracts/usage-signal.md`; Windows and Linux bodies byte-identical; route tests | M | Answered by Q6 |
-| M8 | `feat(app): ship Bientôt for macOS` (+ `docs(repo): document Bientôt on three platforms`) | Everything validated on a real Mac; documents for three platforms; the launch | T080 to T086 | all | All 41 steps of `quickstart.md` on the minimum and the newest macOS; Windows and Linux passes; A-1 to A-22 closed; SC-001 to SC-012 met | L | **Yes**: launch date and announcement (T086) |
+| M8 | `feat(app): ship Bientôt for macOS` (+ `docs(repo): document Bientôt on three platforms`) | Everything validated on a real Mac; documents for three platforms; the launch | T080 to T086 | all | All 41 steps of `quickstart.md` on the owner's Mac, macOS 27 (Q9), with macOS 15 covered by `Rust on macOS` only; Windows and Linux passes; A-1 to A-22 closed; SC-001 to SC-012 met | L | **Yes**: launch date and announcement (T086) |
 
 Order of work, by risk: M0; M1; the M2 spike before anything visible, then
 the rest of M2; M3 and M4 side by side; M5; M6; M7; M8. The spike and
@@ -32,8 +32,12 @@ assumption can change the plan; they come first in their lots.
 ## Open questions for the owner
 
 Each question has a recommended answer, and the plan is written for it.
-« Blocks » says what cannot start without the answer. T001 asks them one
-at a time and records the answers in `spec.md`, « Clarifications ».
+« Blocks » says what cannot start without the answer. The owner answered
+all thirteen, the last on 2026-12-21; the answers are in the
+« Clarifications » section of `spec.md`, and no lot waits on them any
+more. Every answer is the recommended one. For Q9, the owner's MacBook
+runs macOS 27, not the minimum: checks by hand run on macOS 27, and only
+the `macos-15` CI runner covers macOS 15.
 
 **Q1. Which macOS version is the minimum?**
 Options: (a) macOS 13 Ventura, the first with `SMAppService`; (b) macOS 14
@@ -115,6 +119,8 @@ Consequence: (b) cannot check the notch or the lid; (c) has no lid, no
 Touch ID and no real sleep.
 Recommended: **(a)**. Please say what hardware you have. Blocks: every
 **[DESKTOP]** task.
+Answered: (a), with one change: the owner's MacBook runs macOS 27, not the
+minimum macOS 15 (`spec.md`, « Clarifications »).
 
 **Q10. Which credential does CI use to notarize?**
 Options: (a) **an App Store Connect API key in the `release`

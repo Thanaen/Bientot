@@ -1,7 +1,8 @@
 # Contract: packaging, release files and CI gates on macOS
 
 Reasons are in `research.md`, R13 to R17. Values marked « Q » follow the
-recommended answer of that open question and change with the answer.
+owner's answer to that question of `lots.md` (`spec.md`,
+« Clarifications »); every answer is the recommended one.
 
 ## Identity
 
@@ -13,11 +14,11 @@ recommended answer of that open question and change with the answer.
 | `CFBundleExecutable` | `bientot`, the cargo binary name on every platform |
 | Icon | `Bientot.icns`, rendered from the Store logo's SVG at 16, 32, 128, 256 and 512 points, 1x and 2x (`iconutil`) |
 | Velopack pack id | `<packId>`: the pack id of Windows and Linux in `scripts/release-direct.sh`, unchanged |
-| Velopack channel | `osx`, Velopack's default on macOS (`velopack` 1.2.161, `constants.rs`). If Q2 adds Intel: `osx-arm64` and `osx-x64`, as Linux does with `linux-arm64` |
+| Velopack channel | `osx`, Velopack's default on macOS (`velopack` 1.2.161, `constants.rs`). One channel: Apple silicon only (Q2) |
 
 Sources live in `packaging/macos/`: `Info.plist.in`, `Bientot.entitlements`,
-`Bientot.icns` sources, `dmg/` (background and layout, if Q5 keeps the disk
-image).
+`Bientot.icns` sources, `dmg/` (background and layout of the disk image,
+Q5).
 
 ## `Info.plist`
 
@@ -57,7 +58,7 @@ A-21).
 
 | Item | Value |
 | --- | --- |
-| Built by | `scripts/release-direct.sh --target osx-arm64` on a `macos-15` runner: `cargo build --release --locked -p bientot-app --bin bientot --features direct`, then `vpk pack` (Velopack 1.2.161) with `--packId <packId> --packVersion <version> --packDir <dir> --mainExe bientot --plist <file> --icon packaging/macos/Bientot.icns --signAppIdentity "Developer ID Application: <name>" --signInstallIdentity "Developer ID Installer: <name>" --signEntitlements packaging/macos/Bientot.entitlements --notaryProfile bientot --keychain <temporary keychain>` |
+| Built by | `scripts/release-direct.sh --target osx-arm64` on a `macos-15` runner: `cargo build --release --locked -p bientot-app --bin bientot --features direct`, then `vpk pack` (Velopack 1.2.161) with `--packId <packId> --packVersion <version> --packDir <dir> --mainExe bientot --plist <file> --icon packaging/macos/Bientot.icns --signAppIdentity "Developer ID Application: <name>" --signEntitlements packaging/macos/Bientot.entitlements --notaryProfile bientot --keychain <temporary keychain>` |
 | Without secrets | The same command without the signing and notary options: an unsigned bundle for CI checks, never published |
 | Features | `direct` (`release` plus the Velopack updater) |
 | Architecture | `aarch64-apple-darwin` (Q2) |
@@ -70,9 +71,8 @@ A-21).
 | Secret | What |
 | --- | --- |
 | `MACOS_CERTIFICATE_P12_BASE64` | The Developer ID Application certificate and key, base64 of a `.p12` |
-| `MACOS_INSTALLER_CERTIFICATE_P12_BASE64` | The Developer ID Installer certificate, only if the `.pkg` is published (Q5) |
 | `MACOS_CERTIFICATE_PASSWORD` | The `.p12` password |
-| `MACOS_NOTARY_KEY_P8_BASE64`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | An App Store Connect API key for `notarytool store-credentials --key --key-id --issuer` (Q10). With an Apple ID instead: `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_PASSWORD` (app-specific), `MACOS_TEAM_ID` |
+| `MACOS_NOTARY_KEY_P8_BASE64`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | An App Store Connect API key for `notarytool store-credentials --key --key-id --issuer` (Q10). No Apple ID or app-specific password is stored |
 | `MACOS_KEYCHAIN_PASSWORD` | The temporary keychain's password, random per run |
 
 Only the release job that signs has `environment: release`, as
@@ -89,7 +89,7 @@ files:
 | `Bientot-macOS.dmg` | Download: the disk image (Q5) |
 | `releases.osx.json` | Velopack feed |
 | `<packId>-<version>-osx-full.nupkg`, `…-osx-delta.nupkg` | Update packages; the feed names them, so they keep vpk's names |
-| The other files vpk writes for `osx` (assets list, portable ZIP, `.pkg`) | Published or dropped by T050 from a real run, with the reason |
+| The other files vpk writes for `osx` (assets list, portable ZIP) | Published or dropped by T050 from a real run, with the reason. A `.pkg`, if vpk writes one, is not published (Q5) |
 | `Bientot.intoto.jsonl` | Gains the attestations of every file above |
 
 Exact vpk file names are fixed by T050 from a real `vpk pack` run, as T142

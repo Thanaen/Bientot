@@ -25,8 +25,9 @@ Rules:
   list of texts a platform never shows gains a macOS column, each entry
   with its reason.
 - Apple's French names below are written as Apple's French interface
-  writes them; the panel checks each against macOS 15 and 26 before
-  approval (T027).
+  writes them; the panel checks each against macOS 27 on the reference Mac
+  before approval (T027). No real Mac shows the macOS 15 or 26 names
+  (Q9).
 
 ## Variants of existing texts
 

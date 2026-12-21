@@ -241,10 +241,11 @@ Options:
 3. Do not detect locks; account from activity alone, as FR-013 already
    allows.
 
-Recommendation: option 1, open question Q8. It gives Windows's behaviour
-where it works, and the fallback is already specified and shown. The
-spike (T031) records which actions post the notifications on macOS 15, 26
-and 27 (A-7).
+Recommendation: option 1. It gives Windows's behaviour where it works, and
+the fallback is already specified and shown. The owner chose it on
+2026-12-21 (Q8). The spike (T031) records which actions post the
+notifications on macOS 27, the version of the owner's Mac, and is run again
+on each new major version (A-7). No real Mac runs macOS 15 or 26 (Q9).
 
 **Session switches.** `NSWorkspace.sessionDidResignActiveNotification`:
 « A notification that the workspace posts before a user session switches
@@ -300,7 +301,8 @@ interface. So the « Avant Bientôt » rebuild cannot follow the Windows rule
 (logon, then locks and unlocks from the Winlogon log). It can follow
 D-026: from the session opening to the first start, minus known sleep, as
 one provisional review that says locks are unknown. That is an accounting
-decision (constitution, workflow rule 2): proposed D-027, open question Q7.
+decision (constitution, workflow rule 2): D-027, which the owner chose on
+2026-12-21 (Q7).
 The session opening comes from the console login record (`getutxent`,
 `USER_PROCESS` on `console`) or the start time of the user's
 `loginwindow` process (A-12, T035).
@@ -485,9 +487,9 @@ certificate that has been revoked can no longer be installed nor launch ».
 « If your membership expires, users can still download, install, and run
 your applications that are signed with Developer ID. » The certificate's
 common name is the account holder's: an individual membership shows the
-owner's legal name in Gatekeeper's dialog and in `codesign -dv`. That is a
-consequence of the decision already made, recorded so that it surprises no
-one (Q11).
+owner's legal name in Gatekeeper's dialog and in `codesign -dv`. The owner
+chose the individual membership (Q11); this is recorded so that it
+surprises no one.
 
 **Notarization.** Requirements: every executable signed with a Developer
 ID certificate, the hardened runtime, a secure timestamp, no
@@ -502,7 +504,8 @@ connection isn't available »; a ZIP cannot be stapled, only its contents.
 Apple asks to « limit notarizations to 75 per day »; one nightly release is
 far below it. Credentials for `notarytool`: an Apple ID with an
 app-specific password, or an App Store Connect API key, the latter tied to
-the team and not to a person's password (Q10).
+the team and not to a person's password. The owner chose the API key
+(Q10).
 
 **CI.** Velopack's signing page gives the GitHub Actions recipe: the
 Developer ID certificates exported as base64 `.p12` secrets, a temporary
@@ -510,7 +513,8 @@ keychain created on the runner, `xcrun notarytool store-credentials` into
 a profile, then `vpk pack … --signAppIdentity "Developer ID Application:
 <name>" --signInstallIdentity "Developer ID Installer: <name>"
 --notaryProfile <profile> --keychain <path>`, and the keychain deleted at
-the end. `--signEntitlements` supplies our entitlements file. By default
+the end. Bientôt publishes no `.pkg` (Q5), so it needs the application
+identity only. `--signEntitlements` supplies our entitlements file. By default
 Velopack « signs all binaries inside the bundle ». The repository already
 keeps Store secrets in a `release` environment with a reviewer
 (`.github/workflows/store-package.yml`, job with `environment: release`);
@@ -571,7 +575,9 @@ Sparkle's; A-16 and the M6 pre-release test settle it before the launch.
 Recommendation: arm64 only (Q2), minimum macOS 15 (Q1). Every Apple
 silicon Mac can run macOS 15. Apple patches macOS 15, 26 and 27 in December
 2026, and CI can test 15 and 26. `SMAppService` sets a hard floor at 13;
-14 would add Macs that stayed on Sonoma, untestable in CI.
+14 would add Macs that stayed on Sonoma, untestable in CI. The owner chose
+both (Q1, Q2). CI tests macOS 15 on the `macos-15` runner; the owner's Mac
+runs macOS 27 (Q9), so no real Mac checks macOS 15 or 26.
 
 ## R16. App Sandbox and the Mac App Store
 
@@ -599,7 +605,7 @@ Gatekeeper warning. A Store build would be a second product with its own
 restrictions and review.
 
 Recommendation: ship outside the Mac App Store only (Q3). Revisit when the
-usage signal shows Mac users asking for it.
+usage signal shows Mac users asking for it. The owner chose it (Q3).
 
 ## R17. CI on macOS
 
@@ -640,7 +646,9 @@ model, the macOS version and the build, then correct the parity matrix and
 ## Validation results
 
 None yet. Each **[DESKTOP]** task and each run of `quickstart.md` adds a
-row here: date, Mac model, macOS version, build, step, result.
+row here: date, Mac model, macOS version, build, step, result. The Mac is
+the owner's Apple silicon MacBook with a notch, on macOS 27, with a second
+display (Q9).
 
 ## Sources
 
@@ -769,5 +777,6 @@ console `utmpx` record (T035), the `CGSSessionScreenIsLocked` key (T031),
 the URL that opens the notification settings (T043), the unified log's
 privacy of loginwindow messages (T035), App Translocation of downloaded
 apps (T041), the macOS SDK license terms that rule out cross-linting
-from Linux (T010), the D-U-N-S number Apple asks of organizations (Q11,
-T052), and the French names of System Settings panes (T027).
+from Linux (T010), the D-U-N-S number Apple asks of organizations (Q11;
+moot, since the individual membership signs), and the French names of
+System Settings panes (T027).
