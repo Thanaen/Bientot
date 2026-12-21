@@ -116,6 +116,30 @@ None of these is a lever for ×10, or even for 20 %:
 So startup stays as it is: about 45 to 55 ms to the icon, at most about 10 ms of it in the
 system fonts that gpui loads.
 
+## A long history (2026-12-21)
+
+The benches above start on a new data folder. This pass checked whether a start costs more once
+the database holds years of days. The bench builds the history the way the app does, then opens
+it seven times as a start does: open the database, start the day (migrations, settings, the
+activity source), and the first refresh, which calculates the day and the credit.
+
+```sh
+cargo test --release --locked -p bientot-app --lib measure_start_on_a_long_history -- --ignored --nocapture --test-threads=1
+```
+
+Medians of 7 starts, in three runs of the bench:
+
+| History | Open the database | Start the day | First refresh | Total |
+| --- | --- | --- | --- | --- |
+| 1 week | 0.16 to 0.24 ms | 0.11 to 0.17 ms | 0.75 to 1.17 ms | 1.06 to 1.57 ms |
+| 26 weeks | 0.17 to 0.30 ms | 0.11 to 0.13 ms | 0.86 to 0.99 ms | 1.18 to 1.41 ms |
+| 104 weeks | 0.17 to 0.24 ms | 0.11 to 0.25 ms | 1.36 to 2.13 ms | 1.68 to 2.61 ms |
+
+Two years of history add 0.6 to 1.5 ms, all in the first refresh: it compiles its SQL statements
+for the first time and reads the weeks whose credit is still to expire (see
+[long-history.md](long-history.md)). Opening the database and starting the day do not grow with
+the history. Against 45 to 55 ms to the icon, that is 1 to 3 %, so nothing changed.
+
 ## Next lead
 
 The time to the icon is spread over gpui's setup, the fonts, the database and X11, and no step
