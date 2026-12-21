@@ -2060,3 +2060,57 @@ fn measure_database_size_on_a_long_history() {
         );
     }
 }
+
+/// A start of the app on a long history, from opening the database to the first refresh, see
+/// docs/perf/startup.md. Run with `cargo test --release -p bientot-app --lib
+/// measure_start_on_a_long_history -- --ignored --nocapture --test-threads=1`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_start_on_a_long_history() {
+    const RUNS: usize = 7;
+    println!("| Weeks of history | Open the database | Start the day | First refresh | Total |");
+    println!("| --- | --- | --- | --- | --- |");
+    for weeks in [1, 26, 104] {
+        let machine = Machine::new();
+        {
+            let mut host = machine.start();
+            host.poll();
+            work_weeks(&machine, &mut host, weeks);
+            // Wednesday of the next week, two hours into the day.
+            work_day(&machine, &mut host);
+            work_day(&machine, &mut host);
+            machine.work(&mut host, SignedDuration::from_hours(2));
+            host.refresh();
+        }
+        let directory = machine.directory();
+        let mut runs: Vec<[std::time::Duration; 4]> = (0..RUNS)
+            .map(|_| {
+                let started = std::time::Instant::now();
+                let connection = bientot_store::database::open(&directory.database_file()).unwrap();
+                let opened = started.elapsed();
+                let loaded = load_settings(&directory).unwrap();
+                let mut host = LiveHost::start(
+                    &directory,
+                    loaded,
+                    &connection,
+                    &machine.clock,
+                    &machine.zones,
+                    &Typing,
+                )
+                .unwrap();
+                let host_started = started.elapsed();
+                host.poll();
+                host.refresh();
+                let total = started.elapsed();
+                [opened, host_started - opened, total - host_started, total]
+            })
+            .collect();
+        runs.sort_by_key(|run| run[3]);
+        let [opened, day, refresh, total] = runs[RUNS / 2];
+        println!(
+            "| {weeks} | {opened:.2?} | {day:.2?} | {refresh:.2?} | {total:.2?} ({:.2?} to {:.2?}) |",
+            runs[0][3],
+            runs[RUNS - 1][3]
+        );
+    }
+}
