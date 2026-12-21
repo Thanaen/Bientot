@@ -64,9 +64,9 @@ decision (Principle I).
 ### VII. Platform parity
 
 Windows, Linux and macOS are equal. A feature is designed, specified, built
-and tested for both before it ships on either, unless the platform cannot
-provide it; that case is written in the parity matrix of `docs/platforms.md`
-with what the user sees instead.
+and tested for every platform before it ships on any, unless the platform
+cannot provide it; that case is written in the parity matrix of
+`docs/platforms.md` with what the user sees instead.
 
 - Every pull request compiles, lints and tests every platform. No platform's
   checks are optional for a change to shared code.
@@ -114,7 +114,7 @@ require a documented rationale and an update to affected specifications. The
 initial constitution becomes ratified when the first product specification is
 approved.
 
-**Version**: 1.4.0 | **Ratified**: 2026-07-27 | **Last Amended**: 2026-12-21
+**Version**: 1.4.1 | **Ratified**: 2026-07-27 | **Last Amended**: 2026-12-21
 
 Amendment 1.1.0 (2026-10-11): ActivityWatch is no longer a prerequisite. The
 owner chose a built-in idle detection source as the default (decision D-021 in
@@ -139,3 +139,8 @@ hides its item; Principle VII and the product constraints name three
 platforms, and the smoke check and the session-lock check apply to each
 platform. Decision D-027 in `docs/product-decisions.md` records the evidence
 macOS gives. Affected specifications: `specs/006-macos-support/`.
+
+Amendment 1.4.1 (2026-12-21): wording only. Principle VII said a feature is
+tested « for both before it ships on either », left from two platforms; it now
+says « for every platform before it ships on any ». The owner approved the
+change.
