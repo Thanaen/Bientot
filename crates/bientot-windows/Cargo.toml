@@ -52,5 +52,5 @@ windows-sys = { version = "0.61.2", features = [
 ] }
 
 [dev-dependencies]
-rusqlite = "0.43.0"
+rusqlite = "0.44.0"
 tempfile = "3.27.0"

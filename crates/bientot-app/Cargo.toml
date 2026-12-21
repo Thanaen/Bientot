@@ -44,7 +44,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 jiff = "1.0.0"
 # Draws the tray icon at the taskbar's size; the version gpui already builds.
 resvg = { version = "0.46", default-features = false }
-rusqlite = "0.43.0"
+rusqlite = "0.44.0"
 serde_json = "1.0.154"
 bientot-core = { path = "../bientot-core" }
 bientot-domain = { path = "../bientot-domain" }
@@ -99,7 +99,7 @@ embed-resource = "3.0.12"
 [dev-dependencies]
 roxmltree = "0.21.1"
 # Counts the statements a refresh compiles (`live/tests.rs`).
-rusqlite = { version = "0.43.0", features = ["hooks"] }
+rusqlite = { version = "0.44.0", features = ["hooks"] }
 tempfile = "3.27.0"
 
 # The usage signal's test names the error that comes out of ureq's rustls.
