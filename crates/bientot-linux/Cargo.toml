@@ -43,7 +43,7 @@ wayland-protocols = { version = "0.32.13", features = ["client", "staging", "uns
 # the logind mapping (tests/golden_ledger.rs).
 bientot-store = { path = "../bientot-store" }
 bientot-windows = { path = "../bientot-windows" }
-rusqlite = "0.43.0"
+rusqlite = "0.44.0"
 tempfile = "3.27.0"
 
 # The spike (examples/shell-spike.rs) opens GPUI windows; nothing it uses is shipped.
