@@ -145,7 +145,10 @@ fn invalid_settings_stay_where_they_are() {
 #[test]
 fn the_export_saves_the_earlier_log_without_a_started_day() {
     let folder = tempfile::tempdir().unwrap();
-    let directory = DataDirectory::from(folder.path().to_owned());
+    // The export refuses logs reached through a link, and macOS's temporary folder is reached
+    // through one (`/var` is `/private/var`): the data folder is its real path.
+    let root = folder.path().canonicalize().unwrap();
+    let directory = DataDirectory::from(root.clone());
     // A run before this one logged its start.
     LocalDiagnosticLogger::new(
         directory.log_directory(),
@@ -154,7 +157,7 @@ fn the_export_saves_the_earlier_log_without_a_started_day() {
     )
     .write(DiagnosticLogLevel::Information, "startup.tray_ready", &[])
     .unwrap();
-    let failure = failed_start(folder.path(), Some(Language::English));
+    let failure = failed_start(&root, Some(Language::English));
 
     let contents = failure.contents();
     assert_eq!(
@@ -163,10 +166,7 @@ fn the_export_saves_the_earlier_log_without_a_started_day() {
     );
     assert_eq!(contents.snapshot.summary, None);
     assert!(contents.snapshot.settings.is_some(), "the settings read");
-    let zip = folder
-        .path()
-        .join("export")
-        .join("worktime-diagnostics.zip");
+    let zip = root.join("export").join("worktime-diagnostics.zip");
     let written = contents.write(&zip).unwrap();
     assert_eq!(written.log_record_count, 1);
     let archive = std::fs::read(&zip).unwrap();

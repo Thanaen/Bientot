@@ -744,8 +744,9 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # A macOS runner can take hours to come: every failing suite is reported in one run.
       - name: Test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
 
       # Every hostile plugin of crates/bientot-plugins/tests/hostile on the plugin host built for
       # release (FR-072, SC-004), as `Rust on Windows` and `Rust on Linux` run them.

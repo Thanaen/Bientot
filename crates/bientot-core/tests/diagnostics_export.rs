@@ -161,8 +161,10 @@ fn minutes(minutes: i64) -> SignedDuration {
     SignedDuration::from_mins(minutes)
 }
 
+/// `name` in the real path of `root`: the export refuses logs reached through a link, and macOS's
+/// temporary folder is reached through one (`/var` is `/private/var`).
 fn logs_directory(root: &TempDir, name: &str) -> PathBuf {
-    let directory = root.path().join(name);
+    let directory = fs::canonicalize(root.path()).unwrap().join(name);
     fs::create_dir_all(&directory).unwrap();
     directory
 }
@@ -535,7 +537,8 @@ fn reads_what_the_logger_writes() {
         }
     }
     let root = TempDir::new().unwrap();
-    let logs = root.path().join("logs");
+    // The logger creates the folder.
+    let logs = fs::canonicalize(root.path()).unwrap().join("logs");
     let secret = "SENTINEL-store-message";
     let clock = StepClock(Cell::new(now() - minutes(4)));
     let mut logger = LocalDiagnosticLogger::new(&logs, DiagnosticLogOptions::default(), &clock);
