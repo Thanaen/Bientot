@@ -788,17 +788,18 @@ jobs:
       # The release executable started in the runner's session with `--open-flyout`, ready within
       # 10 s with nothing on standard error, on a throwaway --data-dir so that the run sends no
       # usage signal. Whether GPUI opens a window on the runner is not known yet (A-20): until a
-      # run shows it, a failed start is reported without failing the job. Once it does, the step
-      # becomes a gate, as in `Rust on Linux`, or goes.
+      # run shows it, a failed start is reported without failing the job. The screenshot, uploaded
+      # with the executables, shows whether GPUI drew the flyout and its text. Once a run shows it,
+      # the step becomes a gate, as in `Rust on Linux`, or goes.
       - name: Try a start
         continue-on-error: true
         # `bash` alone runs with pipefail, so a failed start fails the step despite the `tee`.
         shell: bash
         run: |
           printf '\n%s:\n\n' bientot | tee -a "$GITHUB_STEP_SUMMARY"
-          scripts/measure-performance.sh artifacts/macos/bientot | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/measure-performance.sh artifacts/macos/bientot --screenshot artifacts/macos/start.png | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # The executables to try, unsigned.
+      # The executables to try, unsigned, and the screenshot of the start.
       - name: Upload executables
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
