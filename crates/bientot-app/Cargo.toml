@@ -71,6 +71,8 @@ gpui_wgpu = { version = "=0.3.9", package = "gpui-pre-wgpu", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 # The macOS ports (`platform::macos`).
 bientot-macos = { path = "../bientot-macos" }
+# Without `font-kit` GPUI's macOS platform has no text system and draws no text.
+gpui_platform = { version = "=0.3.9", package = "gpui-pre-platform", features = ["font-kit"] }
 
 # Elsewhere than Windows, rustls with aws-lc-rs (ureq's provider since 3.6, for hybrid
 # post-quantum key exchange), statically linked, and the system's verifier
