@@ -8,7 +8,11 @@
 
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
-#[cfg_attr(not(any(windows, target_os = "linux")), path = "null.rs")]
+#[cfg_attr(target_os = "macos", path = "macos.rs")]
+#[cfg_attr(
+    not(any(windows, target_os = "linux", target_os = "macos")),
+    path = "null.rs"
+)]
 mod backend;
 
 use std::rc::Rc;
@@ -30,36 +34,21 @@ use futures::channel::mpsc;
 use jiff::Timestamp;
 
 use crate::launch::Launch;
-use crate::strings::Wording;
 use crate::tray_model::MenuCommand;
 
 /// Whose words the texts take, unless the screenshots choose another system's.
-#[cfg(target_os = "linux")]
-pub const WORDING: Wording = Wording::Linux;
-#[cfg(not(target_os = "linux"))]
-pub const WORDING: Wording = Wording::Windows;
+pub use backend::WORDING;
 
 /// Whether a window that does not open means that none will, so that Bientôt stops and says why
-/// rather than run on unseen: without a graphics driver GPUI opens no window on Linux
-/// (research.md, A-13), where Direct3D on Windows falls back to its software renderer.
-#[cfg(target_os = "linux")]
-pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = true;
-#[cfg(not(target_os = "linux"))]
-pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = false;
+/// rather than run on unseen.
+pub use backend::NO_WINDOW_MEANS_NO_GRAPHICS;
 
-/// Whether GPUI's report of a window's decorations says who draws its frame. On Windows it
-/// reports server-side decorations, and the app's title bar is the caption all the same.
-#[cfg(target_os = "linux")]
-pub const DECORATIONS_AS_REPORTED: bool = true;
-#[cfg(not(target_os = "linux"))]
-pub const DECORATIONS_AS_REPORTED: bool = false;
+/// Whether GPUI's report of a window's decorations says who draws its frame.
+pub use backend::DECORATIONS_AS_REPORTED;
 
-/// Whether a press on a title bar hands the move to the desktop: Windows moves a window by its
-/// caption area, which GPUI ignores on Linux.
-#[cfg(target_os = "linux")]
-pub const MOVE_ON_PRESS: bool = true;
-#[cfg(not(target_os = "linux"))]
-pub const MOVE_ON_PRESS: bool = false;
+/// Whether a press on a title bar hands the move to the desktop, where GPUI ignores the caption
+/// area.
+pub use backend::MOVE_ON_PRESS;
 
 /// `popup` as a layer-shell surface in `corner` of the output, `margin` logical pixels from both
 /// edges (A-3).
@@ -92,7 +81,8 @@ pub use backend::final_directory;
 pub use backend::final_paths;
 /// Installs the update a check downloaded, if any, and ends the process.
 pub use backend::install_pending_update;
-/// The folder that holds the user's data folder: `%LOCALAPPDATA%`, or the XDG data folder.
+/// The folder that holds the user's data folder: `%LOCALAPPDATA%`, the XDG data folder, or
+/// `~/Library/Application Support`.
 pub use backend::local_app_data;
 /// The machine the system runs on, as an `IMAGE_FILE_MACHINE`: `None` when the system does not
 /// tell, and the process's own architecture then stands for it.
@@ -114,7 +104,8 @@ pub use backend::show_fatal;
 /// none, as on Windows, whose export keeps the one .NET wrote.
 pub use backend::system;
 /// The languages the user set the system to, which [`crate::strings::LanguageSources`] reads:
-/// the display languages of Windows, the POSIX locale of the messages on Linux.
+/// the display languages of Windows, the POSIX locale of the messages on Linux, the preferred
+/// languages of macOS.
 pub use backend::system_locale;
 /// The system's name for its own time zone when it is not an IANA name: the Windows key, which
 /// the ledger keeps as .NET's `TimeZoneInfo.Local.Id`.

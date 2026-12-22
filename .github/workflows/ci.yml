@@ -32,6 +32,7 @@ jobs:
       rust: ${{ steps.pull-request.outputs.rust }}
       rust-windows: ${{ steps.pull-request.outputs.rust-windows }}
       rust-linux: ${{ steps.pull-request.outputs.rust-linux }}
+      rust-macos: ${{ steps.pull-request.outputs.rust-macos }}
 
     steps:
       # Screenshots only matter when the pull request can change what the app looks like; the
@@ -39,7 +40,8 @@ jobs:
       # (read by the tests), the Claude Code skill under `plugins/`, the check scripts or
       # this workflow changes. The Windows Rust job, the costliest minutes,
       # runs only when the app crate, the plugin host, the store's Windows-only code, the dependencies or this
-      # workflow change. The Linux Rust job runs on every Rust change, with its own scripts.
+      # workflow change. The Linux Rust job runs on every Rust change, with its own scripts, and
+      # the macOS Rust job too, with the script it shares with Linux.
       - name: Detect pull request changes
         id: pull-request
         if: ${{ github.event_name == 'pull_request' }}
@@ -77,11 +79,17 @@ jobs:
             rust_linux=true
           fi
 
+          rust_macos=false
+          if grep -qE "${rust_files}|^\.github/workflows/ci\.yml$|^scripts/measure-performance\.sh$" <<< "$files"; then
+            rust_macos=true
+          fi
+
           echo "gpui-screenshots=${gpui_screenshots}" >> "$GITHUB_OUTPUT"
           echo "rust=${rust}" >> "$GITHUB_OUTPUT"
           echo "rust-windows=${rust_windows}" >> "$GITHUB_OUTPUT"
           echo "rust-linux=${rust_linux}" >> "$GITHUB_OUTPUT"
-          echo "GPUI screenshots: ${gpui_screenshots}. Rust: ${rust}. Rust on Windows: ${rust_windows}. Rust on Linux: ${rust_linux}." >> "$GITHUB_STEP_SUMMARY"
+          echo "rust-macos=${rust_macos}" >> "$GITHUB_OUTPUT"
+          echo "GPUI screenshots: ${gpui_screenshots}. Rust: ${rust}. Rust on Windows: ${rust_windows}. Rust on Linux: ${rust_linux}. Rust on macOS: ${rust_macos}." >> "$GITHUB_STEP_SUMMARY"
 
       # A merged pull request was already built and tested on its merge ref. When the pushed
       # commit has exactly the tree that a successful pull request run recorded, the push run
@@ -704,6 +712,102 @@ jobs:
 
     steps: *rust-linux-steps
 
+  # The third platform (specs/006-macos-support, Lot M1): the workspace linted and tested on
+  # macOS 15, the oldest release Bientôt supports, on Apple silicon, the only Macs it is built for.
+  # No cross-lint from Ubuntu stands in for this job: the macOS SDK is licensed for Apple hardware
+  # (research.md, R17). It runs on the files of `Rust` and does not wait for it.
+  rust-macos:
+    name: Rust on macOS
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust-macos != 'false' }}
+    runs-on: macos-15
+    # A pull request's first run builds without a cache, on 3 CPUs.
+    timeout-minutes: 75
+
+    permissions:
+      contents: read
+
+    env:
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - name: Cache dependency builds
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      # Without `--all-features`: the `screenshots` feature builds only on Linux.
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      # Every hostile plugin of crates/bientot-plugins/tests/hostile on the plugin host built for
+      # release (FR-072, SC-004), as `Rust on Windows` and `Rust on Linux` run them.
+      - name: Run the hostile plugins
+        run: cargo run --release --locked -p bientot-plugins --example hostile-corpus
+
+      # The features of the release executable on the other platforms (`release`), then of the
+      # Velopack build (`direct`), which writes the same path.
+      - name: Build release executables
+        run: |
+          mkdir -p artifacts/macos
+          cargo build --release --locked -p bientot-app --bin bientot --features release
+          cp target/release/bientot artifacts/macos/bientot
+          cargo build --release --locked -p bientot-app --bin bientot --features direct
+          cp target/release/bientot artifacts/macos/bientot-direct
+
+      # The release profile strips both executables. Reported against the budget of the other
+      # platforms, 20 000 000 bytes, without failing until a first measure is below it (A-17);
+      # OVER_BUDGET: error makes the size a gate.
+      - name: Measure the size
+        env:
+          BUDGET_BYTES: 20000000
+          OVER_BUDGET: warning
+        run: |
+          megabytes() { awk -v bytes="$1" 'BEGIN { printf "%.2f", bytes / 1000000 }'; }
+          release=$(stat -f %z artifacts/macos/bientot)
+          direct=$(stat -f %z artifacts/macos/bientot-direct)
+          table=$(printf '## Rust on macOS, %s\n\n| Gate | Measured | Target |\n| --- | --- | --- |\n' "$(uname -m)"
+            printf '| Executable size | %s MB (%s bytes) | < %s MB |\n' "$(megabytes "$release")" "$release" "$((BUDGET_BYTES / 1000000))"
+            printf '| Executable size, Velopack build | %s MB (%s bytes) | < %s MB |\n' "$(megabytes "$direct")" "$direct" "$((BUDGET_BYTES / 1000000))")
+          echo "$table"
+          echo "$table" >> "$GITHUB_STEP_SUMMARY"
+          for bytes in "$release" "$direct"; do
+            if [ "$bytes" -ge "$BUDGET_BYTES" ]; then
+              echo "::${OVER_BUDGET}::An executable is ${bytes} bytes, over the ${BUDGET_BYTES} byte budget (A-17)."
+              if [ "$OVER_BUDGET" = error ]; then exit 1; fi
+            fi
+          done
+
+      # The release executable started in the runner's session with `--open-flyout`, ready within
+      # 10 s with nothing on standard error, on a throwaway --data-dir so that the run sends no
+      # usage signal. Whether GPUI opens a window on the runner is not known yet (A-20): until a
+      # run shows it, a failed start is reported without failing the job. Once it does, the step
+      # becomes a gate, as in `Rust on Linux`, or goes.
+      - name: Try a start
+        continue-on-error: true
+        # `bash` alone runs with pipefail, so a failed start fails the step despite the `tee`.
+        shell: bash
+        run: |
+          printf '\n%s:\n\n' bientot | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/measure-performance.sh artifacts/macos/bientot | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The executables to try, unsigned.
+      - name: Upload executables
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worktime-macos-arm64-${{ github.run_attempt }}
+          path: artifacts/macos/
+          retention-days: 7
+          if-no-files-found: error
+
   # What `Rust on Linux` built, started on the newest Ubuntu, whose Mesa draws the flyout under
   # Xvfb, for a screenshot of the screen with the flyout open. It also shows that the AppImage
   # built on Ubuntu 22.04 runs on a later system.
@@ -770,6 +874,7 @@ jobs:
       - rust-windows
       - rust-linux
       - rust-linux-arm
+      - rust-macos
       - linux-screenshot
     if: ${{ github.event_name == 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest

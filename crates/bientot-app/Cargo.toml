@@ -68,6 +68,10 @@ gpui_platform = { version = "=0.3.9", package = "gpui-pre-platform", features = 
 # Shapes text in the screenshots: GPUI's headless Linux platform has no text system.
 gpui_wgpu = { version = "=0.3.9", package = "gpui-pre-wgpu", optional = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# The macOS ports (`platform::macos`).
+bientot-macos = { path = "../bientot-macos" }
+
 # Elsewhere than Windows, rustls with aws-lc-rs (ureq's provider since 3.6, for hybrid
 # post-quantum key exchange), statically linked, and the system's verifier
 # (`platform::system_tls`): no OpenSSL to link or bundle. `rustls` also brings the Mozilla roots,

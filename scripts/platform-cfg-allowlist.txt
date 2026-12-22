@@ -30,4 +30,4 @@ crates/bientot-domain/src/usage_ping.rs | #[cfg(unix)] | 1 | A test of a DO_NOT_
 crates/bientot-plugin-tool/src/keys.rs | #[cfg(unix)] | 2 | The private key's file is made readable by its owner only.
 crates/bientot-plugins/examples/hostile-corpus.rs | #[cfg(windows)] | 1 | The example measures its own memory with each system's call.
 crates/bientot-plugins/examples/hostile-corpus.rs | #[cfg(target_os = "linux")] | 1 | The example measures its own memory with each system's call.
-crates/bientot-plugins/examples/hostile-corpus.rs | #[cfg(not(any(windows, target_os = "linux")))] | 1 | The example measures its own memory with each system's call.
+crates/bientot-plugins/examples/hostile-corpus.rs | #[cfg(target_os = "macos")] | 1 | The example measures its own memory with each system's call.

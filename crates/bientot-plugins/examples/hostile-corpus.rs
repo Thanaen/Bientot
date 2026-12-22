@@ -480,7 +480,7 @@ impl Report {
     }
 }
 
-/// The process's working set (resident set on Linux), in bytes.
+/// The process's working set (resident set on Linux and macOS), in bytes.
 #[cfg(windows)]
 fn working_set() -> Option<u64> {
     #[repr(C)]
@@ -530,7 +530,36 @@ fn working_set() -> Option<u64> {
     Some(kib << 10)
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
 fn working_set() -> Option<u64> {
-    None
+    /// `mach_task_basic_info` of `<mach/task_info.h>`.
+    #[repr(C)]
+    #[derive(Default)]
+    struct MachTaskBasicInfo {
+        virtual_size: u64,
+        resident_size: u64,
+        resident_size_max: u64,
+        user_time: [i32; 2],
+        system_time: [i32; 2],
+        policy: i32,
+        suspend_count: i32,
+    }
+    const MACH_TASK_BASIC_INFO: u32 = 20;
+    unsafe extern "C" {
+        static mach_task_self_: u32;
+        fn task_info(task: u32, flavor: u32, info: *mut i32, count: *mut u32) -> i32;
+    }
+    let mut info = MachTaskBasicInfo::default();
+    let mut count = (size_of::<MachTaskBasicInfo>() / size_of::<i32>()) as u32;
+    // SAFETY: `mach_task_self_` is the port of this task, which needs no release, and `info` is a
+    // `mach_task_basic_info` of the `count` 32-bit words given.
+    let status = unsafe {
+        task_info(
+            mach_task_self_,
+            MACH_TASK_BASIC_INFO,
+            (&raw mut info).cast(),
+            &mut count,
+        )
+    };
+    (status == 0).then_some(info.resident_size)
 }

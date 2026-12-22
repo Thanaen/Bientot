@@ -14,6 +14,27 @@ const UPDATE_VARIABLE: &str = "BIENTOT_UPDATE_STRINGS";
 /// The suffix of a key's Linux variant.
 const LINUX_SUFFIX: &str = ".Linux";
 
+/// The suffix of a key's macOS variant.
+const MAC_SUFFIX: &str = ".Mac";
+
+/// Whether `name` is a variant rather than a key.
+fn is_variant(name: &str) -> bool {
+    name.ends_with(LINUX_SUFFIX) || name.ends_with(MAC_SUFFIX)
+}
+
+/// The variant of `name` with `suffix`, French then English, if both files have it.
+fn variant_of(
+    french: &BTreeMap<String, String>,
+    english: &BTreeMap<String, String>,
+    name: &str,
+    suffix: &str,
+) -> Option<(String, String)> {
+    let variant = format!("{name}{suffix}");
+    french
+        .get(&variant)
+        .map(|fr| (fr.clone(), english[&variant].clone()))
+}
+
 fn resw_path(language: Language) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("strings")
@@ -78,7 +99,10 @@ fn generate() -> String {
     );
 
     for name in french.keys() {
-        if let Some(base) = name.strip_suffix(LINUX_SUFFIX) {
+        if let Some(base) = name
+            .strip_suffix(LINUX_SUFFIX)
+            .or_else(|| name.strip_suffix(MAC_SUFFIX))
+        {
             assert!(french.contains_key(base), "{name} is the variant of no key");
         }
     }
@@ -86,20 +110,18 @@ fn generate() -> String {
     let mut enumeration = String::new();
     let mut entries = String::new();
     let mut count = 0;
-    for (name, fr) in french
-        .iter()
-        .filter(|(name, _)| !name.ends_with(LINUX_SUFFIX))
-    {
+    for (name, fr) in french.iter().filter(|(name, _)| !is_variant(name)) {
         let variant = variant(name);
         assert!(variants.insert(variant.clone()), "two keys give {variant}");
         enumeration.push_str(&format!("    {variant},\n"));
-        let linux_name = format!("{name}{LINUX_SUFFIX}");
-        let linux = match french.get(&linux_name) {
-            Some(linux_fr) => format!("Some(({linux_fr:?}, {:?}))", english[&linux_name]),
+        let source = |suffix| match variant_of(&french, &english, name, suffix) {
+            Some((fr, en)) => format!("Some(({fr:?}, {en:?}))"),
             None => "None".to_owned(),
         };
+        let linux = source(LINUX_SUFFIX);
+        let mac = source(MAC_SUFFIX);
         entries.push_str(&format!(
-            "    Entry {{ name: {name:?}, fr: {fr:?}, en: {:?}, linux: {linux} }},\n",
+            "    Entry {{ name: {name:?}, fr: {fr:?}, en: {:?}, linux: {linux}, mac: {mac} }},\n",
             english[name]
         ));
         count += 1;
@@ -134,7 +156,7 @@ fn the_table_matches_the_resw_files() {
 }
 
 /// Every text of `entry`, with the file and the system it is for: the base in each language,
-/// then the Linux variant if any.
+/// then the Linux and the macOS variants if any.
 fn texts(entry: &Entry) -> Vec<(&'static str, Wording, &'static str)> {
     let mut texts = vec![
         ("fr-FR", Wording::Windows, entry.fr),
@@ -142,6 +164,9 @@ fn texts(entry: &Entry) -> Vec<(&'static str, Wording, &'static str)> {
     ];
     if let Some((fr, en)) = entry.linux {
         texts.extend([("fr-FR", Wording::Linux, fr), ("en-US", Wording::Linux, en)]);
+    }
+    if let Some((fr, en)) = entry.mac {
+        texts.extend([("fr-FR", Wording::Mac, fr), ("en-US", Wording::Mac, en)]);
     }
     texts
 }
@@ -153,11 +178,11 @@ fn every_key_reads_its_value_in_each_language() {
     for entry in &table::ENTRIES {
         assert_eq!(entry.fr, french[entry.name], "{}", entry.name);
         assert_eq!(entry.en, english[entry.name], "{}", entry.name);
-        let linux_name = format!("{}{LINUX_SUFFIX}", entry.name);
-        let linux = french
-            .get(&linux_name)
-            .map(|fr| (fr.as_str(), english[&linux_name].as_str()));
-        assert_eq!(entry.linux, linux, "{linux_name}");
+        for (suffix, variant) in [(LINUX_SUFFIX, entry.linux), (MAC_SUFFIX, entry.mac)] {
+            let expected = variant_of(&french, &english, entry.name, suffix);
+            let variant = variant.map(|(fr, en)| (fr.to_owned(), en.to_owned()));
+            assert_eq!(variant, expected, "{}{suffix}", entry.name);
+        }
     }
     assert_eq!(
         Language::French.text(Key::WorkdayStatusDegraded),
@@ -533,5 +558,54 @@ fn linux_reads_the_variant_and_windows_the_base() {
         Language::French.text(key),
         "Démarrage Windows",
         "unit tests read the base"
+    );
+}
+
+/// Until the SC-012 test covers three systems (specs/006-macos-support, T027): no `.Mac`
+/// variant names Windows, Microsoft or Linux, and no text Windows or Linux shows names the Mac.
+#[test]
+fn the_mac_variants_name_no_other_system() {
+    let mut faults = Vec::new();
+    for entry in &table::ENTRIES {
+        for text in entry.mac.into_iter().flat_map(|(fr, en)| [fr, en]) {
+            if names_windows(text) || text.contains("Linux") {
+                faults.push(format!("{} on macOS: {text}", entry.name));
+            }
+        }
+        for language in Language::ALL {
+            for wording in [Wording::Windows, Wording::Linux] {
+                let text = entry.text(language, wording);
+                if text.contains("Mac") {
+                    faults.push(format!("{} on {wording:?}: {text}", entry.name));
+                }
+            }
+        }
+    }
+    assert_eq!(faults, Vec::<String>::new());
+}
+
+#[test]
+fn macos_reads_the_mac_variant_else_the_base() {
+    let key = Key::OnboardingLanguageSystemFrench;
+    assert_eq!(
+        worded(Language::French, key, Wording::Mac),
+        "Langue du Mac (français)"
+    );
+    assert_eq!(
+        worded(Language::English, key, Wording::Mac),
+        "Mac language (French)"
+    );
+    assert_eq!(
+        worded(Language::French, key, Wording::Linux),
+        "Langue du système (français)"
+    );
+    assert_eq!(
+        worded(
+            Language::French,
+            Key::SettingsStartupCardHeader,
+            Wording::Mac
+        ),
+        "Démarrage Windows",
+        "a key without a `.Mac` variant reads its base until its lot adds one"
     );
 }

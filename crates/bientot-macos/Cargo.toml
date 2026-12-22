@@ -1,0 +1,25 @@
+[package]
+name = "bientot-macos"
+description = "Bientôt's macOS integration. For now the folder that holds the data folder, the languages of the user's Mac and the system the diagnostics describe (specs/006-macos-support); the rules stay platform independent and tested on any OS, and only the system calls behind them are macOS only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+bientot-platform = { path = "../bientot-platform" }
+
+# Foundation's preferred languages and system version, through the objc2 bindings GPUI's macOS
+# backend already builds: the versions of the lock, no package added. Their methods used here are
+# safe, so the crate keeps `#![deny(unsafe_code)]`.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSEnumerator",
+    "NSLocale",
+    "NSProcessInfo",
+    "NSString",
+] }

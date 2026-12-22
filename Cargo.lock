@@ -566,6 +566,7 @@ dependencies = [
  "bientot-core",
  "bientot-domain",
  "bientot-linux",
+ "bientot-macos",
  "bientot-platform",
  "bientot-plugin-api",
  "bientot-plugins",
@@ -638,6 +639,15 @@ dependencies = [
  "wayland-protocols",
  "x11rb",
  "zbus",
+]
+
+[[package]]
+name = "bientot-macos"
+version = "1.0.0"
+dependencies = [
+ "bientot-platform",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
 ]
 
 [[package]]

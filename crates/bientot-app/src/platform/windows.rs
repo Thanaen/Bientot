@@ -42,8 +42,22 @@ use jiff::Timestamp;
 
 use super::{BackendNote, Platform, PlatformContext};
 use crate::diagnostics::error_kind;
+use crate::strings::Wording;
 use crate::updates::StoreError;
 use crate::zones::SystemZones;
+
+pub const WORDING: Wording = Wording::Windows;
+
+/// Direct3D falls back to its software renderer, so a window that does not open says nothing of
+/// the next.
+pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = false;
+
+/// GPUI reports server-side decorations on Windows, and the app's title bar is the caption all
+/// the same.
+pub const DECORATIONS_AS_REPORTED: bool = false;
+
+/// Windows moves a window by its caption area.
+pub const MOVE_ON_PRESS: bool = false;
 
 pub use bientot_windows::diagnostics::{final_directory, native_machine, operating_system_version};
 pub use bientot_windows::process::wait_for_exit;
