@@ -977,12 +977,13 @@ fn reads_only_regular_files_with_the_strict_name() {
     .unwrap();
     std::os::unix::fs::symlink(&outside, strict_log_path(&logs, now(), 1)).unwrap();
     fs::create_dir(strict_log_path(&logs, now(), 2)).unwrap();
+    // No two names differ only by case: APFS, the file system of macOS, ignores case.
     let near_misses = [
         "worktime-20260910-123456-0000000-0000000000000000000000000000000A.jsonl",
         "worktime-20260910-123456-0000000-000000000000000000000000000000a.jsonl",
         "worktime-20260931-123456-0000000-0000000000000000000000000000000a.jsonl",
-        "worktime-20260910-123456-0000000-0000000000000000000000000000000a.JSONL",
-        "Worktime-20260910-123456-0000000-0000000000000000000000000000000a.jsonl",
+        "worktime-20260910-123457-0000000-0000000000000000000000000000000a.JSONL",
+        "Worktime-20260910-123458-0000000-0000000000000000000000000000000a.jsonl",
     ];
     for name in near_misses {
         fs::copy(&outside, logs.join(name)).unwrap();
