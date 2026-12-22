@@ -332,3 +332,157 @@ fn desktop_harness_selects_again_when_the_backend_stops_answering() {
         ]
     );
 }
+
+/// The backends of this machine, but only `0`.
+struct Only(Backend);
+
+impl Backends for Only {
+    fn open(&mut self, backend: Backend) -> Option<Opened> {
+        (backend == self.0).then(|| SystemBackends.open(backend))?
+    }
+}
+
+/// What this process has used so far: its CPU time, the user and system parts of it in clock
+/// ticks, and the voluntary context switches of all its threads, which are wake-ups.
+struct Usage {
+    cpu: Duration,
+    user_ticks: u64,
+    system_ticks: u64,
+    wakeups: u64,
+}
+
+fn usage() -> Usage {
+    // Taken first: what the reads of /proc below cost falls into the next interval, which the run
+    // of sleeps alone takes out again.
+    let cpu = rustix::time::clock_gettime(rustix::time::ClockId::ProcessCPUTime);
+    let stat = std::fs::read_to_string("/proc/self/stat").expect("/proc/self/stat reads");
+    // The fields after the command's closing parenthesis: utime and stime are the 12th and 13th.
+    let fields: Vec<&str> = stat[stat.rfind(')').unwrap() + 2..].split(' ').collect();
+    let wakeups = std::fs::read_dir("/proc/self/task")
+        .expect("/proc/self/task lists the threads")
+        .filter_map(|task| std::fs::read_to_string(task.ok()?.path().join("status")).ok())
+        .filter_map(|status| {
+            status
+                .lines()
+                .find_map(|line| line.strip_prefix("voluntary_ctxt_switches:"))
+                .and_then(|count| count.trim().parse::<u64>().ok())
+        })
+        .sum();
+    Usage {
+        cpu: Duration::new(cpu.tv_sec as u64, cpu.tv_nsec as u32),
+        user_ticks: fields[11].parse().unwrap(),
+        system_ticks: fields[12].parse().unwrap(),
+        wakeups,
+    }
+}
+
+/// The median and the range of `values`, with one decimal.
+fn spread(values: &mut [f64]) -> String {
+    values.sort_by(f64::total_cmp);
+    format!(
+        "{:.1} ({:.1} to {:.1})",
+        values[values.len() / 2],
+        values[0],
+        values[values.len() - 1]
+    )
+}
+
+/// Times one reading of each backend the harness's session offers, as the `bientot-idle` thread
+/// takes it: [`IdleProbe::read`] on a probe that selected that backend
+/// (docs/perf/activity-detection.md). Each run reads `IDLE_READS` times (default 2000), with
+/// `IDLE_GAP_MS` milliseconds between two readings (default 0); `IDLE_RUNS` runs (default 5).
+/// The CPU time and the wake-ups count every thread of the process, less what the same sleeps
+/// cost without readings. The system part comes from clock ticks over all the runs, too few to
+/// tell anything when the readings are spaced out.
+///
+/// ```sh
+/// scripts/linux-desktop-harness.sh x11 \
+///   cargo test --release --locked -p bientot-linux --lib measure_idle_readings -- --ignored --nocapture
+/// ```
+///
+/// With `IDLE_READS_ONLY=<backend>` (`x11`, `mutter`, `ext-idle`) it only opens that backend and
+/// reads it `IDLE_READS` times, without timing, for `strace -c` and other counters: the difference
+/// between a run with 0 readings and one with many is what the readings cost.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_idle_readings() {
+    let _turn = crate::HARNESS_TURN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let number = |name: &str, default: u64| {
+        std::env::var(name)
+            .ok()
+            .map_or(default, |value| value.parse().expect("a number"))
+    };
+    let reads = number("IDLE_READS", 2_000);
+    let gap = Duration::from_millis(number("IDLE_GAP_MS", 0));
+    let runs = number("IDLE_RUNS", 5);
+    let only = std::env::var("IDLE_READS_ONLY").ok();
+    let session = this_session().expect("the harness runs a display server");
+    let backends: &[(&str, Backend)] = match session {
+        SessionType::X11 => &[
+            ("x11", Backend::XScreenSaver),
+            ("mutter", Backend::MutterIdleMonitor),
+        ],
+        SessionType::Wayland => &[
+            ("ext-idle", Backend::ExtIdleNotify),
+            ("mutter", Backend::MutterIdleMonitor),
+        ],
+    };
+    if only.is_none() {
+        println!("{runs} runs of {reads} readings, {gap:?} apart: median (range)\n");
+        println!("| Backend | Wall (µs) | CPU (µs) | System part | Wake-ups |");
+        println!("| --- | --- | --- | --- | --- |");
+    }
+    for &(name, backend) in backends {
+        if only.as_deref().is_some_and(|only| only != name) {
+            continue;
+        }
+        let probe = IdleProbe::new(Some(session), Only(backend), Monotonic, |_| {});
+        assert_eq!(probe.backend(), Some(backend), "{name} opens");
+        if only.is_some() {
+            for _ in 0..reads {
+                assert!(probe.read().is_some());
+            }
+            continue;
+        }
+        let (mut walls, mut cpus, mut wakeups) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut user, mut system) = (0, 0);
+        for _ in 0..runs {
+            // The sleeps alone, to take what they cost out of the run's.
+            let before = usage();
+            for _ in 0..reads {
+                if !gap.is_zero() {
+                    std::thread::sleep(gap);
+                }
+            }
+            let sleeps = usage();
+            let mut wall = Duration::ZERO;
+            for _ in 0..reads {
+                if !gap.is_zero() {
+                    std::thread::sleep(gap);
+                }
+                let started = Instant::now();
+                assert!(probe.read().is_some());
+                wall += started.elapsed();
+            }
+            let after = usage();
+            let per_read = |total: f64| total / reads as f64;
+            walls.push(per_read(wall.as_secs_f64() * 1e6));
+            let cpu = (after.cpu - sleeps.cpu).saturating_sub(sleeps.cpu - before.cpu);
+            cpus.push(per_read(cpu.as_secs_f64() * 1e6));
+            let woken =
+                (after.wakeups - sleeps.wakeups) as f64 - (sleeps.wakeups - before.wakeups) as f64;
+            wakeups.push(per_read(woken));
+            user += after.user_ticks - sleeps.user_ticks;
+            system += after.system_ticks - sleeps.system_ticks;
+        }
+        println!(
+            "| {name} | {} | {} | {:.0} % | {} |",
+            spread(&mut walls),
+            spread(&mut cpus),
+            system as f64 / (user + system).max(1) as f64 * 100.0,
+            spread(&mut wakeups),
+        );
+    }
+}
