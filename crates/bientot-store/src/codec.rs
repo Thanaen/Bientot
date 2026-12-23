@@ -25,11 +25,7 @@ pub fn format_instant(instant: Timestamp) -> String {
 }
 
 /// The instant [`format_instant`] stores: `instant` truncated to a 100 ns tick.
-pub fn truncate_to_tick(instant: Timestamp) -> Timestamp {
-    let nanoseconds = instant.as_nanosecond();
-    Timestamp::from_nanosecond(nanoseconds - nanoseconds.rem_euclid(i128::from(NANOS_PER_TICK)))
-        .expect("a truncated instant stays within the range of its tick")
-}
+pub use bientot_domain::time::truncate_to_tick;
 
 /// Reads an instant written by [`format_instant`], and nothing else: the .NET
 /// `PersistedUtcInstantParser`, which rejects any text that would not be written back unchanged.

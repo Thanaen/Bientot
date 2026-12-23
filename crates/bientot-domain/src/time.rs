@@ -12,12 +12,22 @@ pub trait Clock {
     fn now(&self) -> Timestamp;
 }
 
+/// The system time in the 100 ns ticks of .NET, which the ledger stores. Linux reads it to the
+/// nanosecond: a finer instant would no longer match the durations computed from it once stored,
+/// and the day's summary would be refused (#388).
 pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Timestamp {
-        Timestamp::now()
+        truncate_to_tick(Timestamp::now())
     }
+}
+
+/// `instant` truncated to a 100 ns tick, the precision of the ledger.
+pub fn truncate_to_tick(instant: Timestamp) -> Timestamp {
+    let nanoseconds = instant.as_nanosecond();
+    Timestamp::from_nanosecond(nanoseconds - nanoseconds.rem_euclid(100))
+        .expect("a truncated instant stays within the range of its tick")
 }
 
 /// A clock that only moves when told to, forwards or backwards.
@@ -268,6 +278,14 @@ mod tests {
 
     fn utc(text: &str) -> Timestamp {
         text.parse().unwrap()
+    }
+
+    /// The ledger keeps .NET ticks of 100 ns, so the system clock reads no finer (#388).
+    #[test]
+    fn the_system_clock_reads_whole_ticks() {
+        for _ in 0..10 {
+            assert_eq!(SystemClock.now().subsec_nanosecond() % 100, 0);
+        }
     }
 
     #[test]
