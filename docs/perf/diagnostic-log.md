@@ -119,7 +119,7 @@ every refresh logged `periodic_refresh.failed`. The error (`WeeklyError`, throug
 `DailySummaryError::NotStorable` in `crates/bientot-store/src/history.rs`) said that the daily
 summary is not valid once truncated to 100 ns ticks, because its breakdown is malformed. The
 failures went on after the pointer moved, and for as long as the app ran. This is a correctness
-defect, reported apart from this pass. It was not checked outside the harness, so it is not known
+defect, reported apart from this pass (#388). It was not checked outside the harness, so it is not known
 whether a real session hits it. Here it is the worst case seen: 120 entries per hour. Over
 120 seconds of it, `strace` counted 1,314 and 1,309 system calls in the whole process in two runs.
 Of them, 32 `getdents64` and 25 `statx` went to the log, which is 0.2 to 0.3 % of the process's
@@ -196,5 +196,5 @@ disk, since nothing calls `fsync`.
 ## Next lead
 
 None for the log. The failure of the refresh after the user becomes idle, found above, is a defect
-to fix for its own sake. While it lasts, it is also the only source of steady entries seen in the
+to fix for its own sake ([#388](https://github.com/Thanaen/Bientot/issues/388)). While it lasts, it is also the only source of steady entries seen in the
 app.
