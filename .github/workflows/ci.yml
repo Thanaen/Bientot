@@ -763,13 +763,12 @@ jobs:
           cargo build --release --locked -p bientot-app --bin bientot --features direct
           cp target/release/bientot artifacts/macos/bientot-direct
 
-      # The release profile strips both executables. Reported against the budget of the other
-      # platforms, 20 000 000 bytes, without failing until a first measure is below it (A-17);
-      # OVER_BUDGET: error makes the size a gate.
+      # The release profile strips both executables. Both stay under the budget of the other
+      # platforms, 20 000 000 bytes (A-17): 13.80 and 13.84 MB on their first runs.
       - name: Measure the size
         env:
           BUDGET_BYTES: 20000000
-          OVER_BUDGET: warning
+          OVER_BUDGET: error
         run: |
           megabytes() { awk -v bytes="$1" 'BEGIN { printf "%.2f", bytes / 1000000 }'; }
           release=$(stat -f %z artifacts/macos/bientot)
@@ -788,12 +787,11 @@ jobs:
 
       # The release executable started in the runner's session with `--open-flyout`, ready within
       # 10 s with nothing on standard error, on a throwaway --data-dir so that the run sends no
-      # usage signal. Whether GPUI opens a window on the runner is not known yet (A-20): until a
-      # run shows it, a failed start is reported without failing the job. The screenshot, uploaded
-      # with the executables, shows whether GPUI drew the flyout and its text. Once a run shows it,
-      # the step becomes a gate, as in `Rust on Linux`, or goes.
+      # usage signal. GPUI opens its window on the runner and draws the flyout with its text
+      # (A-20), so a failed start fails the job, as in `Rust on Linux`. The times it reports are
+      # indications: a hosted runner has no GPU of its own. The screenshot is uploaded with the
+      # executables.
       - name: Try a start
-        continue-on-error: true
         # `bash` alone runs with pipefail, so a failed start fails the step despite the `tee`.
         shell: bash
         run: |
