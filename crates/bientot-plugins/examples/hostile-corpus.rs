@@ -480,7 +480,7 @@ impl Report {
     }
 }
 
-/// The process's working set (resident set on Linux), in bytes.
+/// The process's working set (resident set on Linux, physical footprint on macOS), in bytes.
 #[cfg(windows)]
 fn working_set() -> Option<u64> {
     #[repr(C)]
@@ -530,7 +530,42 @@ fn working_set() -> Option<u64> {
     Some(kib << 10)
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+/// On macOS, the physical footprint, which Activity Monitor shows as Memory, once malloc has given
+/// back its free pages: the resident size would also count the pages that malloc keeps for later.
+#[cfg(target_os = "macos")]
 fn working_set() -> Option<u64> {
-    None
+    /// `task_vm_info` of `<mach/task_info.h>`, up to `phys_footprint` (revision 1).
+    #[repr(C)]
+    #[derive(Default)]
+    struct TaskVmInfo {
+        virtual_size: u64,
+        region_count: i32,
+        page_size: i32,
+        /// From `resident_size` to `compressed_lifetime`.
+        sizes: [u64; 16],
+        phys_footprint: u64,
+    }
+    const TASK_VM_INFO: u32 = 22;
+    unsafe extern "C" {
+        static mach_task_self_: u32;
+        fn task_info(task: u32, flavor: u32, info: *mut i32, count: *mut u32) -> i32;
+        fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+    }
+    // SAFETY: a null zone asks every malloc zone, and a goal of 0 to give back all it can.
+    unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
+    let mut info = TaskVmInfo::default();
+    let mut count = (size_of::<TaskVmInfo>() / size_of::<i32>()) as u32;
+    // SAFETY: `mach_task_self_` is the port of this task, which needs no release, and `info` is a
+    // `task_vm_info` of the `count` 32-bit words given.
+    let status = unsafe {
+        task_info(
+            mach_task_self_,
+            TASK_VM_INFO,
+            (&raw mut info).cast(),
+            &mut count,
+        )
+    };
+    // A kernel that fills fewer words than revision 1 leaves `phys_footprint` unread.
+    (status == 0 && count as usize * size_of::<i32>() == size_of::<TaskVmInfo>())
+        .then_some(info.phys_footprint)
 }

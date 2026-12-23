@@ -161,8 +161,10 @@ fn minutes(minutes: i64) -> SignedDuration {
     SignedDuration::from_mins(minutes)
 }
 
+/// `name` in the real path of `root`: the export refuses logs reached through a link, and macOS's
+/// temporary folder is reached through one (`/var` is `/private/var`).
 fn logs_directory(root: &TempDir, name: &str) -> PathBuf {
-    let directory = root.path().join(name);
+    let directory = fs::canonicalize(root.path()).unwrap().join(name);
     fs::create_dir_all(&directory).unwrap();
     directory
 }
@@ -535,7 +537,8 @@ fn reads_what_the_logger_writes() {
         }
     }
     let root = TempDir::new().unwrap();
-    let logs = root.path().join("logs");
+    // The logger creates the folder.
+    let logs = fs::canonicalize(root.path()).unwrap().join("logs");
     let secret = "SENTINEL-store-message";
     let clock = StepClock(Cell::new(now() - minutes(4)));
     let mut logger = LocalDiagnosticLogger::new(&logs, DiagnosticLogOptions::default(), &clock);
@@ -974,12 +977,13 @@ fn reads_only_regular_files_with_the_strict_name() {
     .unwrap();
     std::os::unix::fs::symlink(&outside, strict_log_path(&logs, now(), 1)).unwrap();
     fs::create_dir(strict_log_path(&logs, now(), 2)).unwrap();
+    // No two names differ only by case: APFS, the file system of macOS, ignores case.
     let near_misses = [
         "worktime-20260910-123456-0000000-0000000000000000000000000000000A.jsonl",
         "worktime-20260910-123456-0000000-000000000000000000000000000000a.jsonl",
         "worktime-20260931-123456-0000000-0000000000000000000000000000000a.jsonl",
-        "worktime-20260910-123456-0000000-0000000000000000000000000000000a.JSONL",
-        "Worktime-20260910-123456-0000000-0000000000000000000000000000000a.jsonl",
+        "worktime-20260910-123457-0000000-0000000000000000000000000000000a.JSONL",
+        "Worktime-20260910-123458-0000000-0000000000000000000000000000000a.jsonl",
     ];
     for name in near_misses {
         fs::copy(&outside, logs.join(name)).unwrap();

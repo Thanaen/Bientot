@@ -50,12 +50,24 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use super::{BackendNote, Backends, NO_BACKEND, Platform, PlatformContext, lock_reporting_name};
 use crate::diagnostics::error_kind;
+use crate::strings::Wording;
 use crate::zones::SystemZones;
 
 // `build`, `place_window`, `activate_window`, `NotificationsRefused`, `Instance`,
-// `wait_for_exit`, `show_fatal`, `system_locale` and `system` below take the place of null's, and
-// with `updates` `run_update_hooks`, `install_pending_update` and `direct_updates`.
+// `wait_for_exit`, `show_fatal`, `system_locale`, `system` and the constants below take the place
+// of null's, and with `updates` `run_update_hooks`, `install_pending_update` and `direct_updates`.
 pub use null::*;
+
+pub const WORDING: Wording = Wording::Linux;
+
+/// Without a graphics driver GPUI opens no window on Linux (research.md, A-13).
+pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = true;
+
+/// A desktop draws the frame of a window it decorates, and the app the frame of the others.
+pub const DECORATIONS_AS_REPORTED: bool = true;
+
+/// GPUI ignores the caption area on Linux.
+pub const MOVE_ON_PRESS: bool = true;
 
 pub use bientot_linux::process::wait_for_exit;
 

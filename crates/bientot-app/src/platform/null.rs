@@ -13,7 +13,36 @@ use bientot_platform::system::InMemorySystem;
 use gpui::{App, AsyncApp, Bounds, PathPromptOptions, Window, px, size};
 
 use super::{Platform, PlatformContext};
+use crate::strings::Wording;
 use crate::updates::NoUpdates;
+
+/// The base texts, which name Windows.
+#[cfg_attr(
+    any(target_os = "linux", target_os = "macos"),
+    allow(dead_code, reason = "the Linux and macOS backends have their own")
+)]
+pub const WORDING: Wording = Wording::Windows;
+
+/// No window opening here tells nothing of the next.
+#[cfg_attr(
+    any(target_os = "linux", target_os = "macos"),
+    allow(dead_code, reason = "the Linux and macOS backends have their own")
+)]
+pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = false;
+
+/// The app's title bar is the caption, whatever GPUI reports.
+#[cfg_attr(
+    any(target_os = "linux", target_os = "macos"),
+    allow(dead_code, reason = "the Linux and macOS backends have their own")
+)]
+pub const DECORATIONS_AS_REPORTED: bool = false;
+
+/// The caption area moves the window.
+#[cfg_attr(
+    any(target_os = "linux", target_os = "macos"),
+    allow(dead_code, reason = "the Linux and macOS backends have their own")
+)]
+pub const MOVE_ON_PRESS: bool = false;
 
 pub use bientot_platform::motion::InMemoryMotion as Motion;
 #[cfg_attr(
@@ -81,6 +110,10 @@ pub fn run_update_hooks() -> bool {
 )]
 pub fn install_pending_update() {}
 
+#[cfg_attr(
+    target_os = "macos",
+    allow(dead_code, reason = "the macOS backend has its own")
+)]
 pub fn local_app_data() -> anyhow::Result<PathBuf> {
     let variable = |name| std::env::var_os(name).map(PathBuf::from);
     variable("XDG_DATA_HOME")
@@ -106,8 +139,8 @@ pub fn wait_for_exit(_pid: u32, _timeout: Duration) -> bool {
 
 /// Names no language.
 #[cfg_attr(
-    target_os = "linux",
-    allow(dead_code, reason = "the Linux backend has its own")
+    any(target_os = "linux", target_os = "macos"),
+    allow(dead_code, reason = "the Linux and macOS backends have their own")
 )]
 pub fn system_locale() -> InMemoryLocale {
     InMemoryLocale::default()
@@ -115,8 +148,8 @@ pub fn system_locale() -> InMemoryLocale {
 
 /// Describes no system.
 #[cfg_attr(
-    target_os = "linux",
-    allow(dead_code, reason = "the Linux backend has its own")
+    any(target_os = "linux", target_os = "macos"),
+    allow(dead_code, reason = "the Linux and macOS backends have their own")
 )]
 pub fn system() -> Option<InMemorySystem> {
     None
@@ -180,10 +213,18 @@ pub fn final_directory(_directory: &Path) -> Option<PathBuf> {
     None
 }
 
+#[cfg_attr(
+    target_os = "macos",
+    allow(dead_code, reason = "the macOS backend has its own")
+)]
 pub fn operating_system_version() -> [u32; 4] {
     [0; 4]
 }
 
+#[cfg_attr(
+    target_os = "macos",
+    allow(dead_code, reason = "the macOS backend has its own")
+)]
 pub fn native_machine() -> Option<u16> {
     None
 }

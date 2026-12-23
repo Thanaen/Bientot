@@ -14,7 +14,7 @@ Read what the task touches:
 
 - **Checks.** CI lints and tests with `--all-features` on Linux. On Windows and macOS, leave that flag out: the `screenshots` feature builds only on Linux. After changing shared or Windows code from Linux, also run `scripts/lint-windows.sh`.
 - **Web service.** No workflow runs its tests. After a change there, run `bun install --frozen-lockfile`, `bun test` and `bun run typecheck` in `services/bientot/`.
-- **Platform conditions.** `cfg(windows)`, `cfg(target_os = …)` and the like belong only in `bientot-windows`, `bientot-linux`, `crates/bientot-app/src/platform/` and `build.rs`. `scripts/check-platform-cfg.sh` checks it.
+- **Platform conditions.** `cfg(windows)`, `cfg(target_os = …)` and the like belong only in `bientot-windows`, `bientot-linux`, `bientot-macos`, `crates/bientot-app/src/platform/` and `build.rs`. `scripts/check-platform-cfg.sh` checks it.
 - **Frozen fixtures.** Many fixtures record what the old .NET app computed or wrote. When one of those tests fails, fix the Rust code, not the fixture (see "Run the tests" in `CONTRIBUTING.md`).
 - **Texts.** Add every user-visible string to both `fr-FR.resw` and `en-US.resw`, then regenerate `crates/bientot-app/src/strings/table.rs` with `BIENTOT_UPDATE_STRINGS=1 cargo test -p bientot-app strings`.
 - **Pull request titles.** `type(app|site|repo): subject`, checked by CI. `feat(app)`, `fix(app)` and `perf(app)` also need a file in `scripts/release-summary/` with a `fr:` and an `en:` line for users.

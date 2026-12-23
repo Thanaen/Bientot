@@ -3,7 +3,8 @@
 //! missing [`Key`] variant: a build error.
 //!
 //! A key may have a `.Linux` variant, `SettingsStartupCard.Header.Linux`, which Linux shows in
-//! place of the base text; Windows shows the base.
+//! place of the base text, and a `.Mac` variant, which macOS shows in its place; Windows shows the
+//! base, and so does macOS for a key without a `.Mac` variant.
 //!
 //! After editing a `.resw` file, regenerate the table with
 //! `BIENTOT_UPDATE_STRINGS=1 cargo test -p bientot-app strings`; the tests fail while it lags.
@@ -195,12 +196,16 @@ fn nth(list: &'static str, index: usize) -> &'static str {
         .expect("the tests check the length of every name list")
 }
 
-/// The system whose words the texts take: Linux takes a key's `.Linux` variant, Windows and
-/// the systems without a backend its base.
+/// The system whose words the texts take: Linux takes a key's `.Linux` variant, macOS its `.Mac`
+/// variant, Windows and the systems without a backend its base.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wording {
     Windows,
     Linux,
+    /// Falls back to the base, which names Windows, where a key has no `.Mac` variant yet: the
+    /// texts that differ on macOS get theirs with the lot that shows them
+    /// (specs/006-macos-support/contracts/copy.md).
+    Mac,
 }
 
 /// The wording [`Wording::choose`] set, once, for the whole process.
@@ -240,13 +245,17 @@ pub(crate) struct Entry {
     pub en: &'static str,
     /// The `.Linux` variant, French then English.
     pub linux: Option<(&'static str, &'static str)>,
+    /// The `.Mac` variant, French then English.
+    pub mac: Option<(&'static str, &'static str)>,
 }
 
 impl Entry {
-    /// Its `.Linux` variant on Linux when it has one, else its base.
+    /// Its `.Linux` variant on Linux and its `.Mac` variant on macOS when it has one, else its
+    /// base.
     fn text(&self, language: Language, wording: Wording) -> &'static str {
-        let (fr, en) = match (wording, self.linux) {
-            (Wording::Linux, Some(linux)) => linux,
+        let (fr, en) = match (wording, self.linux, self.mac) {
+            (Wording::Linux, Some(linux), _) => linux,
+            (Wording::Mac, _, Some(mac)) => mac,
             _ => (self.fr, self.en),
         };
         match language {

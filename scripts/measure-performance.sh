@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Starts a Linux build of Bientôt as a returning user, with the flyout open, on a throwaway data
-# folder (so it sends no usage signal), and prints a Markdown table of the time until it is ready
-# and its resident memory at rest. The measures are indications, not gates: a hosted runner has no
-# GPU and noisy neighbours. The run fails only when the app is not ready within READY_LIMIT_MS
-# (default 10000), exits on its own, or writes to standard error.
+# Starts a Linux or macOS build of Bientôt as a returning user, with the flyout open, on a
+# throwaway data folder (so it sends no usage signal), and prints a Markdown table of the time until
+# it is ready and its resident memory at rest. The measures are indications, not gates: a hosted
+# runner has no GPU and noisy neighbours. The run fails only when the app is not ready within
+# READY_LIMIT_MS (default 10000), exits on its own, or writes to standard error.
 #
 # Usage: scripts/measure-performance.sh <executable> [--screenshot <file.png>]
 #
-# It needs a display. CI runs it under Xvfb with openbox and Mesa's software Vulkan driver.
-# --screenshot captures the screen once the app has settled, with ImageMagick's `import`.
+# It needs a display. CI runs it under Xvfb with openbox and Mesa's software Vulkan driver on
+# Linux, and in the runner's own session on macOS. --screenshot captures the screen once the app
+# has settled, with ImageMagick's `import` on Linux and `screencapture` on macOS. Linux reads the
+# process from /proc; macOS, which has none, from `ps`, and does not report the private memory.
 set -euo pipefail
 
 usage() {
@@ -49,20 +51,35 @@ trap cleanup EXIT
 mkdir "$work/data"
 printf '{}' > "$work/data/settings.json"
 
+# /proc on Linux; macOS has none.
+procfs=
+[ -r /proc/self/status ] && procfs=1
+
+# Milliseconds since the epoch: the `date` of macOS has no %N.
+if [ -n "$procfs" ]; then
+  now_ms() { echo $(($(date +%s%N) / 1000000)); }
+else
+  now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
+fi
+
 # An exited child stays a zombie until it is waited for, and `kill -0` still finds a zombie.
 running() {
   local state
-  state=$(awk '/^State:/ { print $2 }' "/proc/$pid/status" 2>/dev/null) || return 1
-  [ -n "$state" ] && [ "$state" != Z ]
+  if [ -n "$procfs" ]; then
+    state=$(awk '/^State:/ { print $2 }' "/proc/$pid/status" 2>/dev/null) || return 1
+  else
+    state=$(ps -o stat= -p "$pid" 2>/dev/null) || return 1
+  fi
+  [ -n "$state" ] && [ "${state#Z}" = "$state" ]
 }
 
-started=$(date +%s%N)
+started=$(now_ms)
 BIENTOT_READY_FILE="$work/ready" "$executable" --open-flyout --data-dir "$work/data" \
   2> "$work/stderr" &
 pid=$!
 
 while [ ! -e "$work/ready" ]; do
-  elapsed_ms=$((($(date +%s%N) - started) / 1000000))
+  elapsed_ms=$(($(now_ms) - started))
   if ! running; then
     status=0
     wait "$pid" || status=$?
@@ -78,7 +95,7 @@ while [ ! -e "$work/ready" ]; do
   fi
   sleep 0.01
 done
-ready_ms=$((($(date +%s%N) - started) / 1000000))
+ready_ms=$(($(now_ms) - started))
 
 sleep "$settle_seconds"
 if ! running; then
@@ -86,11 +103,20 @@ if ! running; then
   cat "$work/stderr" >&2
   exit 1
 fi
-rss_kib=$(awk '/^VmRSS:/ { print $2 }' "/proc/$pid/status")
-private_kib=$(awk '/^Private_Dirty:/ { print $2 }' "/proc/$pid/smaps_rollup")
+if [ -n "$procfs" ]; then
+  rss_kib=$(awk '/^VmRSS:/ { print $2 }' "/proc/$pid/status")
+  private_kib=$(awk '/^Private_Dirty:/ { print $2 }' "/proc/$pid/smaps_rollup")
+else
+  rss_kib=$(ps -o rss= -p "$pid" | tr -d ' ')
+  private_kib=
+fi
 if [ -n "$screenshot" ]; then
   mkdir -p "$(dirname "$screenshot")"
-  import -window root "$screenshot"
+  if [ -n "$procfs" ]; then
+    import -window root "$screenshot"
+  else
+    screencapture -x "$screenshot"
+  fi
 fi
 
 kill "$pid"
@@ -109,5 +135,7 @@ cat <<EOF
 | --- | --- | --- |
 | Ready after start | ${ready_ms} ms | < 1000 ms |
 | Resident memory after ${settle_seconds} s, flyout open | $(mib "$rss_kib") MiB | < 60 MiB |
-| Private memory written after ${settle_seconds} s | $(mib "$private_kib") MiB | |
 EOF
+if [ -n "$private_kib" ]; then
+  echo "| Private memory written after ${settle_seconds} s | $(mib "$private_kib") MiB | |"
+fi

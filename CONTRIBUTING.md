@@ -179,7 +179,8 @@ Use `--target linux-arm64` on Arm.
 
 A platform condition (`cfg`, `cfg!` or `cfg_attr` on `windows`, `unix`,
 `target_os` or `target_family`) belongs in `bientot-windows`,
-`bientot-linux`, `crates/bientot-app/src/platform/` or a `build.rs`
+`bientot-linux`, `bientot-macos`, `crates/bientot-app/src/platform/` or a
+`build.rs`
 (constitution, Principle VII). Elsewhere, take a port of
 `bientot-platform`, or a function or constant of
 `crates/bientot-app/src/platform/mod.rs`, which picks each system's value.
@@ -258,6 +259,13 @@ notifications.
   **Rust**. **Rust on Linux (aarch64)** runs the same steps on Arm, and
   **Linux screenshot** starts both builds on the newest Ubuntu, whose Mesa
   draws under Xvfb, and uploads a screenshot of the flyout.
+- **Rust on macOS** runs on macOS 15 on Apple silicon. It lints and tests the
+  workspace without `--all-features`, runs the hostile plugins, builds the
+  release executables (`release`, then `direct`), reports their sizes against
+  20 000 000 bytes, and tries to start the release executable with
+  `scripts/measure-performance.sh`, without failing on that start until a run
+  shows that GPUI opens a window on the runner. It runs on every change that
+  runs **Rust**, beside it.
 
 Keep work out of the Windows job unless it needs Windows, and keep new gates
 conditional on the files they check.
@@ -277,6 +285,13 @@ A key whose text names Windows gets a Linux variant under the same name with
 shows it in place of the base text, and Windows shows the base. The tests fail
 when a text Linux shows names Windows or Microsoft, or a text Windows shows
 names Linux.
+
+macOS reads a `.Mac` variant the same way, such as
+`OnboardingLanguageSystem.Mac`, and the base where a key has none yet. The
+texts that differ on macOS are listed in
+`specs/006-macos-support/contracts/copy.md`. The tests fail when a `.Mac`
+variant names Windows, Microsoft or Linux, or a text Windows or Linux shows
+names the Mac.
 
 ## Commits and pull requests
 

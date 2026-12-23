@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fails on a platform condition outside the places the constitution allows (Principle VII):
 # `cfg`, `cfg!` and `cfg_attr` on `windows`, `unix`, `target_os` or `target_family` belong in
-# crates/bientot-windows/, crates/bientot-linux/, crates/bientot-app/src/platform/ and build.rs
-# files. Cargo.toml target tables are not Rust and are not read. An attribute that rustfmt wrapped
+# crates/bientot-windows/, crates/bientot-linux/, crates/bientot-macos/,
+# crates/bientot-app/src/platform/ and build.rs files. Cargo.toml target tables are not Rust and are not read. An attribute that rustfmt wrapped
 # is read as one line, its lines trimmed and joined. Anything else must be an entry of
 # scripts/platform-cfg-allowlist.txt, which gives how many lines it covers and why; an entry that
 # covers more or fewer lines fails too, so a copy cannot slip in under it and the list shrinks
@@ -28,13 +28,18 @@ if [[ ${1:-} == --self-test ]]; then
         fi
     }
     mkdir -p "$work/crates/core/src" "$work/crates/bientot-linux/src" \
-        "$work/crates/bientot-app/src/platform"
+        "$work/crates/bientot-macos/src" "$work/crates/bientot-app/src/platform"
     printf '# path | line | count | reason\n' > "$work/allowlist.txt"
     printf 'pub fn add() {}\n// cfg(windows) in a comment\n' > "$work/crates/core/src/lib.rs"
     printf '#[cfg(target_os = "linux")]\nmod x;\n' > "$work/crates/bientot-linux/src/lib.rs"
+    printf '#[cfg(target_os = "macos")]\nmod x;\n' > "$work/crates/bientot-macos/src/lib.rs"
     printf 'pub const X: bool = cfg!(windows);\n' > "$work/crates/bientot-app/src/platform/mod.rs"
     printf 'fn main() { if cfg!(unix) {} }\n' > "$work/crates/core/build.rs"
     expect pass "conditions in the allowed places"
+
+    printf '#[cfg(target_os = "macos")]\nfn seeded() {}\n' > "$work/crates/core/src/macos.rs"
+    expect fail "a seeded macOS condition"
+    rm "$work/crates/core/src/macos.rs"
 
     printf '#[cfg(windows)]\nfn seeded() {}\n' >> "$work/crates/core/src/lib.rs"
     expect fail "a seeded violation"
@@ -132,7 +137,7 @@ while IFS= read -r hit; do
     number=${rest%%:*}
     text=${rest#*:}
     case $path in
-        crates/bientot-windows/* | crates/bientot-linux/* | crates/bientot-app/src/platform/* | */build.rs) continue ;;
+        crates/bientot-windows/* | crates/bientot-linux/* | crates/bientot-macos/* | crates/bientot-app/src/platform/* | */build.rs) continue ;;
     esac
     allowed=0
     for i in "${!globs[@]}"; do

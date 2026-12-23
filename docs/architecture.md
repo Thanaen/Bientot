@@ -23,6 +23,7 @@ it in this table.
 | `bientot-platform` | any OS | The platform-independent half of the system integration: the built-in activity source, the recording of session and power changes, the recovery of power and session history, the update check, the tray menu (`MenuEntry` and its item ids), the names of time zones on either system, `PowerState`. It defines the ports the app runs on ([Platforms](#platforms)). Those of the lifecycle, the single instance, the tray, the flyout placement, reduced motion, the languages, the system and the notifications have an in-memory implementation for tests. |
 | `bientot-windows` | Windows for its Win32 calls | The last-input query, the session and power message decoding, power and session history from the System and Winlogon event logs, start with Windows (the `Run` key and the MSIX startup task behind `StartupPort`), toast notifications, the single-instance claim, file dialogs, the Microsoft Store `StoreContext` call. |
 | `bientot-linux` | any OS; Linux for its system calls | The Linux integration (specs/005-linux-support): the tray icon as a StatusNotifierItem (`ksni`), where the flyout opens (X11, layer-shell on Wayland, or a window without a tray host), desktop notifications and the notification portal, the XDG autostart entry, the AppImage's entry in the menu of applications, the single instance, the install kind and the system the diagnostics describe, the language of the messages, the wait for a process to exit. Its idle readers (`idle`) give the app the time since the last input, and its logind source (`logind`) the lock, unlock, sleep and resume. `tests/support/` holds the D-Bus mocks of the desktop harness; `examples/shell-spike.rs` is the tray and flyout spike of Lot 4, never shipped. |
+| `bientot-macos` | any OS; macOS for its system calls | The macOS integration (specs/006-macos-support), started in Lot M1: the folder that holds the data folder (`~/Library/Application Support`), the preferred languages of the Mac (`NSLocale`), and the system and its version that the diagnostics describe (`NSProcessInfo`). Its system calls go through the `objc2` bindings GPUI already builds. |
 | `bientot-app` | Windows or Linux to run; tests on any OS | The `bientot` binary (`bientot.exe` on Windows): the composition root of the platform ports (`platform/`), the flyout, the week, « Corriger le temps… », settings, onboarding, the command palette, the theme and the FR/EN strings. It also holds the `bientot-screenshots` tool. |
 | `bientot-notices` | any OS | Writes `THIRD-PARTY-NOTICES.txt` for the release executable and fails on a license outside the allowed list. |
 
@@ -36,8 +37,8 @@ counter, update redirects, download link) is a separate Bun project in
 The app reaches the system through ports: traits of `bientot-platform` that
 `bientot-windows` and `bientot-linux` implement. The composition root is
 `crates/bientot-app/src/platform/`. Its `mod.rs` picks one backend at compile
-time, `windows.rs`, `linux.rs` or `null.rs` on any other system, and
-re-exports what the backend gives:
+time, `windows.rs`, `linux.rs`, `macos.rs` or `null.rs` on any other system,
+and re-exports what the backend gives:
 
 - `build`, which makes the ports once per launch and returns them in
   `Platform`. `Platform::null()` gives ports that answer « unknown » or do
@@ -51,10 +52,15 @@ re-exports what the backend gives:
 Outside its tests, the rest of `bientot-app` names no system, apart from the
 layer-shell window of `shell.rs` and the `windows_subsystem` attribute of
 `main.rs`. `linux.rs`
-starts from the ports of `null.rs` and replaces those it has. `direct.rs`,
-the Velopack updates, is compiled into both backends with the `updates`
-feature. `platform::WORDING` makes a Linux build show the `.Linux` texts of
-the string table ([CONTRIBUTING.md](../CONTRIBUTING.md#localization)).
+and `macos.rs` start from the ports of `null.rs` and replace those they have.
+`direct.rs`, the Velopack updates, is compiled into the Windows and Linux
+backends with the `updates` feature. Each backend gives the constants the
+rest of the app reads, such as `platform::WORDING`, which makes a Linux build
+show the `.Linux` texts of the string table
+([CONTRIBUTING.md](../CONTRIBUTING.md#localization)) and a macOS build its
+`.Mac` texts. The macOS backend does not run the app yet: until its lots wire
+them, its ports are null's, apart from the data folder, the languages and the
+system description.
 
 | Port | Windows | Linux |
 | --- | --- | --- |

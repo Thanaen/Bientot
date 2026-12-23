@@ -730,8 +730,11 @@ fn the_diagnostic_export_of_a_live_day_holds_its_snapshot_and_its_log() {
     };
 
     let folder = tempfile::tempdir().unwrap();
+    // The export refuses logs reached through a link, and macOS's temporary folder is reached
+    // through one (`/var` is `/private/var`): the data folder is its real path.
+    let root = folder.path().canonicalize().unwrap();
     let clock = clock();
-    let mut today = start(folder.path(), clock);
+    let mut today = start(&root, clock);
     today.with_live(|host| host.log(DiagnosticLogLevel::Information, "startup.tray_ready", &[]));
     let version = DiagnosticNumericVersion {
         major: 0,
@@ -759,15 +762,9 @@ fn the_diagnostic_export_of_a_live_day_holds_its_snapshot_and_its_log() {
             .map(|summary| summary.availability),
         Some(DiagnosticSummaryAvailability::Stale)
     );
-    assert_eq!(
-        today.log_directory(),
-        Some(folder.path().join("logs").as_path())
-    );
+    assert_eq!(today.log_directory(), Some(root.join("logs").as_path()));
 
-    let destination = folder
-        .path()
-        .join("export")
-        .join("worktime-diagnostics.zip");
+    let destination = root.join("export").join("worktime-diagnostics.zip");
     let exported = DiagnosticExport::new(clock, &NoFinalPathCheck)
         .export(&destination, today.log_directory(), &snapshot)
         .unwrap();
