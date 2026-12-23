@@ -535,3 +535,109 @@ fn redacts_generated_texts_as_dotnet_does() {
     }
     assert_eq!(expected.next(), None);
 }
+
+/// What one entry costs with 1 to many log files kept, printed rather than checked
+/// (docs/perf/diagnostic-log.md):
+///
+/// ```sh
+/// cargo test --release --locked -p bientot-core --test diagnostic_logger measure_log_writes -- --ignored --nocapture
+/// ```
+///
+/// For each count in `LOG_FILES` (default `1,5,10,100`), it fills a new folder with that many
+/// recent log files, the logger keeping exactly that many, then writes `LOG_ENTRIES` entries
+/// (default 2,000) 5 seconds apart on its clock, `LOG_RUNS` times (default 5). It prints the wall
+/// time and the CPU time of the writing thread per entry, from `/proc/thread-self/schedstat`.
+/// With `LOG_UNTIMED=1` it only writes, for `strace -f -c`: the difference between a run with
+/// `LOG_ENTRIES=0` and one with many is what the entries cost.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_log_writes() {
+    let number = |name: &str, default: u64| {
+        std::env::var(name)
+            .ok()
+            .map_or(default, |value| value.parse().expect("a number"))
+    };
+    let entries = number("LOG_ENTRIES", 2_000);
+    let runs = number("LOG_RUNS", 5);
+    let untimed = std::env::var_os("LOG_UNTIMED").is_some();
+    let counts: Vec<u64> = std::env::var("LOG_FILES")
+        .unwrap_or_else(|_| "1,5,10,100".to_owned())
+        .split(',')
+        .map(|count| count.parse().expect("a number"))
+        .collect();
+    // The CPU time of this thread in nanoseconds, or 0 where `/proc` has none.
+    let cpu = || {
+        fs::read_to_string("/proc/thread-self/schedstat")
+            .ok()
+            .and_then(|stat| stat.split(' ').next()?.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    let median = |mut values: Vec<f64>| {
+        values.sort_by(f64::total_cmp);
+        (
+            values[values.len() / 2],
+            values[0],
+            values[values.len() - 1],
+        )
+    };
+
+    for count in counts {
+        let (mut walls, mut cpus) = (Vec::new(), Vec::new());
+        for _ in 0..runs {
+            let root = TempDir::new().unwrap();
+            let clock = clock();
+            // The files of earlier launches or rotations, a minute apart before this one, all within
+            // the 14 days kept.
+            for earlier in 1..count {
+                let start = clock.now() - SignedDuration::from_mins(earlier as i64);
+                let name = format!(
+                    "worktime-{}-0000000-{:032x}.jsonl",
+                    start.strftime("%Y%m%d-%H%M%S"),
+                    earlier
+                );
+                fs::write(root.path().join(name), "x".repeat(200)).unwrap();
+            }
+            let options = DiagnosticLogOptions::new(
+                i32::try_from(count).unwrap(),
+                1_048_576,
+                DiagnosticLogOptions::ABSOLUTE_MAXIMUM_TOTAL_BYTES,
+            )
+            .unwrap();
+            let mut logger = LocalDiagnosticLogger::new(root.path(), options, &clock);
+            let mut write = || {
+                clock.advance(SignedDuration::from_secs(5));
+                logger
+                    .write(
+                        DiagnosticLogLevel::Error,
+                        "activity_sampling.failed",
+                        &[
+                            ("exceptionType", "bientot_core::sampling::Error".into()),
+                            ("message", "database is locked".into()),
+                        ],
+                    )
+                    .unwrap();
+            };
+            write();
+            let (started, cpu_before) = (std::time::Instant::now(), cpu());
+            for _ in 0..entries {
+                write();
+            }
+            let (wall, used) = (started.elapsed(), cpu() - cpu_before);
+            assert_eq!(files(root.path()).len() as u64, count);
+            if entries > 0 {
+                walls.push(wall.as_secs_f64() * 1e6 / entries as f64);
+                cpus.push(used as f64 / 1e3 / entries as f64);
+            }
+        }
+        if untimed || walls.is_empty() {
+            continue;
+        }
+        let ((wall, wall_low, wall_high), (used, cpu_low, cpu_high)) =
+            (median(walls), median(cpus));
+        println!(
+            "{count:>5} files: wall {wall:6.1} µs ({wall_low:.1} to {wall_high:.1}), \
+             CPU {used:6.1} µs ({cpu_low:.1} to {cpu_high:.1}) per entry, \
+             median of {runs} runs of {entries}"
+        );
+    }
+}
