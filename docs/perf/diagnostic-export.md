@@ -83,7 +83,8 @@ are the same in every run.
 | 5,120 files of 4 KiB | 80 | 0.90 to 1.04 ms | 0.61 to 0.67 ms | 437 KB | 3,873 |
 
 In the typical case, 15 of the 80 entries are left out, because their events are not in the
-export's list. In the two full cases, every line is a record the export keeps, but it stops
+export's list. Some of those are failures the app logs and the list misses
+([#392](https://github.com/Thanaen/Bientot/issues/392)). In the two full cases, every line is a record the export keeps, but it stops
 writing records at 10,000 and counts the rest in the manifest. The archive then holds 1.2 MB of
 entries in 7 to 12 KB, since the records repeat.
 
