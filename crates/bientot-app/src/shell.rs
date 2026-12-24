@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use bientot_core::diagnostics::DiagnosticLogLevel;
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
 use bientot_platform::placement::{Corner, Desktop, FlyoutPlacement, Frame, Rect};
 use bientot_platform::tray::{ScreenPoint, TrayHost};
 use gpui::{
@@ -384,7 +384,12 @@ fn open_new_flyout(notice: Option<Notice>, cx: &mut App) {
             });
         }
         Err(_) => {
-            host::log(DiagnosticLogLevel::Error, "flyout.open_failed", &[], cx);
+            host::log(
+                DiagnosticLogLevel::Error,
+                DiagnosticEvent::FlyoutOpenFailed,
+                &[],
+                cx,
+            );
             if platform::NO_WINDOW_MEANS_NO_GRAPHICS {
                 let language = cx.try_global::<Language>().copied().unwrap_or_default();
                 stop_without_graphics(language, cx);

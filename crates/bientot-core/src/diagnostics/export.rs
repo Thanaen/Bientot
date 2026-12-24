@@ -2,9 +2,9 @@
 //! `snapshot.json` and `logs.jsonl`, each under a fixed size limit.
 //!
 //! Only the newest strictly named log files of one directory are read, never through a link,
-//! and only within fixed limits. Each record is projected onto its minute, its level and an
-//! event from a fixed list, with a failure category, a power history status or a Store HRESULT
-//! where that event has one; any other property is dropped. The manifest counts what was left
+//! and only within fixed limits. Each record is projected onto its minute, its level and a
+//! [`DiagnosticEvent`], with a failure category, a power history status or a Store HRESULT where
+//! that event has one; any other property is dropped. The manifest counts what was left
 //! out. The archive is written beside the destination and moved over it only once complete.
 
 use std::fs::{self, DirEntry, File, Metadata, OpenOptions};
@@ -20,7 +20,8 @@ use jiff::{SignedDuration, Timestamp};
 
 use super::json::{JsonObject, JsonValue};
 use super::{
-    DiagnosticAssessmentReason, DiagnosticSnapshot, DiagnosticSummaryAvailability, named_enum, zip,
+    DiagnosticAssessmentReason, DiagnosticEvent, DiagnosticSnapshot, DiagnosticSummaryAvailability,
+    named_enum, zip,
 };
 
 /// Records older than this are left out; the logger keeps its files as long.
@@ -30,54 +31,82 @@ pub(super) const RETENTION: SignedDuration = SignedDuration::from_hours(RETENTIO
 const MAXIMUM_RECORD_DEPTH: usize = 8;
 
 const LEVELS: [&str; 4] = ["Debug", "Information", "Warning", "Error"];
-/// The .NET app's events, then the failures only this app logs, which the export keeps by name
-/// alone.
-const EVENTS: [&str; 29] = [
-    "notification.activated",
-    "notification.smoke_registered",
-    "notification.smoke_accepted",
-    "notification.failed",
-    "notification.smoke_failed",
-    "notification.registration_failed",
-    "tracking_refresh.failed",
-    "tray_command.failed",
-    "window_command.failed",
-    "periodic_refresh.failed",
-    "lifecycle.current_probe_unavailable",
-    "power_history.recovery_unavailable",
-    "session_history.recovery_unavailable",
-    "update_check.failed",
-    "update_check.unavailable",
-    "startup.tray_ready",
-    "flyout.open_failed",
-    "week.open_failed",
-    "week.read_failed",
-    "settings.open_failed",
-    "settings.save_failed",
-    "adjustment.open_failed",
-    "app_state.read_failed",
-    "lifecycle.record_failed",
-    "import.apply_failed",
-    "tray.create_failed",
-    "tray.update_failed",
-    "launcher_entry.failed",
-    "lifecycle.watch_failed",
-];
-/// The events whose `exceptionType` property is kept as a failure category.
-const FAILURE_EVENTS: [&str; 9] = [
-    "notification.failed",
-    "notification.smoke_failed",
-    "notification.registration_failed",
-    "tracking_refresh.failed",
-    "tray_command.failed",
-    "window_command.failed",
-    "periodic_refresh.failed",
-    "update_check.failed",
-    "update_check.unavailable",
-];
-const POWER_HISTORY_EVENT: &str = "power_history.recovery_unavailable";
-/// The Store's HRESULT is the only detail that tells update failures apart.
-const HRESULT_EVENT: &str = "update_check.failed";
+/// What the export keeps of an event besides its minute, level and name.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kept {
+    Name,
+    /// The failure category of its `exceptionType` property.
+    FailureCategory,
+    /// The category, and the Store's HRESULT, the only detail that tells update failures apart.
+    FailureCategoryAndHresult,
+    /// The status of the power history.
+    PowerHistoryStatus,
+}
+
+/// What the export keeps of `event`: an event the app logs with the error's type keeps its
+/// category, and most others their name alone.
+const fn kept(event: DiagnosticEvent) -> Kept {
+    use DiagnosticEvent::*;
+    match event {
+        NotificationFailed
+        | NotificationSmokeFailed
+        | NotificationRegistrationFailed
+        | TrackingRefreshFailed
+        | TrayCommandFailed
+        | WindowCommandFailed
+        | PeriodicRefreshFailed
+        | UpdateCheckUnavailable
+        | ActivitySamplingFailed
+        | AdjustmentFailed
+        | AppStateSaveFailed
+        | AutomaticCountFailed
+        | HistoryCommandFailed
+        | ShutdownRefreshFailed
+        | DataMigrationFailed
+        | UsagePingFailed => Kept::FailureCategory,
+        UpdateCheckFailed => Kept::FailureCategoryAndHresult,
+        PowerHistoryRecoveryUnavailable => Kept::PowerHistoryStatus,
+        NotificationActivated
+        | NotificationSmokeRegistered
+        | NotificationSmokeAccepted
+        | LifecycleCurrentProbeUnavailable
+        | SessionHistoryRecoveryUnavailable
+        | StartupTrayReady
+        | FlyoutOpenFailed
+        | WeekOpenFailed
+        | WeekReadFailed
+        | SettingsOpenFailed
+        | SettingsSaveFailed
+        | AdjustmentOpenFailed
+        | AppStateReadFailed
+        | LifecycleRecordFailed
+        | ImportApplyFailed
+        | TrayCreateFailed
+        | TrayUpdateFailed
+        | LauncherEntryFailed
+        | LifecycleWatchFailed
+        | DataMigrationMoved
+        | DataMigrationBothPresent
+        | UsagePingSent
+        | InstanceRedirected
+        | InstanceStaleSocketKept
+        | InstanceListenFailed
+        | InstanceAcceptFailed
+        | TrayBackend
+        | TrayHost
+        | IdleBackend
+        | IdleBackendChanged
+        | IdleInhibitorBlind
+        | LifecycleLockReporting
+        | PluginsStateUnreadable
+        | PluginsSafeMode
+        | PluginsResumed
+        | PluginsNoThread
+        | PluginsStaysOff
+        | PluginsRevocationsUnavailable
+        | PluginsFailed => Kept::Name,
+    }
+}
 
 /// Where a path really leads once links and mount points are followed. .NET asks Windows for
 /// the final path of the log directory and of each opened file; elsewhere it checks nothing.
@@ -443,7 +472,11 @@ impl<'a> DiagnosticExport<'a> {
             counters.unknown_levels += 1;
             return None;
         };
-        let Some(event) = known(root, "Event", &EVENTS) else {
+        let Some(event) = root
+            .property("Event")
+            .and_then(JsonValue::string)
+            .and_then(|name| DiagnosticEvent::parse(&name))
+        else {
             counters.unknown_events += 1;
             return None;
         };
@@ -451,7 +484,7 @@ impl<'a> DiagnosticExport<'a> {
         let mut record = LogRecord {
             minute: minute.civil,
             level,
-            event,
+            event: event.name(),
             failure_category: None,
             power_history_status: None,
             hresult: None,
@@ -461,7 +494,11 @@ impl<'a> DiagnosticExport<'a> {
             .filter(|value| value.is_object())
         {
             let string = |name| properties.property(name).and_then(JsonValue::string);
-            if FAILURE_EVENTS.contains(&event) {
+            let keeps = kept(event);
+            if matches!(
+                keeps,
+                Kept::FailureCategory | Kept::FailureCategoryAndHresult
+            ) {
                 record.failure_category =
                     string("exceptionType").map(|exception| match exception.as_str() {
                         "System.IO.IOException" => FailureCategory::Io,
@@ -477,7 +514,7 @@ impl<'a> DiagnosticExport<'a> {
                         _ => FailureCategory::Other,
                     });
             }
-            if event == POWER_HISTORY_EVENT {
+            if keeps == Kept::PowerHistoryStatus {
                 record.power_history_status = Some(match string("status").as_deref() {
                     Some("Complete") => PowerHistoryStatus::Complete,
                     Some("Unavailable") => PowerHistoryStatus::Unavailable,
@@ -485,7 +522,7 @@ impl<'a> DiagnosticExport<'a> {
                     _ => PowerHistoryStatus::Unknown,
                 });
             }
-            if event == HRESULT_EVENT {
+            if keeps == Kept::FailureCategoryAndHresult {
                 record.hresult = properties.property("hresult").and_then(JsonValue::int32);
             }
         }

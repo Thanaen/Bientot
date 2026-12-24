@@ -21,7 +21,7 @@ use bientot_app::{
     adjust_view, flyout, onboarding, onboarding_view, palette_view, settings_view, shell,
     startup_failure_view, text_input, transfer, updates, usage_ping, week_view,
 };
-use bientot_core::diagnostics::DiagnosticLogLevel;
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
 use bientot_domain::configuration::Settings;
 use bientot_domain::time::SystemClock;
 use bientot_platform::lifecycle::{
@@ -398,23 +398,33 @@ fn start(
             let mut host = LiveHost::start(directory, loaded, ledger, &CLOCK, &ZONES, input)?;
             if let Some(imported) = imported {
                 if imported == Announcement::ImportFailed {
-                    host.log(DiagnosticLogLevel::Error, "import.apply_failed", &[]);
+                    host.log(
+                        DiagnosticLogLevel::Error,
+                        DiagnosticEvent::ImportApplyFailed,
+                        &[],
+                    );
                 }
                 host.announce(imported);
             }
             match migration {
                 None => {}
                 Some(Migration::Moved) => {
-                    host.log(DiagnosticLogLevel::Information, "data_migration.moved", &[]);
+                    host.log(
+                        DiagnosticLogLevel::Information,
+                        DiagnosticEvent::DataMigrationMoved,
+                        &[],
+                    );
                 }
                 Some(Migration::BothPresent) => {
                     host.log(
                         DiagnosticLogLevel::Warning,
-                        "data_migration.both_present",
+                        DiagnosticEvent::DataMigrationBothPresent,
                         &[],
                     );
                 }
-                Some(Migration::Failed(error)) => host.log_failure("data_migration.failed", &error),
+                Some(Migration::Failed(error)) => {
+                    host.log_failure(DiagnosticEvent::DataMigrationFailed, &error)
+                }
             }
             let Platform {
                 lifecycle: source,
@@ -495,7 +505,11 @@ fn show(
     }
     if let Some(host) = cx.global_mut::<Today>().live() {
         // scripts/measure-performance.ps1 times the startup to this event.
-        host.log(DiagnosticLogLevel::Information, "startup.tray_ready", &[]);
+        host.log(
+            DiagnosticLogLevel::Information,
+            DiagnosticEvent::StartupTrayReady,
+            &[],
+        );
     }
     // After the tray is ready, and only for the user's own day (plan, Lifecycle 2).
     #[cfg(feature = "plugins")]
@@ -641,7 +655,7 @@ fn listen(instance: platform::Instance, cx: &mut App) {
                 if let Some(host) = cx.global_mut::<Today>().live() {
                     host.log(
                         DiagnosticLogLevel::Information,
-                        "instance.redirected",
+                        DiagnosticEvent::InstanceRedirected,
                         &[("activationKind", "Launch".into())],
                     );
                 }
@@ -678,7 +692,7 @@ fn attach(
                     if let Some(host) = cx.global_mut::<Today>().live() {
                         host.log(
                             DiagnosticLogLevel::Information,
-                            "notification.activated",
+                            DiagnosticEvent::NotificationActivated,
                             &[("origin", activation.name().into())],
                         );
                     }

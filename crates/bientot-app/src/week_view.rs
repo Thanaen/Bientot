@@ -5,7 +5,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use bientot_core::diagnostics::DiagnosticLogLevel;
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
 use bientot_domain::accounting::TrackingState;
 use bientot_domain::intervals::UtcInterval;
 use gpui::{
@@ -153,7 +153,12 @@ pub fn open(cx: &mut App) {
             crate::shell::app_shown();
             cx.default_global::<WeekWindow>().0 = Some(window);
         }
-        Err(_) => host::log(DiagnosticLogLevel::Error, "week.open_failed", &[], cx),
+        Err(_) => host::log(
+            DiagnosticLogLevel::Error,
+            DiagnosticEvent::WeekOpenFailed,
+            &[],
+            cx,
+        ),
     }
 }
 

@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use bientot_core::diagnostics::DiagnosticEvent;
 use bientot_store::data_directory::DataDirectory;
 use bientot_store::settings::SettingsStore;
 use bientot_store::transfer::{self, EXTENSION, EXTENSIONS, TransferError};
@@ -244,7 +245,7 @@ fn failed(error: &dyn std::fmt::Display, cx: &mut AsyncApp) {
             None
         };
         if let Some(host) = live {
-            host.log_failure("window_command.failed", &error);
+            host.log_failure(DiagnosticEvent::WindowCommandFailed, &error);
         }
     });
 }

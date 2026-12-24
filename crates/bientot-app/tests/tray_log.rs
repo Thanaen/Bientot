@@ -13,7 +13,7 @@ use bientot_app::live::{self, LiveHost};
 use bientot_app::platform::{BackendNote, Backends};
 use bientot_app::shell;
 use bientot_app::strings::Language;
-use bientot_core::diagnostics::{DiagnosticLogLevel, DiagnosticValue};
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel, DiagnosticValue};
 use bientot_domain::sources::LastInputReading;
 use bientot_domain::time::{FixedTimeZoneProvider, SystemClock};
 use bientot_platform::activity::LastInputProbe;
@@ -143,7 +143,7 @@ fn the_log_writes_each_line_the_backends_send_those_sent_before_the_day_included
     notes
         .unbounded_send(BackendNote {
             idle: Some("none"),
-            ..note("idle.backend", vec![("name", "none".into())])
+            ..note(DiagnosticEvent::IdleBackend, vec![("name", "none".into())])
         })
         .unwrap();
     cx.update(|cx| host::log_backend_notes(received, cx));
@@ -151,19 +151,25 @@ fn the_log_writes_each_line_the_backends_send_those_sent_before_the_day_included
         .unbounded_send(BackendNote {
             idle: Some("MIT-SCREEN-SAVER"),
             ..note(
-                "idle.backend_changed",
+                DiagnosticEvent::IdleBackendChanged,
                 vec![("from", "none".into()), ("to", "MIT-SCREEN-SAVER".into())],
             )
         })
         .unwrap();
     notes
-        .unbounded_send(note("idle.inhibitor_blind", vec![("value", false.into())]))
+        .unbounded_send(note(
+            DiagnosticEvent::IdleInhibitorBlind,
+            vec![("value", false.into())],
+        ))
         .unwrap();
     notes
         .unbounded_send(BackendNote {
             level: DiagnosticLogLevel::Warning,
             lifecycle: Some("none"),
-            ..note("lifecycle.watch_failed", vec![("kind", "not_found".into())])
+            ..note(
+                DiagnosticEvent::LifecycleWatchFailed,
+                vec![("kind", "not_found".into())],
+            )
         })
         .unwrap();
     cx.run_until_parked();
@@ -188,7 +194,7 @@ fn the_log_writes_each_line_the_backends_send_those_sent_before_the_day_included
 fn idle_note(backend: &'static str) -> BackendNote {
     BackendNote {
         level: DiagnosticLogLevel::Information,
-        event: "idle.backend",
+        event: DiagnosticEvent::IdleBackend,
         properties: vec![("name", backend.into())],
         idle: Some(backend),
         lifecycle: None,
@@ -231,7 +237,7 @@ fn activity_is_undetectable_while_the_idle_watch_last_named_no_backend() {
         [idle_note("MIT-SCREEN-SAVER")]
     ));
     let inhibitors = BackendNote {
-        event: "idle.inhibitor_blind",
+        event: DiagnosticEvent::IdleInhibitorBlind,
         properties: vec![("value", false.into())],
         idle: None,
         ..idle_note("none")
@@ -249,7 +255,7 @@ fn the_export_tells_whether_the_desktop_reports_locks_as_the_last_line_says() {
     let (notes, received) = mpsc::unbounded();
     let line = |reporting, value: &'static str| BackendNote {
         level: DiagnosticLogLevel::Information,
-        event: "lifecycle.lock_reporting",
+        event: DiagnosticEvent::LifecycleLockReporting,
         properties: vec![("value", value.into())],
         idle: None,
         lifecycle: None,

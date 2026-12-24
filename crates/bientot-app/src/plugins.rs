@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use bientot_core::diagnostics::{DiagnosticLogLevel, DiagnosticValue};
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel, DiagnosticValue};
 use bientot_platform::updates::RECHECK_INTERVAL;
 use bientot_plugin_api::Capability;
 use bientot_plugin_api::manifest::{DEFAULT_MEMORY, Window};
@@ -225,7 +225,7 @@ pub fn start(directory: &DataDirectory, language: Language, daily: bool, cx: &mu
             Err(error) => {
                 diagnose(
                     cx,
-                    "plugins.state_unreadable",
+                    DiagnosticEvent::PluginsStateUnreadable,
                     &[("error", error.to_string().as_str().into())],
                 );
                 return;
@@ -265,7 +265,7 @@ pub fn start(directory: &DataDirectory, language: Language, daily: bool, cx: &mu
         fetch_daily(cx);
     }
     if paused {
-        diagnose(cx, "plugins.safe_mode", &[]);
+        diagnose(cx, DiagnosticEvent::PluginsSafeMode, &[]);
         return;
     }
     if any_on {
@@ -296,7 +296,7 @@ pub fn resume(cx: &mut App) {
     let plugins = cx.global_mut::<Plugins>();
     plugins.marker.passed();
     plugins.marker.begin();
-    diagnose(cx, "plugins.resumed", &[]);
+    diagnose(cx, DiagnosticEvent::PluginsResumed, &[]);
     load_active(cx);
     cx.refresh_windows();
 }
@@ -425,7 +425,7 @@ fn run(cx: &mut App) -> bool {
         Err(error) => {
             diagnose(
                 cx,
-                "plugins.no_thread",
+                DiagnosticEvent::PluginsNoThread,
                 &[("error", error.to_string().as_str().into())],
             );
             return false;
@@ -458,7 +458,7 @@ fn stays_off(id: &PluginId, problem: &manager::LoadProblem, cx: &mut App) {
     let problem = format!("{problem:?}");
     diagnose(
         cx,
-        "plugins.stays_off",
+        DiagnosticEvent::PluginsStaysOff,
         &[
             ("plugin", id.as_str().into()),
             ("problem", problem.as_str().into()),
@@ -528,7 +528,7 @@ fn take_list(fetched: &Fetched, asked: bool, cx: &mut App) {
     if let Some(why) = &fetched.unavailable {
         diagnose(
             cx,
-            "plugins.revocations.unavailable",
+            DiagnosticEvent::PluginsRevocationsUnavailable,
             &[("reason", why.as_str().into())],
         );
     }
@@ -594,7 +594,7 @@ fn apply(update: HostUpdate, cx: &mut App) {
         HostUpdate::Failed { plugin, error, at } => {
             diagnose(
                 cx,
-                "plugins.failed",
+                DiagnosticEvent::PluginsFailed,
                 &[
                     ("plugin", plugin.as_str().into()),
                     ("error", error.as_str().into()),
@@ -948,7 +948,7 @@ pub fn open_folder(cx: &mut App) {
 
 /// Writes `event` to the app's diagnostic log. Only what Bientôt says of a plugin goes there,
 /// never the plugin's own log lines (FR-034).
-fn diagnose(cx: &mut App, event: &str, properties: &[(&str, DiagnosticValue)]) {
+fn diagnose(cx: &mut App, event: DiagnosticEvent, properties: &[(&str, DiagnosticValue)]) {
     if !cx.has_global::<Today>() {
         return;
     }

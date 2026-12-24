@@ -8,10 +8,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use bientot_core::diagnostics::{
-    DiagnosticArchitecture, DiagnosticExport, DiagnosticExportError, DiagnosticExportResult,
-    DiagnosticInitializationState, DiagnosticInstallKind, DiagnosticName, DiagnosticNumericVersion,
-    DiagnosticRuntimeSnapshot, DiagnosticSessionType, DiagnosticSnapshot, DiagnosticSystemSnapshot,
-    create_snapshot,
+    DiagnosticArchitecture, DiagnosticEvent, DiagnosticExport, DiagnosticExportError,
+    DiagnosticExportResult, DiagnosticInitializationState, DiagnosticInstallKind, DiagnosticName,
+    DiagnosticNumericVersion, DiagnosticRuntimeSnapshot, DiagnosticSessionType, DiagnosticSnapshot,
+    DiagnosticSystemSnapshot, create_snapshot,
 };
 use bientot_domain::configuration::Settings;
 use bientot_domain::time::SystemClock;
@@ -182,7 +182,7 @@ fn failed(error: &impl Display, cx: &mut AsyncApp) -> Outcome {
             None
         };
         if let Some(host) = live {
-            host.log_failure("window_command.failed", error);
+            host.log_failure(DiagnosticEvent::WindowCommandFailed, error);
         }
     });
     Outcome::Failed

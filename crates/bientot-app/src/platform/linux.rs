@@ -20,7 +20,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::Context as _;
-use bientot_core::diagnostics::DiagnosticLogLevel;
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
 use bientot_core::notifications::NotificationError;
 use bientot_domain::time::SystemClock;
 use bientot_linux::autostart::{Autostart, XdgAutostart};
@@ -260,7 +260,7 @@ fn notifications(
 fn notification_failed() -> BackendNote {
     BackendNote {
         level: DiagnosticLogLevel::Error,
-        event: "notification.failed",
+        event: DiagnosticEvent::NotificationFailed,
         properties: vec![(
             "exceptionType",
             std::any::type_name::<NotificationError>().into(),
@@ -275,9 +275,9 @@ fn notification_failed() -> BackendNote {
 /// (contracts/linux-backends.md, « Single instance »).
 fn instance_line(note: InstanceNote) -> BackendNote {
     let (event, kind) = match note {
-        InstanceNote::StaleSocketKept(kind) => ("instance.stale_socket_kept", kind),
-        InstanceNote::Unbound(kind) => ("instance.listen_failed", kind),
-        InstanceNote::AcceptFailed(kind) => ("instance.accept_failed", kind),
+        InstanceNote::StaleSocketKept(kind) => (DiagnosticEvent::InstanceStaleSocketKept, kind),
+        InstanceNote::Unbound(kind) => (DiagnosticEvent::InstanceListenFailed, kind),
+        InstanceNote::AcceptFailed(kind) => (DiagnosticEvent::InstanceAcceptFailed, kind),
     };
     BackendNote {
         level: DiagnosticLogLevel::Warning,
@@ -300,7 +300,7 @@ fn idle_line(note: IdleNote) -> BackendNote {
     match note {
         IdleNote::Selected(backend) => BackendNote {
             level: level(backend),
-            event: "idle.backend",
+            event: DiagnosticEvent::IdleBackend,
             properties: vec![("name", name(backend))],
             idle: Some(backend_name(backend)),
             lifecycle: None,
@@ -308,7 +308,7 @@ fn idle_line(note: IdleNote) -> BackendNote {
         },
         IdleNote::Changed { from, to } => BackendNote {
             level: level(to),
-            event: "idle.backend_changed",
+            event: DiagnosticEvent::IdleBackendChanged,
             properties: vec![("from", name(from)), ("to", name(to))],
             idle: Some(backend_name(to)),
             lifecycle: None,
@@ -316,7 +316,7 @@ fn idle_line(note: IdleNote) -> BackendNote {
         },
         IdleNote::InhibitorsCount => BackendNote {
             level: DiagnosticLogLevel::Information,
-            event: "idle.inhibitor_blind",
+            event: DiagnosticEvent::IdleInhibitorBlind,
             properties: vec![("value", false.into())],
             idle: None,
             lifecycle: None,
@@ -386,7 +386,7 @@ impl LauncherPort for ReportedLauncher {
 fn launcher_failed(error: &io::Error) -> BackendNote {
     BackendNote {
         level: DiagnosticLogLevel::Warning,
-        event: "launcher_entry.failed",
+        event: DiagnosticEvent::LauncherEntryFailed,
         properties: vec![("kind", error_kind(error.kind()).into())],
         idle: None,
         lifecycle: None,
@@ -422,7 +422,7 @@ fn lock_line(reporting: LockReporting) -> BackendNote {
             LockReporting::Live => DiagnosticLogLevel::Information,
             LockReporting::Unavailable => DiagnosticLogLevel::Warning,
         },
-        event: "lifecycle.lock_reporting",
+        event: DiagnosticEvent::LifecycleLockReporting,
         properties: vec![("value", lock_reporting_name(reporting).into())],
         idle: None,
         lifecycle: None,
@@ -435,7 +435,7 @@ fn lock_line(reporting: LockReporting) -> BackendNote {
 fn watch_failed(error: &io::Error) -> BackendNote {
     BackendNote {
         level: DiagnosticLogLevel::Warning,
-        event: "lifecycle.watch_failed",
+        event: DiagnosticEvent::LifecycleWatchFailed,
         properties: vec![("kind", error_kind(error.kind()).into())],
         idle: None,
         lifecycle: Some(NO_BACKEND),
@@ -561,6 +561,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
+    use bientot_core::diagnostics::DiagnosticEvent;
     use bientot_core::diagnostics::DiagnosticLogLevel::{Error, Information, Warning};
     use bientot_domain::accounting::SessionState;
     use bientot_linux::idle::{Backend, IdleNote};
@@ -581,7 +582,7 @@ mod tests {
     fn refused_toast_line() -> BackendNote {
         BackendNote {
             level: Error,
-            event: "notification.failed",
+            event: DiagnosticEvent::NotificationFailed,
             properties: vec![(
                 "exceptionType",
                 "bientot_core::notifications::NotificationError".into(),
@@ -688,7 +689,7 @@ mod tests {
 
         let line = BackendNote {
             level: Warning,
-            event: "launcher_entry.failed",
+            event: DiagnosticEvent::LauncherEntryFailed,
             properties: vec![("kind", "other".into())],
             idle: None,
             lifecycle: None,
@@ -720,11 +721,14 @@ mod tests {
             ]
             .map(instance_line),
             [
-                line("instance.stale_socket_kept", "permission_denied"),
-                line("instance.listen_failed", "address_in_use"),
-                line("instance.listen_failed", "invalid_input"),
-                line("instance.accept_failed", "not_found"),
-                line("instance.accept_failed", "other"),
+                line(
+                    DiagnosticEvent::InstanceStaleSocketKept,
+                    "permission_denied"
+                ),
+                line(DiagnosticEvent::InstanceListenFailed, "address_in_use"),
+                line(DiagnosticEvent::InstanceListenFailed, "invalid_input"),
+                line(DiagnosticEvent::InstanceAcceptFailed, "not_found"),
+                line(DiagnosticEvent::InstanceAcceptFailed, "other"),
             ]
         );
     }
@@ -759,20 +763,25 @@ mod tests {
             [
                 line(
                     Information,
-                    "idle.backend",
+                    DiagnosticEvent::IdleBackend,
                     &[("name", "MIT-SCREEN-SAVER")],
                     "MIT-SCREEN-SAVER",
                 ),
                 line(
                     Warning,
-                    "idle.backend_changed",
+                    DiagnosticEvent::IdleBackendChanged,
                     &[("from", "MIT-SCREEN-SAVER"), ("to", "none")],
                     "none",
                 ),
-                line(Warning, "idle.backend", &[("name", "none")], "none"),
+                line(
+                    Warning,
+                    DiagnosticEvent::IdleBackend,
+                    &[("name", "none")],
+                    "none"
+                ),
                 line(
                     Information,
-                    "idle.backend_changed",
+                    DiagnosticEvent::IdleBackendChanged,
                     &[("from", "none"), ("to", "org.gnome.Mutter.IdleMonitor")],
                     "org.gnome.Mutter.IdleMonitor",
                 ),
@@ -786,7 +795,7 @@ mod tests {
             idle_line(IdleNote::InhibitorsCount),
             BackendNote {
                 level: Information,
-                event: "idle.inhibitor_blind",
+                event: DiagnosticEvent::IdleInhibitorBlind,
                 properties: vec![("value", false.into())],
                 idle: None,
                 lifecycle: None,
@@ -820,7 +829,7 @@ mod tests {
     fn a_watch_that_does_not_start_logs_its_kind_and_leaves_no_lifecycle_backend_nor_locks() {
         let line = |kind: &'static str| BackendNote {
             level: Warning,
-            event: "lifecycle.watch_failed",
+            event: DiagnosticEvent::LifecycleWatchFailed,
             properties: vec![("kind", kind.into())],
             idle: None,
             lifecycle: Some("none"),
@@ -902,7 +911,7 @@ mod tests {
         drop(source);
         let line = |level, value: &'static str, reporting| BackendNote {
             level,
-            event: "lifecycle.lock_reporting",
+            event: DiagnosticEvent::LifecycleLockReporting,
             properties: vec![("value", value.into())],
             idle: None,
             lifecycle: None,

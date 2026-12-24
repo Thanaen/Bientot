@@ -12,7 +12,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use bientot_core::diagnostics::{DiagnosticLogLevel, DiagnosticValue};
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel, DiagnosticValue};
 use bientot_domain::configuration::UpdateSettings;
 use bientot_domain::time::SystemClock;
 use bientot_domain::usage_ping::Channel;
@@ -270,7 +270,7 @@ fn install_store(cx: &mut App) {
             if let Some(host) = cx.global_mut::<Today>().live() {
                 host.log(
                     DiagnosticLogLevel::Warning,
-                    "update_check.unavailable",
+                    DiagnosticEvent::UpdateCheckUnavailable,
                     &[
                         ("exceptionType", std::any::type_name_of_val(&error).into()),
                         ("message", message.as_str().into()),
@@ -367,7 +367,7 @@ fn log_check_failure<E: StoreError>(error: &UpdateCheckError<SaveSettingsError, 
     if let Some(host) = cx.global_mut::<Today>().live() {
         host.log(
             DiagnosticLogLevel::Warning,
-            "update_check.failed",
+            DiagnosticEvent::UpdateCheckFailed,
             &[
                 ("exceptionType", error_type.into()),
                 ("message", message.as_str().into()),
@@ -382,7 +382,7 @@ fn log_install_failure(failure: &InstallFailure, cx: &mut App) {
     if let Some(host) = cx.global_mut::<Today>().live() {
         host.log(
             DiagnosticLogLevel::Error,
-            "window_command.failed",
+            DiagnosticEvent::WindowCommandFailed,
             &[
                 ("exceptionType", failure.error_type.into()),
                 ("message", failure.message.as_str().into()),
