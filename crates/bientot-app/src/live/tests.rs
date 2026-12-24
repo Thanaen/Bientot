@@ -1,6 +1,6 @@
-use bientot_domain::accounting::{RecordedTransition, SessionState};
+use bientot_domain::accounting::{AccountingLabel, RecordedTransition, SessionState};
 use bientot_domain::adjustments::{AdjustmentKind, ManualClassification};
-use bientot_domain::time::{FixedTimeZoneProvider, FrozenClock};
+use bientot_domain::time::{FixedTimeZoneProvider, FrozenClock, SystemClock};
 use bientot_platform::lifecycle::LifecycleChange;
 use bientot_platform::power_history::{
     PowerBoundary, PowerBoundaryKind, PowerHistory, PowerHistoryInterval, PowerHistoryIntervalKind,
@@ -2113,4 +2113,101 @@ fn measure_start_on_a_long_history() {
             runs[RUNS - 1][3]
         );
     }
+}
+
+/// The system clock, moved by whole seconds onto a weekday morning: its readings keep the
+/// fraction of a second the system gives, as the app's clock does.
+struct ShiftedSystemClock(std::cell::Cell<SignedDuration>);
+
+impl ShiftedSystemClock {
+    fn at(instant: Timestamp) -> Self {
+        let now = SystemClock.now();
+        let offset = instant.duration_since(now)
+            + SignedDuration::from_nanos(i64::from(now.subsec_nanosecond()));
+        Self(std::cell::Cell::new(offset))
+    }
+
+    fn advance(&self, by: SignedDuration) {
+        self.0.set(self.0.get() + by);
+    }
+}
+
+impl Clock for ShiftedSystemClock {
+    fn now(&self) -> Timestamp {
+        SystemClock.now() + self.0.get()
+    }
+}
+
+/// The last input a millisecond reading reports, as Linux and Windows give it.
+struct LastInput<'c> {
+    clock: &'c dyn Clock,
+    boot: Timestamp,
+    at: std::cell::Cell<Timestamp>,
+}
+
+impl LastInputProbe for LastInput<'_> {
+    fn read(&self) -> Option<bientot_domain::sources::LastInputReading> {
+        let milliseconds =
+            |instant: Timestamp| instant.duration_since(self.boot).as_millis() as u64;
+        Some(bientot_platform::activity::reading_from_ticks(
+            milliseconds(self.clock.now()),
+            milliseconds(self.at.get()) as u32,
+        ))
+    }
+}
+
+/// Idle past the threshold from the start, then back at the keyboard: the summary of the day is
+/// stored with its away time and its work, at the fractions of a second the system clock reads
+/// (#388).
+#[test]
+fn a_return_after_idle_time_is_stored_at_the_system_clock_s_precision() {
+    let machine = Machine::new();
+    let clock = ShiftedSystemClock::at("2026-10-08T09:30:00Z".parse().unwrap());
+    let input = LastInput {
+        clock: &clock,
+        boot: clock.now() - SignedDuration::from_hours(1),
+        at: std::cell::Cell::new(clock.now() - SignedDuration::from_secs(10)),
+    };
+    let directory = machine.directory();
+    let loaded = load_settings(&directory).unwrap();
+    let mut host = LiveHost::start(
+        &directory,
+        loaded,
+        &machine.connection,
+        &clock,
+        &machine.zones,
+        &input,
+    )
+    .unwrap();
+    let sample_for = |host: &mut LiveHost, duration: SignedDuration, typing: bool| {
+        for _ in 0..duration.as_secs() / 5 {
+            clock.advance(SignedDuration::from_secs(5));
+            if typing {
+                input.at.set(clock.now());
+            }
+            host.poll();
+        }
+    };
+    host.poll();
+    host.refresh();
+    sample_for(&mut host, SignedDuration::from_mins(5), false);
+    host.refresh();
+    sample_for(&mut host, SignedDuration::from_mins(1), true);
+    host.refresh();
+
+    assert!(!host.refresh_failed(), "{}", machine.log());
+    assert_eq!(machine.log(), "");
+    let stored = DailySummaryRepository::new(&machine.connection)
+        .read_latest(jiff::civil::date(2026, 10, 8))
+        .unwrap()
+        .unwrap();
+    let labels: Vec<_> = stored
+        .snapshot()
+        .breakdown()
+        .entries()
+        .iter()
+        .map(|entry| entry.label())
+        .collect();
+    assert!(labels.contains(&AccountingLabel::Afk), "{labels:?}");
+    assert!(labels.contains(&AccountingLabel::ActiveWork), "{labels:?}");
 }
