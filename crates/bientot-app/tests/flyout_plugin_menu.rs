@@ -19,7 +19,7 @@ use bientot_core::demo::DemoScenario;
 use bientot_domain::accounting::TrackingState;
 use bientot_plugin_api::PluginId;
 use bientot_plugin_api::view::{Prepared, PreparedCard, Role};
-use gpui::{HeadlessAppContext, Pixels, Point, WindowHandle, point, px, size};
+use gpui::{App, HeadlessAppContext, Pixels, Point, Window, WindowHandle, point, px, size};
 
 const HEIGHT: f32 = 800.;
 
@@ -71,32 +71,40 @@ fn open() -> (HeadlessAppContext, WindowHandle<Flyout>) {
 }
 
 fn state(cx: &mut HeadlessAppContext, window: WindowHandle<Flyout>) -> PluginMenuState {
-    cx.update_window(window.into(), |_, window, cx| {
-        window
-            .root::<Flyout>()
-            .flatten()
-            .unwrap()
-            .read(cx)
-            .plugin_menu_state(window)
-    })
-    .unwrap()
+    cx.update_window(window.into(), |_, window, cx| menu_state(window, cx))
+        .unwrap()
+}
+
+fn menu_state(window: &Window, cx: &App) -> PluginMenuState {
+    window
+        .root::<Flyout>()
+        .flatten()
+        .unwrap()
+        .read(cx)
+        .plugin_menu_state(window)
 }
 
 /// A point of « … », the first where a press gives it the focus. Only that press is released,
 /// so the menu is open on return and nothing else was clicked.
 fn open_menu(cx: &mut HeadlessAppContext, window: WindowHandle<Flyout>) -> Point<Pixels> {
-    for y in (0..HEIGHT as i32).step_by(2) {
-        for x in (0..f32::from(FLYOUT_WIDTH) as i32).step_by(2) {
-            let position = point(px(x as f32), px(y as f32));
-            common::mouse_down(cx, window, position);
-            if state(cx, window).button_focused {
-                common::mouse_up(cx, window, position);
-                common::redraw(cx, window);
-                return position;
-            }
-        }
-    }
-    panic!("no press reaches « … »");
+    // Every press in one update: each update draws.
+    let button = cx
+        .update_window(window.into(), |_, window, cx| {
+            let rows = (0..HEIGHT as i32).step_by(2);
+            rows.flat_map(|y| {
+                let columns = (0..f32::from(FLYOUT_WIDTH) as i32).step_by(2);
+                columns.map(move |x| point(px(x as f32), px(y as f32)))
+            })
+            .find(|position| {
+                window.dispatch_event(common::mouse_down_event(*position), cx);
+                menu_state(window, cx).button_focused
+            })
+        })
+        .unwrap()
+        .expect("a press reaches « … »");
+    common::mouse_up(cx, window, button);
+    common::redraw(cx, window);
+    button
 }
 
 #[test]
