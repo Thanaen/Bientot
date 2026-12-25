@@ -34,6 +34,7 @@ use bientot_store::sessions::SessionEventRepository;
 use jiff::SignedDuration;
 use rusqlite::Connection;
 
+use crate::live::Failure;
 use crate::strings::Key;
 use crate::tray_model::ReviewSubject;
 use crate::week::{Gains, LockReview, Offer, WeekCommand, WeekTimeline};
@@ -339,7 +340,7 @@ fn answered_credit(
 /// Why a command was not recorded: its message, and the error to log when there is one.
 pub struct Refusal {
     pub message: Key,
-    pub error: Option<String>,
+    pub error: Option<Failure>,
 }
 
 impl Refusal {
@@ -350,15 +351,15 @@ impl Refusal {
         }
     }
 
-    fn failed(message: Key, error: impl std::fmt::Display) -> Self {
+    fn failed<E: std::error::Error + 'static>(message: Key, error: E) -> Self {
         Self {
             message,
-            error: Some(error.to_string()),
+            error: Some(Failure::from(&error)),
         }
     }
 
     /// The message to show, once `log` wrote the error, when there is one.
-    pub fn logged(self, log: impl FnOnce(&String)) -> Key {
+    pub fn logged(self, log: impl FnOnce(&Failure)) -> Key {
         if let Some(error) = &self.error {
             log(error);
         }

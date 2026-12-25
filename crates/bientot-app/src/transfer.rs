@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use crate::host::Today;
-use crate::live::Announcement;
+use crate::live::{Announcement, Failure};
 use crate::platform;
 use crate::settings::data::{Backup, Chosen, Exported, Refusal};
 use crate::strings::{Key, Language, LanguageSources};
@@ -55,7 +55,7 @@ pub fn export(
         let exported = saved.map(|saved| match saved {
             Ok(destination) => Exported::Saved(destination),
             Err(error) => {
-                failed(&error, cx);
+                failed(Failure::of_anyhow(&error), cx);
                 Exported::Failed
             }
         });
@@ -77,7 +77,7 @@ pub fn choose_import(
             Ok(None) => None,
             Ok(Some(file)) => Some(inspect(directory, file, cx).await),
             Err(error) => {
-                failed(&error, cx);
+                failed(Failure::of_anyhow(&error), cx);
                 Some(Err(Refusal::Unreadable))
             }
         };
@@ -237,7 +237,7 @@ fn file_type(cx: &App) -> String {
 
 /// Logs the failure as `window_command.failed`, as the diagnostic export does; a demo has no
 /// log.
-fn failed(error: &dyn std::fmt::Display, cx: &mut AsyncApp) {
+fn failed(error: impl Into<Failure>, cx: &mut AsyncApp) {
     cx.update(|cx| {
         let live = if cx.has_global::<Today>() {
             cx.global_mut::<Today>().live()
@@ -245,7 +245,7 @@ fn failed(error: &dyn std::fmt::Display, cx: &mut AsyncApp) {
             None
         };
         if let Some(host) = live {
-            host.log_failure(DiagnosticEvent::WindowCommandFailed, &error);
+            host.log_failure(DiagnosticEvent::WindowCommandFailed, error);
         }
     });
 }

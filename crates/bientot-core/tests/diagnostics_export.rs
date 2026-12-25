@@ -17,8 +17,8 @@ use bientot_core::diagnostics::{
     DiagnosticNotificationSettingsSnapshot, DiagnosticNumericVersion, DiagnosticRuntimeSnapshot,
     DiagnosticSessionType, DiagnosticSettingsSnapshot, DiagnosticSnapshot,
     DiagnosticSourceFreshness, DiagnosticSourceQuality, DiagnosticSummaryAvailability,
-    DiagnosticSummarySnapshot, DiagnosticSystemSnapshot, DiagnosticValue, FinalPaths,
-    LocalDiagnosticLogger, NoFinalPathCheck, create_snapshot,
+    DiagnosticSummarySnapshot, DiagnosticSystemSnapshot, DiagnosticValue, FailureCategory,
+    FinalPaths, LocalDiagnosticLogger, NoFinalPathCheck, create_snapshot,
 };
 use bientot_domain::configuration::{NotificationRule, Settings};
 use bientot_domain::time::Clock;
@@ -252,6 +252,15 @@ impl Archive {
 
     fn log_lines(&self) -> Vec<String> {
         self.text("logs.jsonl").lines().map(str::to_owned).collect()
+    }
+}
+
+/// A clock the test moves forward between log lines.
+struct StepClock(Cell<Timestamp>);
+
+impl Clock for StepClock {
+    fn now(&self) -> Timestamp {
+        self.0.get()
     }
 }
 
@@ -532,12 +541,6 @@ fn keeps_the_failures_of_this_app_without_their_properties() {
 
 #[test]
 fn reads_what_the_logger_writes() {
-    struct StepClock(Cell<Timestamp>);
-    impl Clock for StepClock {
-        fn now(&self) -> Timestamp {
-            self.0.get()
-        }
-    }
     let root = TempDir::new().unwrap();
     // The logger creates the folder.
     let logs = fs::canonicalize(root.path()).unwrap().join("logs");
@@ -593,6 +596,85 @@ fn reads_what_the_logger_writes() {
     assert_eq!(value(&manifest, "unknownEvents"), "1");
     assert_eq!(value(&manifest, "malformedRecords"), "0");
     assert_eq!(result.log_record_count, 4);
+}
+
+/// Errors the app meets, from the store and the disk, are logged with their category, and the
+/// archive keeps it. A category the export does not list becomes `Other`, and a line of the .NET
+/// app, with no category, is still sorted by its exception type.
+#[test]
+fn keeps_the_category_of_real_errors() {
+    let root = TempDir::new().unwrap();
+    let base = fs::canonicalize(root.path()).unwrap();
+    let file = base.join("a-file");
+    fs::write(&file, "not a database, and not a folder").unwrap();
+    let under_a_file = bientot_store::database::open(&file.join("bientot.db")).unwrap_err();
+    let not_a_database = bientot_store::database::open(&file).unwrap_err();
+    let settings = bientot_store::settings::SettingsStore::new(file.join("settings.json"))
+        .unwrap()
+        .save(&Settings::default())
+        .unwrap_err();
+    let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    let refused = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
+    let failures: [(&str, &(dyn std::error::Error + 'static)); 5] = [
+        ("periodic_refresh.failed", &under_a_file),
+        ("periodic_refresh.failed", &not_a_database),
+        ("app_state.save_failed", &settings),
+        ("window_command.failed", &denied),
+        ("usage_ping.failed", &refused),
+    ];
+
+    let logs = base.join("logs");
+    let clock = StepClock(Cell::new(now() - minutes(8)));
+    let mut logger = LocalDiagnosticLogger::new(&logs, DiagnosticLogOptions::default(), &clock);
+    let mut write = |event, properties: &[(&str, DiagnosticValue)]| {
+        logger
+            .write(DiagnosticLogLevel::Error, event, properties)
+            .unwrap();
+        clock.0.set(clock.0.get() + minutes(1));
+    };
+    for (event, error) in failures {
+        let message = error.to_string();
+        write(
+            event,
+            &[
+                ("message", message.as_str().into()),
+                ("failureCategory", FailureCategory::of(error).name().into()),
+            ],
+        );
+    }
+    write(
+        "tray_command.failed",
+        &[
+            ("exceptionType", "System.IO.IOException".into()),
+            ("failureCategory", "SENTINEL-category".into()),
+        ],
+    );
+    write(
+        "tracking_refresh.failed",
+        &[("exceptionType", "System.UnauthorizedAccessException".into())],
+    );
+
+    let destination = base.join("diagnostics.zip");
+    export(&destination, Some(&logs), &useful_snapshot()).unwrap();
+
+    let archive = Archive::open(&destination);
+    let lines = archive.log_lines();
+    let categories: Vec<_> = lines
+        .iter()
+        .map(|line| value(line, "failureCategory"))
+        .collect();
+    assert_eq!(
+        categories,
+        [
+            r#""Io""#,
+            r#""Database""#,
+            r#""Io""#,
+            r#""Unauthorized""#,
+            r#""Network""#,
+            r#""Other""#,
+            r#""Unauthorized""#,
+        ]
+    );
 }
 
 /// The app logs only `DiagnosticEvent`s, and the archive names each of them: none is counted as
@@ -1334,12 +1416,6 @@ fn bench_logs(
         Vec<(&'static str, DiagnosticValue<'static>)>,
     ),
 ) -> BenchLogs {
-    struct StepClock(Cell<Timestamp>);
-    impl Clock for StepClock {
-        fn now(&self) -> Timestamp {
-            self.0.get()
-        }
-    }
     let root = TempDir::new().unwrap();
     let directory = fs::canonicalize(root.path()).unwrap().join("logs");
     fs::create_dir_all(&directory).unwrap();

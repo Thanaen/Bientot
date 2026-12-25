@@ -12,7 +12,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel, DiagnosticValue};
+use bientot_core::diagnostics::{
+    DiagnosticEvent, DiagnosticLogLevel, DiagnosticValue, FailureCategory,
+};
 use bientot_domain::configuration::UpdateSettings;
 use bientot_domain::time::SystemClock;
 use bientot_domain::usage_ping::Channel;
@@ -359,9 +361,17 @@ fn install_offer(cx: &mut App) {
 
 /// Logs `update_check.failed`, as `StoreUpdateService.cs` reports it, with the HRESULT.
 fn log_check_failure<E: StoreError>(error: &UpdateCheckError<SaveSettingsError, E>, cx: &mut App) {
-    let (error_type, hresult) = match error {
-        UpdateCheckError::Settings(_) => (std::any::type_name::<SaveSettingsError>(), None),
-        UpdateCheckError::Store(store) => (std::any::type_name::<E>(), store.hresult()),
+    let (error_type, category, hresult) = match error {
+        UpdateCheckError::Settings(settings) => (
+            std::any::type_name::<SaveSettingsError>(),
+            FailureCategory::of(settings),
+            None,
+        ),
+        UpdateCheckError::Store(store) => (
+            std::any::type_name::<E>(),
+            FailureCategory::Other,
+            store.hresult(),
+        ),
     };
     let message = error.to_string();
     if let Some(host) = cx.global_mut::<Today>().live() {
@@ -371,6 +381,7 @@ fn log_check_failure<E: StoreError>(error: &UpdateCheckError<SaveSettingsError, 
             &[
                 ("exceptionType", error_type.into()),
                 ("message", message.as_str().into()),
+                ("failureCategory", category.name().into()),
                 ("hresult", hresult.map_or(DiagnosticValue::Null, Into::into)),
             ],
         );
