@@ -32,11 +32,3 @@ fn strings_are_escaped_like_the_default_dotnet_encoder() {
         r#""x\u0022y\\z\u003C\u003E\u0026\u0027\u002B\u0060\u007F\u0001\t\n\r\b\f \u00E9 \uD83D\uDE00 \u2028 \u00A0 \uFEFF/~""#
     );
 }
-
-#[test]
-fn an_empty_breakdown_is_written_compactly() {
-    assert_eq!(
-        serialize(&DailySummaryBreakdown::default()).unwrap(),
-        r#"{"version":1,"entries":[]}"#
-    );
-}

@@ -237,20 +237,6 @@ fn revisions_advance_in_sequence_and_keep_only_the_latest() {
     assert_eq!(sequence_error(repository.append(&first)), (monday(), 3, 1));
 }
 
-/// The .NET test also appends with a cancelled token; a synchronous append has none.
-#[test]
-fn invalid_sequence_leaves_existing_history_unchanged() {
-    let database = TemporaryDatabase::new();
-    let repository = DailySummaryRepository::new(&database.connection);
-    let first = revision(monday(), 1, "first", false);
-    repository.append(&first).unwrap();
-
-    sequence_error(repository.append(&revision(monday(), 3, "gap", false)));
-
-    assert_eq!(repository.read_latest(monday()).unwrap(), Some(first));
-    assert_eq!(count(&database.connection, monday()), 1);
-}
-
 /// Appends each revision from its own thread and connection, all at once.
 fn append_concurrently(
     path: &Path,

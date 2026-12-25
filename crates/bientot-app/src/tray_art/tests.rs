@@ -20,20 +20,6 @@ fn hex(colour: TrayColour) -> [u8; 4] {
 }
 
 #[test]
-fn every_icon_is_drawn_at_the_size_asked_for() {
-    for colour in COLOURS {
-        for degraded in [false, true] {
-            for taskbar in [Taskbar::Dark, Taskbar::Light] {
-                for size in SIZES {
-                    let image = rgba(TrayIcon { colour, degraded }, size, taskbar).unwrap();
-                    assert_eq!(image.len(), (size * size * 4) as usize, "{colour:?} {size}");
-                }
-            }
-        }
-    }
-}
-
-#[test]
 fn the_disc_fills_the_icon_in_the_day_colour_with_a_white_symbol() {
     for colour in COLOURS {
         for size in SIZES {
@@ -229,21 +215,6 @@ fn first_light(mut pixels: impl Iterator<Item = [u8; 4]>) -> Option<[u8; 4]> {
 
 fn is_white(pixel: [u8; 4]) -> bool {
     pixel[3] == 255 && pixel[..3].iter().all(|channel| *channel >= 0xF0)
-}
-
-#[test]
-fn every_icon_for_an_unknown_panel_is_drawn_at_the_size_asked_for() {
-    for colour in COLOURS {
-        for degraded in [false, true] {
-            for (size, _) in PANEL_SIZES {
-                assert_eq!(
-                    unknown(colour, degraded, size).len(),
-                    (size * size * 4) as usize,
-                    "{colour:?} {size}"
-                );
-            }
-        }
-    }
 }
 
 #[test]

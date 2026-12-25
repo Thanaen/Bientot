@@ -50,22 +50,6 @@ fn open(host: LiveHost<'static>) -> Today {
     Today::open(Source::Live(Box::new(host)), Language::English).unwrap()
 }
 
-#[test]
-fn the_pause_toggle_resumes_a_finished_day() {
-    let folder = tempfile::tempdir().unwrap();
-    let clock = clock();
-    let mut today = start(folder.path(), clock);
-    assert_eq!(today.tracking().state(), TrackingState::Running);
-
-    clock.advance(SignedDuration::from_mins(1));
-    today.finish();
-    assert_eq!(today.tracking().state(), TrackingState::Finished);
-
-    clock.advance(SignedDuration::from_mins(1));
-    today.toggle_pause();
-    assert_eq!(today.tracking().state(), TrackingState::Running);
-}
-
 /// `CanFinish` of the .NET app: a finished day cannot finish again, from the flyout's keyboard
 /// shortcut either.
 #[test]

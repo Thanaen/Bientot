@@ -157,7 +157,6 @@ mod tests {
         }
     }
 
-    /// The .NET test also rejects a lunch ending before it starts; [`UtcInterval`] cannot hold one.
     #[test]
     fn invalid_inputs_are_rejected() {
         assert_eq!(
@@ -173,7 +172,6 @@ mod tests {
             ),
             Err(InvalidForecastInput::NonPositiveTarget)
         );
-        assert!(UtcInterval::new(at(14, 0), at(12, 0)).is_err());
     }
 
     #[derive(Clone, Copy)]

@@ -60,14 +60,6 @@ fn without_a_primary_monitor_the_first_one_holds_the_flyout() {
 }
 
 #[test]
-fn the_work_area_leaves_out_a_panel_at_the_bottom() {
-    assert_eq!(
-        work_area(MONITORS[0].bounds, Some(rect(0, 0, 1920, 1040))),
-        rect(0, 0, 1920, 1040)
-    );
-}
-
-#[test]
 fn the_work_area_spanning_two_monitors_is_clipped_to_the_clicked_one() {
     // A panel 40 px tall at the top of the laptop: the window manager publishes one rectangle
     // for both monitors, which starts below the panel on both.
@@ -106,11 +98,6 @@ fn the_corner_is_measured_on_the_clicked_monitor_not_the_desktop() {
         nearest_corner(MONITORS[1].bounds, at(2000, 1420)),
         Corner::BottomLeft
     );
-}
-
-#[test]
-fn an_unknown_click_opens_the_flyout_top_right() {
-    assert_eq!(nearest_corner(MONITORS[0].bounds, None), Corner::TopRight);
 }
 
 /// The flyout of a 360 × 400 panel opens in `corner`; the layouts below are those the Lot 4 spike

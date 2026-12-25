@@ -8,8 +8,8 @@ use bientot_platform::power_history::{
 use jiff::Timestamp;
 
 use super::{
-    BOOT_TIME_ORIGIN, BootReading, BootTimeLog, JOURNAL_ORIGIN, JournalLog, JournalOrBootTime,
-    JournalOutput, boot_id, boot_time, journal_boundaries, journalctl_refusal,
+    BootReading, BootTimeLog, JournalLog, JournalOrBootTime, JournalOutput, boot_id, boot_time,
+    journal_boundaries, journalctl_refusal,
 };
 
 const PROC_STAT: &str = "cpu  2255 34 2290 22625563 6290 127 456 0 0 0
@@ -66,7 +66,6 @@ fn a_boot_without_sleep_is_the_whole_history_since_it() {
     let log = log(Duration::from_millis(30));
     assert_eq!(log.origin(), "linux-boot-time");
     assert!(log.misses_sleep());
-    assert_eq!(BOOT_TIME_ORIGIN, "linux-boot-time");
     assert_eq!(
         log.read(Timestamp::MIN, 4096),
         Ok(PowerBoundaries {
@@ -193,7 +192,6 @@ fn journal_log(
 fn reads_each_boot_the_shutdown_before_it_and_each_sleep() {
     let log = journal_log(journal(BOOTS, SLEEPS));
     assert_eq!(log.origin(), "linux-power-history");
-    assert_eq!(JOURNAL_ORIGIN, "linux-power-history");
     assert_eq!(
         log.read(Timestamp::MIN, RECORD_LIMIT),
         Ok(PowerBoundaries {

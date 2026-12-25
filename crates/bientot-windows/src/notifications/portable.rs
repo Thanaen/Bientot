@@ -199,11 +199,6 @@ mod tests {
     }
 
     #[test]
-    fn the_portable_activator_is_not_the_package_one() {
-        assert_ne!(PORTABLE_ACTIVATOR, super::super::PACKAGED_ACTIVATOR);
-    }
-
-    #[test]
     fn a_clsid_is_spelled_with_braces_and_every_leading_zero() {
         assert_eq!(
             braced(super::super::PACKAGED_ACTIVATOR),

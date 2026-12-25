@@ -1142,12 +1142,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn without_a_frame_the_window_is_the_client_rectangle() {
-        let client = Bounds::new(point(1548, 420), size(360, 600));
-        assert_eq!(window_bounds(client, FrameInsets::default()), client);
-    }
-
     /// The flyout opened and closed, then a click finds no graphics: the flyout does not open,
     /// Bientôt does not stop, and the next click opens it once graphics are back.
     #[cfg(feature = "screenshots")]

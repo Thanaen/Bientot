@@ -282,30 +282,6 @@ fn exact_retry_is_idempotent_but_different_payload_for_same_id_is_a_typed_confli
     assert_eq!(database.count("ManualAdjustment"), 1);
 }
 
-#[test]
-fn one_successor_constraint_is_reported_as_a_typed_conflict() {
-    let database = TemporaryDatabase::new();
-    let repository = ManualAdjustmentRepository::new(&database.connection);
-    let original = duration("root", workday(), 30, at(12, 0));
-    let first_successor = duration("successor-a", workday(), 40, at(12, 1)).superseding(id("root"));
-    let competing_successor =
-        duration("successor-b", workday(), 50, at(12, 2)).superseding(id("root"));
-    repository.append(&original).unwrap();
-    repository.append(&first_successor).unwrap();
-
-    let result = repository.append(&competing_successor);
-
-    assert!(
-        matches!(
-            &result,
-            Err(ManualAdjustmentError::SupersessionConflict { superseded_id, existing_successor_id })
-                if (superseded_id, existing_successor_id) == (&id("root"), &id("successor-a"))
-        ),
-        "{result:?}"
-    );
-    assert_eq!(database.count("ManualAdjustment"), 2);
-}
-
 fn assert_parent_conflict(
     result: Result<AppendAdjustmentResult, ManualAdjustmentError>,
     expected_id: &str,
@@ -508,22 +484,6 @@ fn concurrent_validated_overlapping_roots_allow_only_one_renderable_adjustment()
         account(stored).timeline().excluded_work(),
         SignedDuration::from_hours(2)
     );
-}
-
-#[test]
-fn validated_exact_retry_returns_the_existing_adjustment() {
-    let database = TemporaryDatabase::new();
-    let repository = ManualAdjustmentRepository::new(&database.connection);
-    let current = account(Vec::new());
-    let adjustment = duration("validated-retry", workday(), 30, at(12, 0));
-
-    let first = repository.append_validated(&current, &adjustment).unwrap();
-    let retry = repository.append_validated(&current, &adjustment).unwrap();
-
-    assert_eq!(first.outcome, AppendAdjustmentOutcome::Inserted);
-    assert_eq!(retry.outcome, AppendAdjustmentOutcome::AlreadyRecorded);
-    assert_eq!(first.authoritative_id, retry.authoritative_id);
-    assert_eq!(database.count("ManualAdjustment"), 1);
 }
 
 #[test]

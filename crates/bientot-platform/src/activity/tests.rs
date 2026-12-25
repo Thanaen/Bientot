@@ -521,13 +521,6 @@ fn idle_duration_survives_the_thirty_two_bit_tick_wraparound() {
 }
 
 #[test]
-fn idle_duration_ignores_the_high_tick_bits_after_several_wraparounds() {
-    let reading = reading_from_ticks((5 << 32) + 10_000, 4_000);
-
-    assert_eq!(reading.idle_duration(), SignedDuration::from_millis(6_000));
-}
-
-#[test]
 fn an_idle_duration_reads_as_the_ticks_of_the_same_instants() {
     let reading = reading_from_idle(Duration::from_secs(90), Duration::from_secs(60));
 

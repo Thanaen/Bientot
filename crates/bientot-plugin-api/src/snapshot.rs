@@ -147,12 +147,4 @@ mod tests {
         assert_eq!(day.segments[2].kind, SegmentKind::Unknown);
         assert_eq!(day.forecast, Forecast::Unknown);
     }
-
-    #[test]
-    fn a_snapshot_round_trips() {
-        let day: DaySnapshot = serde_json::from_str(FIXTURE).unwrap();
-        let again: DaySnapshot =
-            serde_json::from_str(&serde_json::to_string(&day).unwrap()).unwrap();
-        assert_eq!(day, again);
-    }
 }

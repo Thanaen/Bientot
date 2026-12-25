@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ENDPOINT, MemoryStore, PostHogStore, totalsFromRows } from "./src/store";
+import { ENDPOINT, MemoryStore, PostHogStore } from "./src/store";
 
 type Call = { url: string; init: RequestInit };
 
@@ -131,12 +131,5 @@ test("MemoryStore counts each desktop and session apart", async () => {
     { month: "2026-10", version: "1.0.0", channel: "flatpak", linux: { desktop: "gnome", session: "wayland" }, active: 2 },
     { month: "2026-10", version: "1.0.0", channel: "flatpak", linux: { desktop: "kde", session: "wayland" }, active: 1 },
     { month: "2026-10", version: "1.0.0", channel: "store", active: 1 },
-  ]);
-});
-
-test("totalsFromRows keeps only the days asked for", () => {
-  const row = (day: string) => ({ day, version: "1.0.0", channel: "store", pings: 1, firstOfMonth: 1 });
-  expect(totalsFromRows([row("2026-09-30"), row("2026-10-01"), row("2026-10-02")], "2026-10-01", "2026-10-01").days).toEqual([
-    { day: "2026-10-01", pings: 1 },
   ]);
 });

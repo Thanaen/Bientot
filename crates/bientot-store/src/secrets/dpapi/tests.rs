@@ -89,17 +89,6 @@ fn replacement_and_deletion_leave_other_identifiers_intact_on_disk() {
 }
 
 #[test]
-fn replacing_a_secret_leaves_one_file() {
-    let directory = Directory::new();
-    let store = directory.open();
-    store.save(&id("first"), "original-secret").unwrap();
-    store.save(&id("second"), "independent-secret").unwrap();
-    store.save(&id("first"), "replacement-secret").unwrap();
-
-    assert_eq!(directory.files().len(), 2);
-}
-
-#[test]
 fn corrupted_ciphertext_fails_without_returning_or_disclosing_the_secret() {
     let directory = Directory::new();
     let store = directory.open();

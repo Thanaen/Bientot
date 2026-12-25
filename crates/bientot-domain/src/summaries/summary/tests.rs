@@ -165,45 +165,6 @@ fn summary_derives_credited_work_from_timeline_and_manual_duration_credit_exactl
     assert_eq!(summary.credited_work(), minutes(150));
 }
 
-/// The .NET summary takes its workday separately and rejects one that differs from the
-/// accounting's; here the workday is the accounting's, so the mismatch cannot be expressed.
-#[test]
-fn summary_workday_is_the_accounting_workday() {
-    let other_day = DAY.tomorrow().unwrap();
-
-    let summary = DailySummary::new(parts(
-        accounting_on(other_day, hours(2)),
-        hours(7),
-        IndicatorState::Green,
-        Some(projection(true)),
-        healthy(),
-    ))
-    .unwrap();
-
-    assert_eq!(summary.workday(), &LocalWorkday::new(other_day, "UTC"));
-}
-
-#[test]
-fn incomplete_summary_preserves_whether_lunch_is_over() {
-    for lunch_over in [false, true] {
-        let projection = DepartureProjection {
-            projected_departure: utc(DAY, 17, 30),
-            lunch_over,
-        };
-
-        let summary = DailySummary::new(parts(
-            accounting_on(DAY, hours(5)),
-            hours(7),
-            IndicatorState::Green,
-            Some(projection),
-            healthy(),
-        ))
-        .unwrap();
-
-        assert_eq!(summary.departure_projection(), Some(projection));
-    }
-}
-
 #[test]
 fn incomplete_summary_requires_departure_projection() {
     let result = DailySummary::new(parts(

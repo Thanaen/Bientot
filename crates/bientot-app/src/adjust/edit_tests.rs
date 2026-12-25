@@ -82,6 +82,11 @@ fn an_edit_opens_on_each_kind_of_correction() {
         );
         let page = form.page();
         assert_eq!(page.title, "Corriger le temps de travail", "{kind:?}");
+        assert_eq!(
+            page.day,
+            nb("Journée à corriger~: jeudi 8~octobre 2026"),
+            "{kind:?}"
+        );
         assert_eq!(selected_intents(&page), [intent], "{kind:?}");
         assert_eq!(
             page.local_times.as_deref(),

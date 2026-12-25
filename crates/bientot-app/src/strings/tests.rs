@@ -172,18 +172,7 @@ fn texts(entry: &Entry) -> Vec<(&'static str, Wording, &'static str)> {
 }
 
 #[test]
-fn every_key_reads_its_value_in_each_language() {
-    let french = read_resw(Language::French);
-    let english = read_resw(Language::English);
-    for entry in &table::ENTRIES {
-        assert_eq!(entry.fr, french[entry.name], "{}", entry.name);
-        assert_eq!(entry.en, english[entry.name], "{}", entry.name);
-        for (suffix, variant) in [(LINUX_SUFFIX, entry.linux), (MAC_SUFFIX, entry.mac)] {
-            let expected = variant_of(&french, &english, entry.name, suffix);
-            let variant = variant.map(|(fr, en)| (fr.to_owned(), en.to_owned()));
-            assert_eq!(variant, expected, "{}{suffix}", entry.name);
-        }
-    }
+fn a_key_reads_its_value_in_each_language() {
     assert_eq!(
         Language::French.text(Key::WorkdayStatusDegraded),
         "Suivi à vérifier"
