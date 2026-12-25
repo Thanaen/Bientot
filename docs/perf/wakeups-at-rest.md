@@ -2,11 +2,12 @@
 
 Bientôt spends most of its life closed in the notification area. Each time one of its threads
 wakes up, the processor leaves its low-power state for a moment, which costs battery on a laptop
-even when the work itself is tiny. Three passes counted those wake-ups with the flyout closed. The
+even when the work itself is tiny. Four passes counted those wake-ups with the flyout closed. The
 first found a thread that woke up twice a second for nothing and removed it. The second made the
 thread that reads the idle time wake up once per sample of the app instead of every second. The
-third stopped each tick of the app's timers from going through a worker thread. A last section
-counts the app with its flyout open.
+third stopped each tick of the app's timers from going through a worker thread. A fourth looked
+at a thread that woke in one CI run and not in the others. A last section counts the app with
+its flyout open.
 
 ## How to measure
 
@@ -158,13 +159,49 @@ week windows can stay open longer, and the same loop runs for them. Nothing chan
 the cost lives in GPUI. The lead is upstream: drive the X11 refresh from the Present extension's
 completion events, or stop the timer while a window has nothing to draw.
 
+## Fourth pass: a thread that woke in one CI run
+
+On 25 December the gate failed once on a pull request that changed only the macOS job (#404). Its
+run counted 1.60 wake-ups per second. In the same minute, main's own run, on the code the pull
+request was built from, counted 1.17. The breakdowns by thread matched except for one line:
+
+| Run | `Timer` | `bientot-idle` | `tray-publish` | `bientot` | `async-io` | Threads | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| main 7daf2b9 | 0.43 | 0.40 | 0.07 | 0.27 | 0 | 19 | 1.17 |
+| PR #402 4d9522e | 0.47 | 0.40 | 0.07 | 0.27 | 0.40 | 19 | 1.60 |
+
+`async-io` is the thread of the crate of the same name, which zbus uses to wait on the D-Bus
+sockets. At rest it should have nothing to wait for.
+
+How rare it is. The logs of 38 earlier runs of the same step, from 15 to 25 December, all counted
+1.17 to 1.30: 1.23 in 21 of them, 1.20 in 10. In five of them `async-io` woke once in the window
+(0.03), and never more. On this machine, thirteen starts of the release build from main at
+752cfab, 30 seconds each, counted 1.27 to 1.40 (median 1.31); `async-io` woke once, in one of
+them. So about one start in forty has the extra thread, for its whole window.
+
+What it is not. The likeliest cause was the idle time read from Mutter's idle monitor over D-Bus
+instead of the X server, if `MIT-SCREEN-SAVER` failed to open. The harness runs a mock of that
+monitor, and Mutter's readings wake `async-io` (see `activity-detection.md`). With the X server
+started without the extension, the app does choose Mutter, and counts 1.63 to 1.70 over four
+starts. But that run has 20 threads, not 19: the D-Bus connection to Mutter brings its own
+`zbus::Connection` thread, which shares the extra wake-ups with `async-io` (0.20 each). The failed
+run had 19 threads and the whole 0.40 on `async-io`, so it was not reading Mutter. What `async-io`
+waited for there is not known yet.
+
+What changed. Nothing in the app, since the cause is not found. Two things in the measure:
+
+- The script now prints, for each start, the idle time's source the app chose, from its diagnostic
+  log, so the next odd run says which source it read.
+- The gate takes the median of three starts instead of one. A start with the extra thread then
+  fails it only if a second of the three has it too.
+
 ## What guards it
 
-The `Rust on Linux` job runs the script once for 30 seconds on the release executable, in step
-`Count the wake-ups at rest`, and fails above 1.5 wake-ups per second. On this machine, the
-build from before the third pass fails it at 1.70 and the build after passes at 1.23; on CI, the
-build before it counted 1.67. A timer that goes back through a worker would add about 0.5, and
-the first pass's `blocking` thread alone would add 2.
+The `Rust on Linux` job runs the script three times for 30 seconds on the release executable, in
+step `Count the wake-ups at rest`, and fails when the median is above 1.5 wake-ups per second. On
+this machine, the build from before the third pass fails it at 1.70 and the build after passes at
+1.23; on CI, the build before it counted 1.67. A timer that goes back through a worker would add
+about 0.5, and the first pass's `blocking` thread alone would add 2.
 
 ## Next lead
 
