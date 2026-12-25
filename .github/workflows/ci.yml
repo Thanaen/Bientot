@@ -38,8 +38,8 @@ jobs:
       # Screenshots only matter when the pull request can change what the app looks like; the
       # GPUI screenshots job takes them. The Rust job runs only when a Rust file, `packaging/`
       # (read by the tests), the Claude Code skill under `plugins/`, the check scripts or
-      # this workflow changes. The Windows Rust job, the costliest minutes,
-      # runs only when the app crate, the plugin host, the store's Windows-only code, the dependencies or this
+      # this workflow changes. The Windows Rust jobs, the slowest runners,
+      # run only when the app crate, the plugin host, the store's Windows-only code, the dependencies or this
       # workflow change. The Linux Rust job runs on every Rust change, with its own scripts, and
       # the macOS Rust job too, with the script it shares with Linux.
       - name: Detect pull request changes
@@ -237,7 +237,7 @@ jobs:
 
   # The flyout of every demo scenario and the other windows, rendered off screen by Mesa's
   # software Vulkan driver in French and English, light and dark. Apart from the Rust job, so
-  # that the Windows job does not wait for it.
+  # that its answer does not wait for them.
   gpui-screenshots:
     name: GPUI screenshots
     needs: plan
@@ -313,15 +313,13 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # Builds the release executable on Windows and measures the v1 gates: size, startup time
-  # and idle memory. Linux checks the code first, so this job only spends Windows minutes on
-  # what Linux cannot check.
-  rust-windows:
-    name: Rust on Windows
-    needs:
-      - plan
-      - rust
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.rust.result != 'failure' && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust-windows != 'false' }}
+  # What Windows alone can check, in two jobs that run side by side and beside `Rust`, because the
+  # release builds take minutes each: the tests and the Velopack build here, the executable as it
+  # ships and its measures in `rust-windows-release`.
+  rust-windows-tests:
+    name: Windows tests
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust-windows != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 40
 
@@ -356,8 +354,52 @@ jobs:
       - name: Run the hostile plugins
         run: cargo run --release --locked -p bientot-plugins --example hostile-corpus
 
+      # scripts/release-direct.sh builds the Velopack Setup.exe with this feature, outside CI. It
+      # adds the update code to `release`, so it has its own size gate (spec 003, FR-071).
+      - name: Measure the Velopack build
+        shell: pwsh
+        run: |
+          cargo build --release --locked -p bientot-app --bin bientot --features direct
+          if ($LASTEXITCODE -ne 0) { throw 'The Velopack build failed.' }
+          $sizeMb = [math]::Round((Get-Item target/release/bientot.exe).Length / 1MB, 2)
+          $table = @(
+            '## Windows tests'
+            ''
+            '| Gate | Measured | Target |'
+            '| --- | --- | --- |'
+            "| Executable size, Velopack build | $sizeMb MB | < 20 MB |"
+          ) -join "`n"
+          Write-Host $table
+          $table >> $env:GITHUB_STEP_SUMMARY
+          if ($sizeMb -ge 20) { throw "The Velopack executable is $sizeMb MB, over the 20 MB gate." }
+
+  # Builds the release executable on Windows, measures the v1 gates (size, startup time and idle
+  # memory), then packages and installs it.
+  rust-windows-release:
+    name: Windows release build
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust-windows != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    permissions:
+      contents: read
+
+    env:
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - name: Cache dependency builds
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
       # The executable as it ships, with the usage signal (spec signal-utilisation §4).
-      # Kept aside for the upload: the Velopack build below writes the same path.
+      # Kept aside for the upload: the last step builds other features over the same path.
       - name: Build release executable
         run: |
           cargo build --release --locked -p bientot-app --bin bientot --features release
@@ -409,7 +451,7 @@ jobs:
 
           # Also in the log, which the API can read: the step summary is visible only on the web.
           $table = @(
-            '## Rust on Windows'
+            '## Windows release build'
             ''
             '| Gate | Measured | Target |'
             '| --- | --- | --- |'
@@ -452,24 +494,6 @@ jobs:
           if (Get-AppxPackage -Name 'Thanaen.Bientt') { throw 'The MSIX did not uninstall.' }
           $private = Join-Path $env:LOCALAPPDATA "Packages\$($package.PackageFamilyName)"
           Write-Host "Package data left after uninstall: $(Test-Path $private)"
-
-      # scripts/release-direct.sh builds the Velopack Setup.exe with this feature, outside CI. It
-      # adds the update code to `release`, so it has its own size gate (spec 003, FR-071).
-      - name: Measure the Velopack build
-        shell: pwsh
-        run: |
-          cargo build --release --locked -p bientot-app --bin bientot --features direct
-          if ($LASTEXITCODE -ne 0) { throw 'The Velopack build failed.' }
-          $sizeMb = [math]::Round((Get-Item target/release/bientot.exe).Length / 1MB, 2)
-          $table = @(
-            ''
-            '| Gate | Measured | Target |'
-            '| --- | --- | --- |'
-            "| Executable size, Velopack build | $sizeMb MB | < 20 MB |"
-          ) -join "`n"
-          Write-Host $table
-          $table >> $env:GITHUB_STEP_SUMMARY
-          if ($sizeMb -ge 20) { throw "The Velopack executable is $sizeMb MB, over the 20 MB gate." }
 
       # SC-001 to SC-003 of specs/003-plugin-runtime: what the plugin runtime adds to the release
       # executable, then idle with no plugin and with the sample plugin « Concentration ».
@@ -516,6 +540,29 @@ jobs:
           path: artifacts/release/bientot.exe
           retention-days: 7
           if-no-files-found: error
+
+  # The check that branch protection requires, for the two Windows jobs. When the run does not
+  # need them it is skipped with them, which counts as passed.
+  rust-windows:
+    name: Rust on Windows
+    needs:
+      - plan
+      - rust-windows-tests
+      - rust-windows-release
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust-windows != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions: {}
+
+    steps:
+      - name: Check the Windows jobs
+        env:
+          TESTS: ${{ needs.rust-windows-tests.result }}
+          RELEASE: ${{ needs.rust-windows-release.result }}
+        run: |
+          echo "Windows tests: ${TESTS}. Windows release build: ${RELEASE}."
+          [ "$TESTS" = success ] && [ "$RELEASE" = success ]
 
   # Builds the release executable and the AppImage on Linux, checks and measures them and starts
   # them in a headless X11 session. It runs beside `Rust`: Linux minutes are cheap, and the answer
@@ -564,7 +611,7 @@ jobs:
             squashfs-tools python3-pil fuse3
 
       # Every hostile plugin of crates/bientot-plugins/tests/hostile on the plugin host built for
-      # release (FR-072, SC-004), as `Rust on Windows` runs them.
+      # release (FR-072, SC-004), as `Windows tests` runs them.
       - name: Run the hostile plugins
         run: cargo run --release --locked -p bientot-plugins --example hostile-corpus
 
@@ -749,7 +796,7 @@ jobs:
         run: cargo test --workspace --locked --no-fail-fast
 
       # Every hostile plugin of crates/bientot-plugins/tests/hostile on the plugin host built for
-      # release (FR-072, SC-004), as `Rust on Windows` and `Rust on Linux` run them.
+      # release (FR-072, SC-004), as `Windows tests` and `Rust on Linux` run them.
       - name: Run the hostile plugins
         run: cargo run --release --locked -p bientot-plugins --example hostile-corpus
 

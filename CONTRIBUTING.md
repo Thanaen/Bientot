@@ -146,14 +146,14 @@ scripts/lint-windows.sh
 ```
 
 It lints the workspace for `x86_64-pc-windows-msvc`, then `bientot-app` with each feature set
-the Windows job builds (`usage-ping`, `release`, `direct`). It never passes `--all-features`,
+the Windows jobs build (`usage-ping`, `release`, `direct`). It never passes `--all-features`,
 whose `screenshots` feature builds only on Linux. The bundled SQLite of `bientot-store` needs
 the MSVC C compiler to build for Windows, so the script gives the build a stand-in C compiler
 that writes empty objects, since linting links nothing. The Windows tests run only on
 Windows.
 
 On Windows, this command runs the Windows tests and the portable half of
-`bientot-linux`, as `Rust on Windows` does:
+`bientot-linux`, as `Windows tests` does:
 
 ```bash
 cargo test --locked -p bientot-platform -p bientot-windows -p bientot-linux
@@ -236,14 +236,16 @@ notifications.
   changes, beside **Rust**. **Publish screenshots** pushes them to the
   `refs/ci-screenshots/<pull request>` ref (not a branch, so Vercel ignores it)
   and links them from the job summary.
-- **Rust on Windows** tests `bientot-store`, `bientot-platform`,
-  `bientot-windows` and the portable half of `bientot-linux`, builds the
-  release executable and measures its size, startup time and memory. Then
+- **Rust on Windows** passes when two jobs do, which run side by side and
+  beside **Rust**. **Windows tests** tests `bientot-store`,
+  `bientot-platform`, `bientot-windows` and the portable half of
+  `bientot-linux`, runs the hostile plugins and measures the size of the
+  Velopack build. **Windows release build** builds the release executable and
+  measures its size, startup time and memory. Then
   `scripts/measure-performance.ps1` runs it with the built-in activity
   source, warns above the spec budgets and fails only above 2 % CPU, 200 MiB
-  or 6 s. The job runs only when the files it builds change (see
-  [When each gate runs](docs/ci-quality-gates.md#when-each-gate-runs)), and
-  after **Rust** passes.
+  or 6 s. The jobs run only when the files they build change (see
+  [When each gate runs](docs/ci-quality-gates.md#when-each-gate-runs)).
 - **Rust on Linux** runs on Ubuntu 22.04 (glibc 2.35, the oldest the
   AppImage supports). It runs the hostile plugins, builds the Linux release
   executable and the AppImage (`scripts/release-direct.sh --target
@@ -267,7 +269,7 @@ notifications.
   shows that GPUI opens a window on the runner. It runs on every change that
   runs **Rust**, beside it.
 
-Keep work out of the Windows job unless it needs Windows, and keep new gates
+Keep work out of the Windows jobs unless it needs Windows, and keep new gates
 conditional on the files they check.
 
 ## Localization
