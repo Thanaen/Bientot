@@ -114,17 +114,19 @@ pub fn open(
         ..Default::default()
     };
     let language = onboarding.language();
-    match cx.open_window(options, |window, cx| {
-        cx.new(|cx| OnboardingView::new(onboarding, save, on_complete, window, cx))
-    }) {
+    match crate::graphics::open_window(
+        options,
+        |window, cx| cx.new(|cx| OnboardingView::new(onboarding, save, on_complete, window, cx)),
+        cx,
+    ) {
         Ok(window) => {
             crate::shell::app_shown();
             cx.default_global::<OnboardingWindow>().0 = Some(window);
         }
         Err(_) => {
-            if crate::platform::NO_WINDOW_MEANS_NO_GRAPHICS {
-                crate::shell::stop_without_graphics(language, cx);
-            } else {
+            // Nothing else shows Bientôt during the onboarding, whatever the system.
+            crate::shell::stop_without_graphics(language, cx);
+            if !crate::platform::NO_WINDOW_MEANS_NO_GRAPHICS {
                 cx.quit();
             }
         }

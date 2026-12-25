@@ -80,6 +80,8 @@ pub struct ScreenPoint {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayEvent {
+    /// The pointer reached the icon, where the host tells: a click may follow.
+    Hovered,
     /// A primary click. `at` is `None` when the host gave no usable position.
     Activated {
         at: Option<ScreenPoint>,

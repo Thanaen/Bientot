@@ -25,6 +25,9 @@ pub const WORDING: Wording = Wording::Mac;
 /// does not open means that none will, and Bientôt has no menu bar item yet to run behind.
 pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = true;
 
+/// GPUI waits for the screen only for the windows it shows.
+pub const HOLDS_GRAPHICS_WITHOUT_WINDOWS: bool = false;
+
 /// GPUI reports server-side decorations on macOS, while the transparent title bar of its windows
 /// leaves the app to draw the caption, as on Windows.
 pub const DECORATIONS_AS_REPORTED: bool = false;

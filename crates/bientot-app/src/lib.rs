@@ -8,6 +8,7 @@ pub mod chrome;
 pub mod demo;
 pub mod diagnostics;
 pub mod flyout;
+pub mod graphics;
 pub mod host;
 pub mod launch;
 pub mod ledger;

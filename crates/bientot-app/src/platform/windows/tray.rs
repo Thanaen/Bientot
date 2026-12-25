@@ -66,26 +66,27 @@ struct Visible {
 }
 
 impl NotificationArea {
-    /// The icon, and the channel its left clicks and chosen menu items arrive on.
+    /// The icon, and the channel its hovers, left clicks and chosen menu items arrive on.
     pub fn new(notes: mpsc::UnboundedSender<BackendNote>) -> (Self, TrayEvents) {
         let (events, received) = mpsc::unbounded();
         let clicks = events.clone();
         TrayIconEvent::set_event_handler(Some(move |event| {
-            if let TrayIconEvent::Click {
-                position,
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                let at = ScreenPoint {
-                    x: position.x as i32,
-                    y: position.y as i32,
-                };
-                clicks
-                    .unbounded_send(TrayEvent::Activated { at: Some(at) })
-                    .ok();
-            }
+            let event = match event {
+                TrayIconEvent::Click {
+                    position,
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } => TrayEvent::Activated {
+                    at: Some(ScreenPoint {
+                        x: position.x as i32,
+                        y: position.y as i32,
+                    }),
+                },
+                TrayIconEvent::Enter { .. } => TrayEvent::Hovered,
+                _ => return,
+            };
+            clicks.unbounded_send(event).ok();
         }));
         MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             events
