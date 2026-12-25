@@ -6,7 +6,7 @@
 #[path = "null.rs"]
 mod null;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 
@@ -40,6 +40,12 @@ pub fn local_app_data() -> anyhow::Result<PathBuf> {
     std::env::home_dir()
         .map(|home| bientot_macos::paths::application_support(&home))
         .context("no home folder for the application data")
+}
+
+/// The chosen data folder, with a leading `/tmp` or `/var`, links of macOS itself, spelled as the
+/// folder in `/private` it leads to.
+pub fn without_system_links(path: &Path) -> PathBuf {
+    bientot_macos::paths::without_system_links(path)
 }
 
 /// The preferred languages of the Mac.

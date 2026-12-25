@@ -1,6 +1,6 @@
 //! The command line of a launch.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use bientot_core::demo::DemoScenario;
@@ -169,14 +169,17 @@ impl Launch {
     }
 
     /// Where this launch keeps its data: the `--data-dir` folder, else a new throwaway one for a
-    /// demo, else the user's, in the folder `find_local_app_data` gives, asked only then.
+    /// demo, each spelled through `real`, else the user's, in the folder `find_local_app_data`
+    /// gives, asked only then.
     pub fn location(
         &self,
         find_local_app_data: impl FnOnce() -> anyhow::Result<PathBuf>,
+        real: impl FnOnce(&Path) -> PathBuf,
     ) -> anyhow::Result<Location> {
+        let chosen = |path: &Path| Location::Chosen(DataDirectory::from(real(path)));
         Ok(match (&self.data_dir, self.demo) {
-            (Some(path), _) => Location::Chosen(DataDirectory::named(path)?),
-            (None, Some(_)) => Location::Chosen(DataDirectory::from(demo::throwaway_directory())),
+            (Some(path), _) => chosen(DataDirectory::named(path)?.path()),
+            (None, Some(_)) => chosen(&demo::throwaway_directory()),
             (None, None) => Location::User {
                 local_app_data: find_local_app_data()?,
             },
@@ -401,7 +404,7 @@ mod tests {
         assert!(!local_app_data.exists());
         parse(arguments)
             .unwrap()
-            .location(|| Ok(local_app_data))
+            .location(|| Ok(local_app_data), Path::to_owned)
             .unwrap()
             .settle(|_, _| panic!("nothing to move"))
             .0
@@ -437,6 +440,28 @@ mod tests {
         );
     }
 
+    /// A chosen folder or a demo's goes through the platform's spelling, the user's does not.
+    #[test]
+    fn a_chosen_folder_is_spelled_as_the_platform_says() {
+        let real = |path: &Path| Path::new("/private").join(path.strip_prefix("/").unwrap());
+        let directory = |arguments: &[&str]| match parse(arguments)
+            .unwrap()
+            .location(|| Ok(PathBuf::from("/home/ana/.local/share")), real)
+            .unwrap()
+        {
+            Location::Chosen(directory) => Some(directory.path().to_owned()),
+            Location::User { .. } => None,
+        };
+        assert_eq!(
+            directory(&["--data-dir", "/tmp/Bientot"]),
+            Some(PathBuf::from("/private/tmp/Bientot"))
+        );
+        assert!(directory(&["--demo"]).unwrap().starts_with(
+            Path::new("/private").join(std::env::temp_dir().strip_prefix("/").unwrap())
+        ));
+        assert_eq!(directory(&[]), None);
+    }
+
     #[test]
     fn only_a_launch_on_the_users_folder_moves_it_to_bientot() {
         let local_app_data = tempfile::tempdir().unwrap();
@@ -446,7 +471,7 @@ mod tests {
         let settle = |arguments: &[&str]| {
             parse(arguments)
                 .unwrap()
-                .location(|| Ok(local_app_data.path().to_owned()))
+                .location(|| Ok(local_app_data.path().to_owned()), Path::to_owned)
                 .unwrap()
                 .settle(|from, to| std::fs::rename(from, to))
                 .0
@@ -469,7 +494,10 @@ mod tests {
         let explicit = std::env::temp_dir().join("WorkTime Data");
         for arguments in [&["--data-dir", explicit.to_str().unwrap()][..], &["--demo"]] {
             assert!(
-                parse(arguments).unwrap().location(unavailable).is_ok(),
+                parse(arguments)
+                    .unwrap()
+                    .location(unavailable, Path::to_owned)
+                    .is_ok(),
                 "{arguments:?}"
             );
         }
@@ -477,7 +505,7 @@ mod tests {
         assert_eq!(
             parse(&[])
                 .unwrap()
-                .location(unavailable)
+                .location(unavailable, Path::to_owned)
                 .unwrap_err()
                 .to_string(),
             "no folder for the application data"

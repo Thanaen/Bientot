@@ -224,6 +224,14 @@ pub fn final_directory(_directory: &Path) -> Option<PathBuf> {
     target_os = "macos",
     allow(dead_code, reason = "the macOS backend has its own")
 )]
+pub fn without_system_links(path: &Path) -> PathBuf {
+    path.to_owned()
+}
+
+#[cfg_attr(
+    target_os = "macos",
+    allow(dead_code, reason = "the macOS backend has its own")
+)]
 pub fn operating_system_version() -> [u32; 4] {
     [0; 4]
 }
