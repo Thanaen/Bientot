@@ -255,7 +255,6 @@ impl Archive {
     }
 }
 
-/// The scalar value written for the first property named `name`.
 /// A clock the test moves forward between log lines.
 struct StepClock(Cell<Timestamp>);
 
@@ -265,6 +264,7 @@ impl Clock for StepClock {
     }
 }
 
+/// The scalar value written for the first property named `name`.
 fn value<'a>(json: &'a str, name: &str) -> &'a str {
     let key = format!("\"{name}\":");
     let start = json

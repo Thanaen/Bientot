@@ -35,7 +35,8 @@ const LEVELS: [&str; 4] = ["Debug", "Information", "Warning", "Error"];
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kept {
     Name,
-    /// The failure category of its `exceptionType` property.
+    /// The failure category the app logs in `failureCategory`, or for a line of the .NET app,
+    /// the one of its `exceptionType`.
     FailureCategory,
     /// The category, and the Store's HRESULT, the only detail that tells update failures apart.
     FailureCategoryAndHresult,
