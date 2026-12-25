@@ -9,6 +9,7 @@
 # A wake-up is a voluntary context switch: the thread went to sleep and something woke it. The
 # counts come from /proc and do not depend on the machine's speed; the CPU time does. A thread
 # that ends during the window is left out, and each run says how many did ("ended").
+# Each run also says which source of the idle time the app chose, from its diagnostic log.
 # RUNS (default 3), SETTLE_SECONDS (default 10) and WINDOW_SECONDS (default 60) set the runs.
 # With OPEN_FLYOUT=1 the app starts with its flyout open instead, which needs a GPU driver
 # (VK_ICD_FILENAMES pointing at Mesa's lavapipe, as in CI).
@@ -92,6 +93,11 @@ for run in $(seq 1 "$runs"); do
   results+=("$rate $cpu")
   printf '| %s | %s | %s | %s |\n' "$run" "$rate" "$cpu" "$threads"
   printf 'Run %s by thread (wake-ups per second): %s\n' "$run" "${detail:-none}" >&2
+  # The idle time's source the app chose, from its diagnostic log: another source wakes other
+  # threads.
+  backend=$(cat "$work"/data/logs/*.jsonl 2>/dev/null |
+    sed -n 's/.*"Event":"idle\.backend","Properties":{"name":"\([^"]*\)".*/\1/p' | head -n 1)
+  printf 'Run %s idle source: %s\n' "$run" "${backend:-not logged}" >&2
 done
 
 # The median and the range of each column, with any awk.

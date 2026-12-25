@@ -769,11 +769,12 @@ jobs:
 
       # How often the release executable wakes up at rest, flyout closed, against a budget: a count
       # of context switches, which timers drive, so the runner's speed does not move it
-      # (docs/perf/wakeups-at-rest.md).
+      # (docs/perf/wakeups-at-rest.md). The median of three starts, because about one start in
+      # forty has a thread that wakes 0.4 times per second more (#404).
       - name: Count the wake-ups at rest
         env:
           EGL_LOG_LEVEL: fatal
-          RUNS: 1
+          RUNS: 3
           WINDOW_SECONDS: 30
           WAKEUPS_BUDGET: 1.5
         shell: bash
