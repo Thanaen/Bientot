@@ -27,8 +27,8 @@ open target/macos/Bientôt.app --args --data-dir /tmp/bientot-try
 `cargo run` starts a bare executable, not a bundle. It draws the flyout
 and counts time, but macOS refuses notifications and Login Items to it
 (`research.md`, R2 and R10). Use the development bundle for those. Task
-T012 says whether the GitHub runner can open a window; until it does, the
-screenshots of macOS come from a real Mac (T029).
+T012 found that GPUI opens a window and draws on the GitHub runner (A-20),
+so the macOS screenshots of T029 can come from the runner.
 
 Checking a release file:
 

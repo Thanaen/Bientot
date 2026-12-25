@@ -109,8 +109,8 @@ Service routes (`services/bientot/src/releases.ts`):
 | --- | --- | --- |
 | Lint and tests | `Rust on macOS` | `cargo clippy --all-targets --all-features -- -D warnings` or `cargo test --workspace --locked` fails |
 | Platform conditions | `Rust` | `scripts/check-platform-cfg.sh` finds one outside the allowed places, `crates/bientot-macos/` now among them |
-| Size | `Rust on macOS` | `stat -f %z` of the stripped `bientot` (`release`, then `direct`) > 20 000 000, once T013 has measured it; reported before |
-| Headless start | `Rust on macOS` | No ready file within 10 s with `--data-dir`, or anything on standard error (if A-20 holds; reported otherwise) |
+| Size | `Rust on macOS` | `stat -f %z` of the stripped `bientot` (`release`, then `direct`) > 20 000 000 (T013 measured 13.80 MB and 13.84 MB) |
+| Headless start | `Rust on macOS` | No ready file within 10 s with `--data-dir`, or anything on standard error (A-20 holds since T012) |
 | Bundle build | `Rust on macOS` | The unsigned `scripts/release-direct.sh --target osx-arm64` fails, or `plutil -lint` refuses the printed `Info.plist` |
 | Hostile plugin corpus | `Rust on macOS` | As on Windows |
 | Signature | `release.yml` | `codesign --verify --deep --strict` fails, the entitlements hold `get-task-allow`, or `codesign -d --verbose` lacks `runtime` |
