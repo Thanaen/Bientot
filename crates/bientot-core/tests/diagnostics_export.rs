@@ -1157,3 +1157,364 @@ fn leaves_plugin_logs_out() {
         );
     }
 }
+
+/// Counts the heap of the thread that allocates: the bytes it holds now and at most, and the
+/// allocations it made. Each test runs on a thread of its own, so the other tests of this binary
+/// do not count.
+mod heap {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
+    struct Counting;
+
+    #[global_allocator]
+    static COUNTING: Counting = Counting;
+
+    thread_local! {
+        static HELD: Cell<isize> = const { Cell::new(0) };
+        static PEAK: Cell<isize> = const { Cell::new(0) };
+        static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
+        static ALLOCATED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    fn record(freed: usize, allocated: usize) {
+        let _ = HELD.try_with(|held| {
+            let now = held.get() - freed as isize + allocated as isize;
+            held.set(now);
+            let _ = PEAK.try_with(|peak| peak.set(peak.get().max(now)));
+        });
+        if allocated > 0 {
+            let _ = ALLOCATIONS.try_with(|count| count.set(count.get() + 1));
+            let _ = ALLOCATED.try_with(|bytes| bytes.set(bytes.get() + allocated));
+        }
+    }
+
+    // SAFETY: every call goes to `System` unchanged; the counters only read the sizes.
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            // SAFETY: the caller's contract, passed on.
+            let pointer = unsafe { System.alloc(layout) };
+            if !pointer.is_null() {
+                record(0, layout.size());
+            }
+            pointer
+        }
+
+        unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+            // SAFETY: the caller's contract, passed on.
+            unsafe { System.dealloc(pointer, layout) };
+            record(layout.size(), 0);
+        }
+
+        unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+            // SAFETY: the caller's contract, passed on.
+            let moved = unsafe { System.realloc(pointer, layout, new_size) };
+            if !moved.is_null() {
+                record(layout.size(), new_size);
+            }
+            moved
+        }
+    }
+
+    /// What `run` allocated on this thread.
+    pub struct Usage {
+        /// The most bytes held at once beyond what was held before `run`.
+        pub peak_bytes: usize,
+        pub allocations: usize,
+        pub allocated_bytes: usize,
+    }
+
+    pub fn measure<T>(run: impl FnOnce() -> T) -> (T, Usage) {
+        let start = HELD.with(Cell::get);
+        PEAK.with(|peak| peak.set(start));
+        let allocations = ALLOCATIONS.with(Cell::get);
+        let allocated = ALLOCATED.with(Cell::get);
+        let value = run();
+        let usage = Usage {
+            peak_bytes: (PEAK.with(Cell::get) - start).max(0) as usize,
+            allocations: ALLOCATIONS.with(Cell::get) - allocations,
+            allocated_bytes: ALLOCATED.with(Cell::get) - allocated,
+        };
+        (value, usage)
+    }
+}
+
+/// A log folder for the bench, written by the logger itself on a clock that ends a minute before
+/// the export's.
+struct BenchLogs {
+    name: &'static str,
+    _root: TempDir,
+    directory: PathBuf,
+}
+
+/// `entries` written by the logger with `options`, `step` apart, the last a minute before
+/// [`now`]. `entry` picks the event of each one.
+fn bench_logs(
+    name: &'static str,
+    options: DiagnosticLogOptions,
+    entries: usize,
+    step: SignedDuration,
+    entry: impl Fn(
+        usize,
+    ) -> (
+        DiagnosticLogLevel,
+        &'static str,
+        Vec<(&'static str, DiagnosticValue<'static>)>,
+    ),
+) -> BenchLogs {
+    struct StepClock(Cell<Timestamp>);
+    impl Clock for StepClock {
+        fn now(&self) -> Timestamp {
+            self.0.get()
+        }
+    }
+    let root = TempDir::new().unwrap();
+    let directory = fs::canonicalize(root.path()).unwrap().join("logs");
+    fs::create_dir_all(&directory).unwrap();
+    let clock = StepClock(Cell::new(
+        now() - minutes(1) - step * i32::try_from(entries).unwrap(),
+    ));
+    let mut logger = LocalDiagnosticLogger::new(&directory, options, &clock);
+    for index in 0..entries {
+        clock.0.set(clock.0.get() + step);
+        let (level, event, properties) = entry(index);
+        // Each launch of the app opens a new file.
+        if event == "tray.backend" {
+            logger = LocalDiagnosticLogger::new(&directory, options, &clock);
+        }
+        logger.write(level, event, &properties).unwrap();
+    }
+    BenchLogs {
+        name,
+        _root: root,
+        directory,
+    }
+}
+
+/// The message of the failing refresh that #388 reports, as `log_failure` writes it.
+const REFRESH_FAILURE: &str =
+    "the daily summary is not storable: its breakdown is malformed once truncated to 100 ns ticks";
+
+/// The folders the bench exports: an empty one, five launches, the default limits full of a
+/// failing refresh, and the largest file and the most files that the settings allow.
+fn bench_folders() -> Vec<BenchLogs> {
+    use DiagnosticLogLevel::{Error, Information, Warning};
+    let failing_refresh = |_| {
+        (
+            Error,
+            "periodic_refresh.failed",
+            vec![
+                ("exceptionType", "bientot_core::weekly::WeeklyError".into()),
+                ("message", REFRESH_FAILURE.into()),
+            ],
+        )
+    };
+    // One launch every 16 entries: the five launch events, a few clicks and failures.
+    let launches = |index: usize| -> (DiagnosticLogLevel, &'static str, Vec<_>) {
+        match index % 16 {
+            0 => (Information, "tray.backend", vec![("name", "ksni".into())]),
+            1 => (
+                Information,
+                "tray.host",
+                vec![("state", "registered".into())],
+            ),
+            2 => (Information, "startup.tray_ready", vec![]),
+            3 => (
+                Information,
+                "idle.backend",
+                vec![("name", "org.gnome.Mutter.IdleMonitor".into())],
+            ),
+            4 => (
+                Warning,
+                "lifecycle.watch_failed",
+                vec![("kind", "NotFound".into())],
+            ),
+            5 | 9 | 13 => (Information, "notification.activated", vec![]),
+            7 => (
+                Warning,
+                "update_check.failed",
+                vec![
+                    ("exceptionType", "std::io::Error".into()),
+                    ("message", "connection reset by peer".into()),
+                    ("hresult", (-2_147_012_867).into()),
+                ],
+            ),
+            _ => failing_refresh(index),
+        }
+    };
+    let file_bytes = |count, bytes| {
+        DiagnosticLogOptions::new(
+            count,
+            bytes,
+            DiagnosticLogOptions::ABSOLUTE_MAXIMUM_TOTAL_BYTES,
+        )
+        .unwrap()
+    };
+    let mut folders = vec![
+        bench_logs(
+            "empty folder",
+            DiagnosticLogOptions::default(),
+            0,
+            minutes(1),
+            launches,
+        ),
+        // Five launches of 16 entries, an hour between entries. Each launch logs its five launch
+        // events, three clicks on a notification, a failed update check and seven failed refreshes.
+        bench_logs(
+            "typical, 5 files",
+            file_bytes(5, 1_048_576),
+            80,
+            SignedDuration::from_hours(1) + SignedDuration::from_nanos(123_456_700),
+            launches,
+        ),
+        // The default limits full: 5 files of 1 MiB of a refresh failing every 30 seconds.
+        bench_logs(
+            "default limits full",
+            file_bytes(5, 1_048_576),
+            24_000,
+            SignedDuration::from_secs(30) + SignedDuration::from_nanos(4_567_800),
+            failing_refresh,
+        ),
+        // The largest file the settings allow: one of 20 MiB, of which the export reads 5 MiB.
+        bench_logs(
+            "one file of 20 MiB",
+            file_bytes(1, DiagnosticLogOptions::ABSOLUTE_MAXIMUM_TOTAL_BYTES),
+            108_000,
+            SignedDuration::from_secs(5) + SignedDuration::from_nanos(4_567_800),
+            failing_refresh,
+        ),
+    ];
+    // The most files the settings allow: 5,120 of 4,096 bytes. The logger would prune 5,120 files
+    // at each entry, so one full file is copied under 5,120 strict names.
+    let small = bench_logs(
+        "5,120 files of 4 KiB",
+        file_bytes(1, 4_096),
+        16,
+        SignedDuration::from_secs(30),
+        failing_refresh,
+    );
+    let line = fs::read_dir(&small.directory)
+        .unwrap()
+        .map(|entry| fs::read(entry.unwrap().path()).unwrap())
+        .next()
+        .unwrap();
+    for entry in fs::read_dir(&small.directory).unwrap() {
+        fs::remove_file(entry.unwrap().path()).unwrap();
+    }
+    for index in 0..5_120_u32 {
+        let start = now() - minutes(1) - SignedDuration::from_secs(i64::from(index) * 8);
+        fs::write(strict_log_path(&small.directory, start, index), &line).unwrap();
+    }
+    folders.push(small);
+    folders
+}
+
+/// The cost of one export, for `docs/perf/diagnostic-export.md`:
+///
+/// ```sh
+/// cargo test --release --locked -p bientot-core --test diagnostics_export measure_exports -- --ignored --nocapture
+/// ```
+///
+/// It exports each folder of [`bench_folders`], and no folder at all, `EXPORT_RUNS` times
+/// (default 7), and prints the median and the range of the wall time and of the CPU time of the
+/// exporting thread, from `/proc/thread-self/schedstat`, then the heap the export held at most and
+/// what it allocated, from the counting allocator. It then times the deflate of the three entries
+/// alone, at the level the export uses, and counts the heap it holds. `EXPORT_ONLY=<text>` keeps
+/// the cases whose name holds it, and `EXPORT_KEEP=<folder>` copies each archive there, to compare
+/// two builds byte for byte.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn measure_exports() {
+    use flate2::Compression;
+    use flate2::write::DeflateEncoder;
+    use std::io::Write;
+
+    let runs: usize = std::env::var("EXPORT_RUNS")
+        .ok()
+        .map_or(7, |value| value.parse().expect("a number"));
+    let keep = std::env::var_os("EXPORT_KEEP").map(PathBuf::from);
+    let cpu = || {
+        fs::read_to_string("/proc/thread-self/schedstat")
+            .ok()
+            .and_then(|stat| stat.split(' ').next()?.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    let median = |mut values: Vec<f64>| {
+        values.sort_by(f64::total_cmp);
+        (
+            values[values.len() / 2],
+            values[0],
+            values[values.len() - 1],
+        )
+    };
+    let folders = bench_folders();
+    let snapshot = useful_snapshot();
+    let only = std::env::var("EXPORT_ONLY").unwrap_or_default();
+    let cases = std::iter::once(("no folder", None)).chain(
+        folders
+            .iter()
+            .map(|logs| (logs.name, Some(logs.directory.as_path()))),
+    );
+    for (index, (name, directory)) in cases.enumerate() {
+        if !name.contains(only.as_str()) {
+            continue;
+        }
+        let output = TempDir::new().unwrap();
+        let destination = output.path().join("diagnostics.zip");
+        let (mut walls, mut cpus) = (Vec::new(), Vec::new());
+        let mut last = None;
+        for _ in 0..runs {
+            let (started, cpu_before) = (std::time::Instant::now(), cpu());
+            let (result, usage) = heap::measure(|| export(&destination, directory, &snapshot));
+            let (wall, used) = (started.elapsed(), cpu() - cpu_before);
+            walls.push(wall.as_secs_f64() * 1e3);
+            cpus.push(used as f64 / 1e6);
+            last = Some((result.unwrap(), usage));
+        }
+        let (result, usage) = last.unwrap();
+        let (files, folder_bytes) = directory.map_or((0, 0), |directory| {
+            fs::read_dir(directory)
+                .unwrap()
+                .fold((0, 0), |(files, bytes), entry| {
+                    (files + 1, bytes + entry.unwrap().metadata().unwrap().len())
+                })
+        });
+        let archive = Archive::open(&destination);
+        // Too short for the scheduler's count of CPU time, and it waits for nothing.
+        let deflate = || {
+            let started = std::time::Instant::now();
+            for entry in archive.names() {
+                let mut encoder = DeflateEncoder::new(Vec::new(), Compression::best());
+                encoder.write_all(archive.bytes(entry)).unwrap();
+                encoder.finish().unwrap();
+            }
+            started.elapsed().as_secs_f64() * 1e3
+        };
+        let deflate_best = median((0..runs).map(|_| deflate()).collect());
+        let (_, deflate_heap) = heap::measure(deflate);
+        let ((wall, wall_low, wall_high), (used, cpu_low, cpu_high)) =
+            (median(walls), median(cpus));
+        println!(
+            "{name}: {files} files of {folder_bytes} bytes, {} records, \
+             {} bytes in the archive's entries, {} bytes of archive\n  \
+             wall {wall:.2} ms ({wall_low:.2} to {wall_high:.2}), \
+             CPU {used:.2} ms ({cpu_low:.2} to {cpu_high:.2}), median of {runs}\n  \
+             heap: {} bytes at most, {} allocations of {} bytes in all\n  \
+             deflate of the entries alone: {:.2} ms ({:.2} to {:.2}), {} bytes of heap at most",
+            result.log_record_count,
+            result.uncompressed_bytes,
+            result.archive_bytes,
+            usage.peak_bytes,
+            usage.allocations,
+            usage.allocated_bytes,
+            deflate_best.0,
+            deflate_best.1,
+            deflate_best.2,
+            deflate_heap.peak_bytes,
+        );
+        if let Some(keep) = &keep {
+            fs::create_dir_all(keep).unwrap();
+            fs::copy(&destination, keep.join(format!("{index}.zip"))).unwrap();
+        }
+    }
+}
