@@ -9,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its previous run. On `main` every push keeps its own run:
+# a cancelled one would not save the dependency caches (see `Plan`).
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -101,6 +103,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
         run: |
           set -uo pipefail
@@ -121,7 +124,7 @@ jobs:
               gh run download "$run" --repo "$REPOSITORY" --pattern 'tested-tree-*' --dir "$dir" || continue
               if find "$dir" -type f -exec cat {} + | tr -d '\r' | grep -qxF "$tree"; then
                 verified=true
-                echo "Tree ${tree} passed in pull request #${pr} (run ${run}), so the gates do not run again." >> "$GITHUB_STEP_SUMMARY"
+                echo "Tree ${tree} passed in pull request #${pr} (run ${run}), so the gates need not run again." >> "$GITHUB_STEP_SUMMARY"
                 break 2
               fi
             done
@@ -130,6 +133,32 @@ jobs:
           if [ "$verified" != true ]; then
             echo "No passed pull request run has tree ${tree:-unknown}, so every gate runs." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+          # The gates also save the dependency caches that every pull request starts from, so they
+          # run again when the push changes what a cache holds, or when a job has none on `main`.
+          if [ "$verified" = true ]; then
+            stale=""
+            files=$(gh api "repos/${REPOSITORY}/compare/${BEFORE}...${SHA}" --jq '.files[].filename') \
+              || stale="the files of the push are unknown"
+            # The comparison lists 300 files at most.
+            if [ "$(wc -l <<< "$files")" -ge 300 ]; then
+              stale="the push changes too many files to read them all"
+            fi
+            if grep -qE '(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.cargo/' <<< "$files"; then
+              stale="the push changes the dependencies"
+            fi
+            caches=$(gh api --paginate "repos/${REPOSITORY}/actions/caches?ref=refs/heads/main&key=v0-rust-&per_page=100" \
+              --jq '.actions_caches[].key') || caches=""
+            for job in rust-Linux rust-linux-Linux rust-linux-arm-Linux rust-macos-Darwin \
+              rust-windows-tests-Windows_NT rust-windows-release-Windows_NT; do
+              grep -q "^v0-rust-${job}-" <<< "$caches" || stale="${job} has no cache"
+            done
+            if [ -n "$stale" ]; then
+              verified=false
+              echo "Every gate runs all the same, to save the dependency caches: ${stale}." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
           echo "verified=${verified}" >> "$GITHUB_OUTPUT"
 
   rust:
@@ -137,7 +166,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
-    # A pull request's first run builds without a cache.
+    # A run without a cache on `main` builds every dependency.
     timeout-minutes: 30
 
     permissions:
@@ -157,14 +186,20 @@ jobs:
           scripts/check-platform-cfg.sh --self-test
           scripts/check-platform-cfg.sh
 
-      # Installs the toolchain pinned in rust-toolchain.toml.
+      # Installs the toolchain pinned in rust-toolchain.toml. The runner's own goes: the cache's key
+      # holds the version of every installed toolchain, so an update of the runner would miss it.
       - name: Install Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          rustup toolchain uninstall stable
 
-      # A pull request's cache is visible to that pull request only, so this saves the
-      # dependency builds between its pushes, not across pull requests.
+      # Only a run on `main` saves the cache, because every pull request reads that one, while a
+      # pull request's own cache serves that pull request alone and pushes `main`'s out of the
+      # repository's 10 GB. `Plan` keeps `main`'s up to date.
       - name: Cache dependency builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # GPUI's X11 and Wayland backends link libxkbcommon, fontconfig and FreeType; clang and llvm
       # serve the Windows lint; the headless desktops the desktop tests: Xvfb, openbox and xdotool's
@@ -257,7 +292,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          rustup toolchain uninstall stable
 
       - name: Cache dependency builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -334,10 +371,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup toolchain uninstall stable
 
       - name: Cache dependency builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The DPAPI secret store and the Windows path cases only compile and run here.
       - name: Test the store
@@ -393,10 +435,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup toolchain uninstall stable
 
       - name: Cache dependency builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The executable as it ships, with the usage signal (spec signal-utilisation §4).
       # Kept aside for the upload: the last step builds other features over the same path.
@@ -575,7 +622,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust-linux != 'false' }}
     runs-on: ubuntu-22.04
-    # A pull request's first run builds without a cache.
+    # A run without a cache on `main` builds every dependency.
     timeout-minutes: 45
 
     permissions:
@@ -593,10 +640,14 @@ jobs:
           fetch-depth: 0
 
       - name: Install Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          rustup toolchain uninstall stable
 
       - name: Cache dependency builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The list of CONTRIBUTING.md, so that this job proves it, then the headless desktop:
       # Xvfb, openbox and the D-Bus mocks; then what scripts/release-direct.sh needs for the
@@ -768,7 +819,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.verified != 'true' && needs.plan.outputs.rust-macos != 'false' }}
     runs-on: macos-15
-    # A pull request's first run builds without a cache, on 3 CPUs.
+    # A run without a cache on `main` builds every dependency, on 3 CPUs.
     timeout-minutes: 75
 
     permissions:
@@ -782,10 +833,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust toolchain
-        run: rustup toolchain install
+        run: |
+          rustup toolchain install
+          rustup toolchain uninstall stable
 
       - name: Cache dependency builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Without `--all-features`: the `screenshots` feature builds only on Linux.
       - name: Lint
