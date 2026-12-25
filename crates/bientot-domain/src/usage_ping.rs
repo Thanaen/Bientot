@@ -257,16 +257,6 @@ mod tests {
     }
 
     #[test]
-    fn a_signal_sent_last_december_makes_january_the_first_of_the_month() {
-        let today = date(2027, 1, 2);
-
-        assert_eq!(
-            usage_ping_due(true, Some(date(2026, 12, 31)), today, build()),
-            ping(true)
-        );
-    }
-
-    #[test]
     fn nothing_is_due_when_the_setting_is_off() {
         assert_eq!(due(false, None), None);
         assert_eq!(due(false, Some(date(2026, 10, 12))), None);

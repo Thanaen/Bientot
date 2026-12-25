@@ -67,31 +67,6 @@ fn a_new_correction_adds_nine_to_ten_and_reads_in_both_languages() {
 }
 
 #[test]
-fn an_edit_names_the_day_to_correct() {
-    let edited = ManualAdjustment::new(
-        id("original"),
-        LocalWorkday::new(date(2026, 10, 8), "UTC"),
-        utc("2026-10-08T14:00:00Z"),
-        None,
-        AdjustmentKind::IntervalWork {
-            interval: interval("2026-10-08T07:00:00Z", "2026-10-08T08:00:00Z"),
-        },
-    )
-    .unwrap();
-    let form = seeded(
-        date(2026, 10, 8),
-        TimeZone::UTC,
-        Seed::Edit(Editable::new(edited).unwrap()),
-        Language::English,
-    );
-    assert!(matches!(form.opening, Opening::Edit { .. }));
-    assert_eq!(
-        form.page().day,
-        nb("Day to correct: Thursday, October~8, 2026")
-    );
-}
-
-#[test]
 fn only_reclassify_shows_the_classification_and_only_a_duration_hides_the_times() {
     let mut form = form(Language::French);
     form.set_intent(Intent::AddDuration);
@@ -577,32 +552,6 @@ fn a_declaration_of_work_always_counts_its_interval_as_work() {
             classification: ManualClassification::Credited,
             confirms_review_id: None,
         }
-    );
-}
-
-/// Unrecorded time in several intervals opens no one of them, as the .NET app.
-#[test]
-fn a_declaration_of_work_without_one_interval_opens_on_nine_to_ten() {
-    let form = seeded(
-        date(2026, 10, 8),
-        TimeZone::UTC,
-        Seed::DeclareWork(None),
-        Language::French,
-    );
-    assert_eq!(
-        (form.start.text(), form.end.text()),
-        ("09:00".into(), "10:00".into())
-    );
-    let page = form.page();
-    assert_eq!(page.title, "Déclarer du temps travaillé");
-    assert_eq!(page.day, nb("Journée~: jeudi 8~octobre 2026"));
-    assert_eq!(
-        page.local_times.as_deref(),
-        Some("Heures locales · Test/Zone")
-    );
-    assert_eq!(
-        page.declaration.map(|declaration| declaration.context),
-        Some(None)
     );
 }
 

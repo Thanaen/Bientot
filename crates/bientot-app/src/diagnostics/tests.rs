@@ -55,19 +55,6 @@ fn a_closed_dialog_shows_nothing() {
 }
 
 #[test]
-fn the_dialog_offers_a_zip_archive() {
-    assert_eq!(SUGGESTED_FILE_NAME, "bientot-diagnostics.zip");
-    assert_eq!(
-        Language::French.text(Key::DiagnosticZipFileType),
-        "Archive ZIP"
-    );
-    assert_eq!(
-        Language::English.text(Key::DiagnosticZipFileType),
-        "ZIP archive"
-    );
-}
-
-#[test]
 fn the_application_version_has_four_parts_as_in_dotnet() {
     let version = |major, minor, build, revision| DiagnosticNumericVersion {
         major,

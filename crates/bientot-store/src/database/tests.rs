@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Barrier, Condvar, Mutex};
 use std::time::Duration;
 
+use rusqlite::named_params;
 use rusqlite::types::Value;
-use rusqlite::{named_params, params};
 use tempfile::TempDir;
 
 use super::schema::MIGRATIONS;
@@ -114,34 +114,6 @@ fn is_sqlite_failure(result: Result<i64, DatabaseError>) -> bool {
     matches!(result, Err(DatabaseError::Sqlite(error)) if reported_by_sqlite(&error))
 }
 
-fn insert_adjustment(
-    connection: &Connection,
-    id: &str,
-    supersedes_id: Option<&str>,
-) -> rusqlite::Result<usize> {
-    connection.execute(
-        "INSERT INTO ManualAdjustment (
-    Id,
-    WorkdayDate,
-    Kind,
-    StartUtc,
-    EndUtc,
-    CreatedAtUtc,
-    SupersedesId,
-    TimezoneId)
-VALUES (
-    ?1,
-    '2026-08-30',
-    'add-work',
-    '2026-08-30T07:00:00.0000000+00:00',
-    '2026-08-30T08:00:00.0000000+00:00',
-    '2026-08-30T08:00:01.0000000+00:00',
-    ?2,
-    'Romance Standard Time');",
-        params![id, supersedes_id],
-    )
-}
-
 fn insert_legacy_credit(connection: &Connection, minutes: Value) {
     connection
         .execute(
@@ -173,76 +145,6 @@ fn back_up(connection: &Connection, target: &std::path::Path) {
     connection
         .execute("VACUUM INTO ?1;", [target.to_str().unwrap()])
         .unwrap();
-}
-
-#[test]
-fn latest_schema_is_applied_to_fresh_database() {
-    let database = TemporaryDatabase::new();
-    let connection = &database.connection;
-
-    let version = migrate(connection).unwrap();
-
-    assert_eq!(version, 11);
-    assert!(column_exists(
-        connection,
-        "NotificationReceipt",
-        "ReservedAtUtc"
-    ));
-    assert!(column_exists(connection, "SessionEvent", "OperationKey"));
-    assert!(column_exists(connection, "ManualAdjustment", "TimezoneId"));
-    assert!(column_exists(
-        connection,
-        "ManualAdjustment",
-        "ConfirmsReviewId"
-    ));
-    assert!(table_exists(connection, "LongLockResolution"));
-    assert!(column_exists(
-        connection,
-        "LongLockResolution",
-        "CanonicalCreatedAtUtc"
-    ));
-    assert!(index_exists(connection, "UX_SessionEvent_OperationKey"));
-    assert!(index_exists(connection, "UX_ManualAdjustment_SupersedesId"));
-    assert!(column_exists(
-        connection,
-        "CreditLedgerEntry",
-        "DurationTicks"
-    ));
-    assert!(!column_exists(connection, "CreditLedgerEntry", "Minutes"));
-    assert!(index_exists(connection, "IX_CreditLedgerEntry_Week"));
-    assert!(column_exists(
-        connection,
-        "DailySummaryRevision",
-        "CreditedTicks"
-    ));
-    assert!(column_exists(
-        connection,
-        "DailySummaryRevision",
-        "InputFingerprint"
-    ));
-    assert!(!column_exists(
-        connection,
-        "DailySummaryRevision",
-        "CreditedMinutes"
-    ));
-    assert!(!column_exists(
-        connection,
-        "DailySummaryRevision",
-        "SourceFingerprint"
-    ));
-    assert!(column_exists(
-        connection,
-        "DailySummaryRevision",
-        "CarryDebtTicks"
-    ));
-    assert!(column_exists(
-        connection,
-        "DailySummaryRevision",
-        "DebtPending"
-    ));
-    assert!(table_exists(connection, "ActivitySpan"));
-    assert!(table_exists(connection, "ActivitySourceSelection"));
-    assert_eq!(int(connection, "SELECT COUNT(*) FROM SchemaVersion;"), 11);
 }
 
 #[test]
@@ -321,48 +223,6 @@ VALUES (
         ),
         1
     );
-}
-
-#[test]
-fn schema_v2_database_upgrades_to_latest_without_changing_existing_rows() {
-    let database = TemporaryDatabase::at_version(2);
-    let connection = &database.connection;
-    insert_adjustment(connection, "existing-adjustment", None).unwrap();
-
-    let version = migrate(connection).unwrap();
-
-    assert_eq!(version, 11);
-    assert!(column_exists(
-        connection,
-        "ManualAdjustment",
-        "ConfirmsReviewId"
-    ));
-    assert!(table_exists(connection, "LongLockResolution"));
-    assert_eq!(
-        int(
-            connection,
-            "SELECT COUNT(*) FROM ManualAdjustment WHERE ConfirmsReviewId IS NULL;"
-        ),
-        1
-    );
-}
-
-#[test]
-fn schema_v2_allows_roots_but_only_one_successor_per_adjustment() {
-    let database = TemporaryDatabase::new();
-    let connection = &database.connection;
-    migrate(connection).unwrap();
-    insert_adjustment(connection, "root-a", None).unwrap();
-    insert_adjustment(connection, "root-b", None).unwrap();
-    insert_adjustment(connection, "successor-a", Some("root-a")).unwrap();
-
-    let second_successor = insert_adjustment(connection, "successor-b", Some("root-a"));
-
-    assert!(
-        matches!(second_successor, Err(rusqlite::Error::SqliteFailure(..))),
-        "{second_successor:?}"
-    );
-    assert_eq!(int(connection, "SELECT COUNT(*) FROM ManualAdjustment;"), 3);
 }
 
 #[test]

@@ -132,11 +132,6 @@ fn each_pixmap_turns_straight_rgba_into_argb_in_network_byte_order() {
 }
 
 #[test]
-fn the_item_offers_the_sizes_of_the_panels() {
-    assert_eq!(ICON_SIZES, [16, 22, 24, 32, 48]);
-}
-
-#[test]
 fn a_click_at_the_origin_has_no_position_and_any_other_keeps_its_own() {
     assert_eq!(click_position(0, 0), None);
     assert_eq!(

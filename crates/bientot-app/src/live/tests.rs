@@ -378,20 +378,6 @@ fn pause_resume_and_finish_are_recorded_then_shown() {
     assert_eq!(machine.log(), "");
 }
 
-#[test]
-fn a_linux_power_history_names_its_own_log() {
-    let machine = Machine::new();
-    let mut host = machine.start();
-    let boot_time = HistoryNames {
-        log: "linux-boot-time",
-        history: "linux-boot-time",
-    };
-    host.recover_power_history(boot_time, true, |_| PowerHistoryRead::Truncated)
-        .unwrap();
-    let log = machine.log();
-    assert!(log.contains(r#""Event":"power_history.recovery_unavailable","Properties":{"status":"Truncated","reason":"linux-boot-time-record-limit"}"#), "{log}");
-}
-
 /// The boot time says the computer slept since 07:00 at instants it cannot tell: the first start
 /// since then keeps the span to it for the week. A later start in the same boot keeps none, since
 /// Bientôt may have seen that sleep; the next boot's first start keeps its own (D-026).

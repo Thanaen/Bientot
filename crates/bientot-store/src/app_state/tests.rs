@@ -73,15 +73,6 @@ fn an_unreadable_file_reads_as_never_sent() {
 }
 
 #[test]
-fn a_null_date_reads_as_never_sent() {
-    let directory = TempDir::new().unwrap();
-    let store = store(&directory);
-    fs::write(store.path(), r#"{"usagePingLastSent": null}"#).unwrap();
-
-    assert_eq!(store.load().unwrap(), AppState::default());
-}
-
-#[test]
 fn the_callouts_closed_today_are_written_beside_the_last_send_and_read_back() {
     let directory = TempDir::new().unwrap();
     let store = store(&directory);

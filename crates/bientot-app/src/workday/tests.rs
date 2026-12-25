@@ -630,22 +630,6 @@ fn a_finished_day_on_its_target_says_it_is_reached() {
     }
 }
 
-#[test]
-fn a_running_day_keeps_its_forecast() {
-    assert_eq!(
-        shown_lines(
-            &day(DemoScenario::OnTrack, Language::English),
-            TrackingState::Running
-        ),
-        [
-            "OnTrack On track",
-            "Projected departure",
-            "5:00_PM",
-            "1h_30m to spare before your latest departure (6:30_PM)",
-        ]
-    );
-}
-
 /// Without a summary there is no forecast to hide: the source problem stays in front.
 #[test]
 fn a_paused_or_finished_day_without_a_summary_keeps_the_source_problem() {

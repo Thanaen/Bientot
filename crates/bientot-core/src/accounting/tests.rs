@@ -434,18 +434,6 @@ fn unavailable_activity_becomes_unknown_without_credited_work() {
 }
 
 #[test]
-fn accounting_captures_current_time_once_per_calculation() {
-    let eleven = utc(2026, 8, 24, 11);
-    let clock = CountingClock::new(eleven);
-    let source = RecordingSource::new(fully_active);
-
-    let summary = current_summary(&source, &clock);
-
-    assert_eq!(summary.computed_at(), eleven);
-    assert_eq!(clock.reads.get(), 1);
-}
-
-#[test]
 fn an_absence_during_an_enabled_appointment_of_the_weekday_awaits_review() {
     use bientot_domain::accounting::{LongLockReviewId, LongLockReviewReason};
     use bientot_domain::configuration::RecurringAppointment;

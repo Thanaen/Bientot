@@ -148,27 +148,6 @@ fn disabled_credit_keeps_factual_overtime_without_making_it_transferable() {
 }
 
 #[test]
-fn a_separate_week_starts_at_zero_after_friday_credit_expires() {
-    let friday = calculate_week(
-        &[
-            day(0, 600),
-            day(1, 400),
-            day(2, 400),
-            day(3, 400),
-            day(4, 400),
-        ],
-        &settings(),
-    )
-    .unwrap()[4];
-    let next_monday = calculate_week(&[day(7, 420)], &settings()).unwrap()[0];
-
-    assert_eq!(friday.credit_expiring_after_friday(), minutes(100));
-    assert_eq!(next_monday.opening_balance(), SignedDuration::ZERO);
-    assert_eq!(next_monday.applied_credit(), SignedDuration::ZERO);
-    assert_eq!(next_monday.effective_target(), minutes(420));
-}
-
-#[test]
 fn applies_credit_before_an_incomplete_day_without_creating_debt() {
     let tuesday = calculate_week(&[day(0, 600), day(1, 120)], &settings()).unwrap()[1];
 

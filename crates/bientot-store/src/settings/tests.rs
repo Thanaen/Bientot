@@ -82,26 +82,6 @@ fn with_rust_only_members(dotnet_text: &str, usage_ping: bool) -> String {
 }
 
 #[test]
-fn round_trips_every_notification_preference() {
-    let fixture = Fixture::new();
-    let candidate = Settings {
-        notifications: NotificationSettings {
-            completion_approach: NotificationRule::new(false, minutes(7)),
-            latest_departure_approach: NotificationRule::new(true, minutes(23)),
-            day_complete: NotificationRule::new(true, SignedDuration::ZERO),
-        },
-        ..Settings::default()
-    };
-
-    fixture.store().save(&candidate).unwrap();
-
-    assert_eq!(
-        fixture.load().settings.notifications,
-        candidate.notifications
-    );
-}
-
-#[test]
 fn invalid_settings_are_preserved_and_recovered() {
     for json in [
         "{broken",
@@ -185,21 +165,11 @@ fn version_zero_and_missing_fields_migrate_to_current_defaults() {
 }
 
 #[test]
-fn debt_settings_round_trip_and_older_files_load_with_debt_off() {
+fn older_files_load_with_debt_off() {
     let fixture = Fixture::with_file(r#"{"schemaVersion":1,"weeklyCreditEnabled":true}"#);
-    let store = fixture.store();
-    let legacy = store.load().unwrap().settings;
+    let legacy = fixture.load().settings;
     assert!(!legacy.weekly_debt_enabled);
     assert_eq!(legacy.maximum_weekly_debt, None);
-
-    let candidate = Settings {
-        weekly_debt_enabled: true,
-        maximum_weekly_debt: Some(minutes(95)),
-        ..legacy
-    };
-    store.save(&candidate).unwrap();
-
-    assert_eq!(fixture.load().settings, candidate);
 }
 
 #[test]

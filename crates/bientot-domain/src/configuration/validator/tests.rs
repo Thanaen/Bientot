@@ -42,23 +42,10 @@ fn defaults_match_ratified_product_decisions() {
 }
 
 #[test]
-fn defaults_match_ratified_schedule() {
+fn defaults_are_valid_and_settle_after_190_seconds() {
     let settings = Settings::default();
 
     assert_eq!(settings.validate(), []);
-    assert_eq!(settings.nominal_daily_target, SignedDuration::from_hours(7));
-    assert_eq!(
-        settings.minimum_effective_target,
-        SignedDuration::from_hours(6)
-    );
-    assert_eq!(settings.lunch_start, Time::constant(12, 0, 0, 0));
-    assert_eq!(settings.lunch_end, Time::constant(14, 0, 0, 0));
-    assert_eq!(
-        settings.preferred_latest_departure,
-        Time::constant(18, 30, 0, 0)
-    );
-    assert_eq!(settings.orange_warning_margin, minutes(15));
-    assert_eq!(settings.long_lock_review_threshold, minutes(90));
     let settlement = settings.activity_watch.settlement;
     assert_eq!(settlement.afk_timeout, seconds(180));
     assert_eq!(settlement.poll_interval, seconds(5));

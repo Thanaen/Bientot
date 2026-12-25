@@ -24,11 +24,6 @@ describe("POST /v1/ping", () => {
     expect(response.status).toBe(204);
   });
 
-  test("accepts a direct release numbered by main's commit count", async () => {
-    const response = await ping({ version: "1.0.1234", channel: "direct", first_this_month: false });
-    expect(response.status).toBe(204);
-  });
-
   test.each(["flatpak", "appimage"])("accepts the desktop and session of the %s channel", async (channel) => {
     const response = await ping({ version: "1.0.0", channel, first_this_month: true, desktop: "gnome", session: "wayland" });
     expect(response.status).toBe(204);

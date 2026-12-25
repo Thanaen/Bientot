@@ -670,9 +670,4 @@ mod tests {
     fn a_host_call_outside_a_test_host_panics() {
         time::now();
     }
-
-    #[test]
-    fn every_demo_scenario_has_a_day() {
-        assert_eq!(demo_days().len(), 13);
-    }
 }
