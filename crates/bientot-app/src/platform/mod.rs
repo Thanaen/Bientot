@@ -119,6 +119,10 @@ pub use backend::system_zone_id;
 pub use backend::take_input_within;
 /// Waits up to a timeout for a process to exit; whether it did.
 pub use backend::wait_for_exit;
+/// A data folder chosen by `--data-dir` or for a demo, spelled without the links the system
+/// itself makes (macOS's `/tmp` and `/var`), so that the diagnostic export refuses only the links
+/// the user made.
+pub use backend::without_system_links;
 /// Whether the user asked the system for less motion: [`motion`] reads it.
 pub use backend::{Motion, motion};
 /// The updates of the build Velopack installed (`Setup.exe`'s, or the AppImage), and of the

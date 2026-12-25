@@ -116,7 +116,7 @@ fn fail(failure: StartupFailure, cx: &mut App) {
 
 fn run(launch: Launch, languages: LanguageSources, may_install: bool) -> Result<(), StartFailure> {
     let location = launch
-        .location(platform::local_app_data)
+        .location(platform::local_app_data, platform::without_system_links)
         .map_err(|error| StartFailure {
             error,
             directory: None,

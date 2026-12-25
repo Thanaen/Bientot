@@ -357,6 +357,11 @@ pub fn final_paths() -> &'static (dyn FinalPaths + Sync) {
     &WindowsFinalPaths
 }
 
+/// Windows makes no link of its own on the way to a folder chosen on its command line.
+pub fn without_system_links(path: &Path) -> PathBuf {
+    path.to_owned()
+}
+
 pub fn local_app_data() -> anyhow::Result<PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
