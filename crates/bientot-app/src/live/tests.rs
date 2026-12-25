@@ -85,6 +85,12 @@ impl Machine {
     }
 }
 
+/// The kind the log gives a failure on a folder that stands where a file should be: Windows
+/// refuses the access, the other systems say that it is a folder.
+fn folder_kind(folder: &Path) -> &'static str {
+    error_kind(std::fs::read(folder).unwrap_err().kind())
+}
+
 #[test]
 fn a_first_start_selects_the_built_in_source_without_saving_the_settings() {
     let machine = Machine::new();
@@ -526,35 +532,34 @@ fn a_settings_save_that_fails_is_logged_with_its_kind() {
         lunch_end: jiff::civil::Time::constant(10, 0, 0, 0),
         ..valid.clone()
     };
-    std::fs::create_dir(machine.directory().settings_file()).unwrap();
+    let file = machine.directory().settings_file();
+    std::fs::create_dir(&file).unwrap();
 
     assert!(host.save_settings(&invalid).is_err());
     assert!(host.save_settings(&valid).is_err());
 
-    assert_eq!(
-        machine.log(),
-        concat!(
-            r#"{"TimestampUtc":"2026-10-08T08:00:00+00:00","Level":"Error","Event":"settings.save_failed","Properties":{"kind":"invalid"}}"#,
-            "\n",
-            r#"{"TimestampUtc":"2026-10-08T08:00:00+00:00","Level":"Error","Event":"settings.save_failed","Properties":{"kind":"other"}}"#,
-            "\n",
-        )
-    );
+    let line = |kind: &str| {
+        format!(
+            r#"{{"TimestampUtc":"2026-10-08T08:00:00+00:00","Level":"Error","Event":"settings.save_failed","Properties":{{"kind":"{kind}"}}}}"#
+        ) + "\n"
+    };
+    assert_eq!(machine.log(), line("invalid") + &line(folder_kind(&file)));
 }
 
 #[test]
 fn an_app_state_that_cannot_be_read_at_start_is_logged_with_its_kind() {
     let machine = Machine::new();
-    std::fs::create_dir(machine.directory().app_state_file()).unwrap();
+    let file = machine.directory().app_state_file();
+    std::fs::create_dir(&file).unwrap();
 
     machine.start();
 
+    let kind = folder_kind(&file);
     assert_eq!(
         machine.log(),
-        concat!(
-            r#"{"TimestampUtc":"2026-10-08T08:00:00+00:00","Level":"Warning","Event":"app_state.read_failed","Properties":{"kind":"other"}}"#,
-            "\n",
-        )
+        format!(
+            r#"{{"TimestampUtc":"2026-10-08T08:00:00+00:00","Level":"Warning","Event":"app_state.read_failed","Properties":{{"kind":"{kind}"}}}}"#
+        ) + "\n"
     );
 }
 
