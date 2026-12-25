@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use bientot_core::diagnostics::{
     DiagnosticActivityWatchTimingSnapshot, DiagnosticArchitecture, DiagnosticAssessmentReason,
-    DiagnosticExport, DiagnosticExportError, DiagnosticExportResult,
+    DiagnosticEvent, DiagnosticExport, DiagnosticExportError, DiagnosticExportResult,
     DiagnosticForecastAvailability, DiagnosticIndicator, DiagnosticInitializationState,
     DiagnosticInstallKind, DiagnosticLogLevel, DiagnosticLogOptions,
     DiagnosticLoggingSettingsSnapshot, DiagnosticName, DiagnosticNotificationRuleSnapshot,
@@ -506,6 +506,7 @@ fn keeps_the_failures_of_this_app_without_their_properties() {
             "instance.listen_failed",
             Some(r#"{"kind":"other"}"#),
         ),
+        log_line(now() - minutes(1), "Warning", "unlisted.event", None),
     ];
     fs::write(
         strict_log_path(&logs, now() - minutes(4), 3),
@@ -523,6 +524,7 @@ fn keeps_the_failures_of_this_app_without_their_properties() {
             r#"{"timestampUtc":"2026-09-10T12:31:00+00:00","level":"Error","event":"flyout.open_failed"}"#,
             r#"{"timestampUtc":"2026-09-10T12:32:00+00:00","level":"Error","event":"settings.save_failed"}"#,
             r#"{"timestampUtc":"2026-09-10T12:33:00+00:00","level":"Warning","event":"lifecycle.watch_failed"}"#,
+            r#"{"timestampUtc":"2026-09-10T12:33:00+00:00","level":"Warning","event":"instance.listen_failed"}"#,
         ]
     );
     assert_eq!(value(&archive.text("manifest.json"), "unknownEvents"), "1");
@@ -591,6 +593,76 @@ fn reads_what_the_logger_writes() {
     assert_eq!(value(&manifest, "unknownEvents"), "1");
     assert_eq!(value(&manifest, "malformedRecords"), "0");
     assert_eq!(result.log_record_count, 4);
+}
+
+/// The app logs only `DiagnosticEvent`s, and the archive names each of them: none is counted as
+/// unknown.
+#[test]
+fn keeps_every_event_the_app_logs() {
+    struct MinuteAgo;
+    impl Clock for MinuteAgo {
+        fn now(&self) -> Timestamp {
+            now() - minutes(1)
+        }
+    }
+    let root = TempDir::new().unwrap();
+    let logs = fs::canonicalize(root.path()).unwrap().join("logs");
+    let mut logger = LocalDiagnosticLogger::new(&logs, DiagnosticLogOptions::default(), &MinuteAgo);
+    for event in DiagnosticEvent::ALL {
+        logger
+            .write(
+                DiagnosticLogLevel::Error,
+                event.name(),
+                &[
+                    ("exceptionType", "System.IO.IOException".into()),
+                    ("message", "SENTINEL-message".into()),
+                ],
+            )
+            .unwrap();
+    }
+
+    let destination = root.path().join("diagnostics.zip");
+    export(&destination, Some(&logs), &useful_snapshot()).unwrap();
+
+    let archive = Archive::open(&destination);
+    let lines = archive.log_lines();
+    let kept: Vec<_> = lines.iter().map(|line| value(line, "event")).collect();
+    let logged: Vec<_> = DiagnosticEvent::ALL
+        .iter()
+        .map(|event| format!("\"{}\"", event.name()))
+        .collect();
+    assert_eq!(kept, logged);
+    assert_eq!(value(&archive.text("manifest.json"), "unknownEvents"), "0");
+    // The events the app logs with the error's type, whose category the export keeps.
+    let categorized: Vec<_> = lines
+        .iter()
+        .filter(|line| line.contains(r#""failureCategory":"Io""#))
+        .map(|line| value(line, "event"))
+        .collect();
+    assert_eq!(
+        categorized,
+        [
+            "notification.failed",
+            "notification.smoke_failed",
+            "notification.registration_failed",
+            "tracking_refresh.failed",
+            "tray_command.failed",
+            "window_command.failed",
+            "periodic_refresh.failed",
+            "update_check.failed",
+            "update_check.unavailable",
+            "activity_sampling.failed",
+            "adjustment.failed",
+            "app_state.save_failed",
+            "automatic_count.failed",
+            "history_command.failed",
+            "shutdown_refresh.failed",
+            "data_migration.failed",
+            "usage_ping.failed",
+        ]
+        .map(|name| format!("\"{name}\""))
+    );
+    assert!(!archive.text("logs.jsonl").contains("SENTINEL"));
 }
 
 #[test]

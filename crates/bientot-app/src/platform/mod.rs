@@ -18,7 +18,7 @@ mod backend;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use bientot_core::diagnostics::{DiagnosticLogLevel, DiagnosticValue};
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel, DiagnosticValue};
 use bientot_domain::sources::LastInputReading;
 use bientot_platform::activity::LastInputProbe;
 use bientot_platform::launcher::LauncherPort;
@@ -172,7 +172,7 @@ pub type BackendNotes = mpsc::UnboundedReceiver<BackendNote>;
 #[derive(Clone, Debug, PartialEq)]
 pub struct BackendNote {
     pub level: DiagnosticLogLevel,
-    pub event: &'static str,
+    pub event: DiagnosticEvent,
     pub properties: Vec<(&'static str, DiagnosticValue<'static>)>,
     /// The idle backend in use from this line on, which the export names in `Backends::idle`.
     pub idle: Option<&'static str>,

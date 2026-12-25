@@ -735,7 +735,13 @@ fn the_diagnostic_export_of_a_live_day_holds_its_snapshot_and_its_log() {
     let root = folder.path().canonicalize().unwrap();
     let clock = clock();
     let mut today = start(&root, clock);
-    today.with_live(|host| host.log(DiagnosticLogLevel::Information, "startup.tray_ready", &[]));
+    today.with_live(|host| {
+        host.log(
+            DiagnosticLogLevel::Information,
+            DiagnosticEvent::StartupTrayReady,
+            &[],
+        )
+    });
     let version = DiagnosticNumericVersion {
         major: 0,
         minor: 1,

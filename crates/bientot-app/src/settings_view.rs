@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use bientot_core::diagnostics::DiagnosticLogLevel;
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
 use bientot_core::settings::{EditGroup, Pending, SettingsPort};
 use bientot_domain::configuration::{AppointmentProposal, RecurringAppointment, Settings};
 use bientot_domain::usage_ping::{Build, Channel, Desktop, LinuxDesktop, Session};
@@ -157,7 +157,12 @@ pub fn open(cx: &mut App) {
             crate::shell::app_shown();
             cx.default_global::<SettingsWindow>().0 = Some(window);
         }
-        Err(_) => host::log(DiagnosticLogLevel::Error, "settings.open_failed", &[], cx),
+        Err(_) => host::log(
+            DiagnosticLogLevel::Error,
+            DiagnosticEvent::SettingsOpenFailed,
+            &[],
+            cx,
+        ),
     }
 }
 

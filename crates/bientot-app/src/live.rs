@@ -11,7 +11,8 @@ use anyhow::Context as _;
 use bientot_core::accounting::WorkdayAccounting;
 use bientot_core::corrections::ManualAdjustmentCommands;
 use bientot_core::diagnostics::{
-    DiagnosticLogLevel, DiagnosticLogOptions, DiagnosticValue, LocalDiagnosticLogger,
+    DiagnosticEvent, DiagnosticLogLevel, DiagnosticLogOptions, DiagnosticValue,
+    LocalDiagnosticLogger,
 };
 use bientot_core::notifications::{NotificationCoordinator, NotificationSink};
 use bientot_core::refresh::RefreshCoordinator;
@@ -279,7 +280,7 @@ struct Hooks<'h, 'a> {
 impl LifecycleHooks for Hooks<'_, '_> {
     fn power_changing(&mut self, state: PowerState) {
         if let Err(error) = self.built_in.observe_power(state, self.settings) {
-            log_failure(self.logger, "activity_sampling.failed", &error);
+            log_failure(self.logger, DiagnosticEvent::ActivitySamplingFailed, &error);
         }
     }
 
@@ -372,7 +373,7 @@ impl<'a> LiveHost<'a> {
             }
             Err(error) => self.log(
                 DiagnosticLogLevel::Warning,
-                "app_state.read_failed",
+                DiagnosticEvent::AppStateReadFailed,
                 &[("kind", error_kind(error.kind()).into())],
             ),
         }
@@ -385,7 +386,11 @@ impl<'a> LiveHost<'a> {
             .app_state
             .update(|state| state.closed_callouts = closed)
         {
-            log_failure(&mut self.logger, "app_state.save_failed", &error);
+            log_failure(
+                &mut self.logger,
+                DiagnosticEvent::AppStateSaveFailed,
+                &error,
+            );
         }
     }
 
@@ -474,7 +479,7 @@ impl<'a> LiveHost<'a> {
             };
             self.log(
                 DiagnosticLogLevel::Error,
-                "settings.save_failed",
+                DiagnosticEvent::SettingsSaveFailed,
                 &[("kind", kind.into())],
             );
         }
@@ -496,14 +501,14 @@ impl<'a> LiveHost<'a> {
     pub fn log(
         &mut self,
         level: DiagnosticLogLevel,
-        event: &str,
+        event: DiagnosticEvent,
         properties: &[(&str, DiagnosticValue)],
     ) {
-        let _ = self.logger.write(level, event, properties);
+        let _ = self.logger.write(level, event.name(), properties);
     }
 
     /// Logs `event` with the error's type and message, as `FailureProperties` does.
-    pub fn log_failure<E: Display>(&mut self, event: &str, error: &E) {
+    pub fn log_failure<E: Display>(&mut self, event: DiagnosticEvent, error: &E) {
         log_failure(&mut self.logger, event, error);
     }
 
@@ -549,7 +554,7 @@ impl<'a> LiveHost<'a> {
             };
             self.log(
                 DiagnosticLogLevel::Warning,
-                "power_history.recovery_unavailable",
+                DiagnosticEvent::PowerHistoryRecoveryUnavailable,
                 &[
                     ("status", status.into()),
                     ("reason", reason.as_str().into()),
@@ -572,7 +577,11 @@ impl<'a> LiveHost<'a> {
         });
         match saved {
             Ok(()) => self.unseen_sleep = noted,
-            Err(error) => log_failure(&mut self.logger, "app_state.save_failed", &error),
+            Err(error) => log_failure(
+                &mut self.logger,
+                DiagnosticEvent::AppStateSaveFailed,
+                &error,
+            ),
         }
     }
 
@@ -597,7 +606,7 @@ impl<'a> LiveHost<'a> {
         if let Some(reason) = history.reason(names) {
             self.log(
                 DiagnosticLogLevel::Warning,
-                "session_history.recovery_unavailable",
+                DiagnosticEvent::SessionHistoryRecoveryUnavailable,
                 &[("reason", reason.as_str().into())],
             );
         }
@@ -631,7 +640,7 @@ impl<'a> LiveHost<'a> {
         if !prepared {
             self.log(
                 DiagnosticLogLevel::Warning,
-                "lifecycle.current_probe_unavailable",
+                DiagnosticEvent::LifecycleCurrentProbeUnavailable,
                 &[],
             );
         }
@@ -662,7 +671,11 @@ impl<'a> LiveHost<'a> {
                 .record(transition, &mut hooks);
         let refresh = hooks.refresh;
         if recorded.is_err() {
-            self.log(DiagnosticLogLevel::Error, "lifecycle.record_failed", &[]);
+            self.log(
+                DiagnosticLogLevel::Error,
+                DiagnosticEvent::LifecycleRecordFailed,
+                &[],
+            );
         }
         refresh
     }
@@ -670,7 +683,11 @@ impl<'a> LiveHost<'a> {
     /// The tick of the built-in source, every `IdleStateTracker::DEFAULT_POLL_INTERVAL`.
     pub fn poll(&mut self) {
         if let Err(error) = self.built_in.poll(&self.settings) {
-            log_failure(&mut self.logger, "activity_sampling.failed", &error);
+            log_failure(
+                &mut self.logger,
+                DiagnosticEvent::ActivitySamplingFailed,
+                &error,
+            );
         }
     }
 
@@ -678,10 +695,18 @@ impl<'a> LiveHost<'a> {
     /// if the last refresh only kept it in memory.
     pub fn shut_down(&mut self) {
         if let Err(error) = self.built_in.end_observation() {
-            log_failure(&mut self.logger, "activity_sampling.failed", &error);
+            log_failure(
+                &mut self.logger,
+                DiagnosticEvent::ActivitySamplingFailed,
+                &error,
+            );
         }
         if self.running_day.unstored().is_some() {
-            self.recalculate_once("shutdown_refresh.failed", false, Checkpoint::Off);
+            self.recalculate_once(
+                DiagnosticEvent::ShutdownRefreshFailed,
+                false,
+                Checkpoint::Off,
+            );
         }
     }
 
@@ -689,7 +714,7 @@ impl<'a> LiveHost<'a> {
     /// the week and publishes today. A failure keeps the last publication, and the flyout tells
     /// it until a refresh succeeds.
     pub fn refresh(&mut self) {
-        self.refresh_as("periodic_refresh.failed");
+        self.refresh_as(DiagnosticEvent::PeriodicRefreshFailed);
     }
 
     /// Reads the tracking state in effect now, resetting a finished day the clock has outlived.
@@ -703,7 +728,7 @@ impl<'a> LiveHost<'a> {
     /// A tracking state that cannot be read keeps the last publication and shows a failed
     /// refresh. True when what the day shows changed, as `Snapshot` lists it.
     pub fn catch_up(&mut self) -> bool {
-        const FAILURE_EVENT: &str = "tracking_refresh.failed";
+        const FAILURE_EVENT: DiagnosticEvent = DiagnosticEvent::TrackingRefreshFailed;
         let before = self.snapshot();
         if !self.reconcile(FAILURE_EVENT) {
             self.refresh_failed = true;
@@ -732,14 +757,14 @@ impl<'a> LiveHost<'a> {
         }
     }
 
-    fn refresh_as(&mut self, failure_event: &str) {
+    fn refresh_as(&mut self, failure_event: DiagnosticEvent) {
         let reconciled = self.reconcile(failure_event);
         self.recalculate(failure_event, !reconciled);
     }
 
     /// Stores the tracking state in effect now, resetting a finished day the clock has outlived.
     /// False when it could not be read.
-    fn reconcile(&mut self, failure_event: &str) -> bool {
+    fn reconcile(&mut self, failure_event: DiagnosticEvent) -> bool {
         match self.with_tracking(|tracking| tracking.reconcile_current_state()) {
             Ok(state) => {
                 self.tracking = state;
@@ -754,7 +779,7 @@ impl<'a> LiveHost<'a> {
 
     /// Recalculates the week and publishes today, then again once the absences of automatic
     /// appointments are counted. `failed` carries a failure of the step before.
-    fn recalculate(&mut self, failure_event: &str, failed: bool) {
+    fn recalculate(&mut self, failure_event: DiagnosticEvent, failed: bool) {
         self.recalculate_once(failure_event, failed, Checkpoint::On);
         if !self.refresh_failed && self.count_automatically() {
             self.recalculate_once(failure_event, false, Checkpoint::On);
@@ -778,7 +803,11 @@ impl<'a> LiveHost<'a> {
                         &recorded,
                     ),
                     Err(error) => {
-                        log_failure(&mut self.logger, "automatic_count.failed", &error);
+                        log_failure(
+                            &mut self.logger,
+                            DiagnosticEvent::AutomaticCountFailed,
+                            &error,
+                        );
                         Vec::new()
                     }
                 }
@@ -816,7 +845,11 @@ impl<'a> LiveHost<'a> {
         let revisions = match DailySummaryRepository::new(self.connection).read_latest_week(today) {
             Ok(revisions) => revisions,
             Err(error) => {
-                log_failure(&mut self.logger, "automatic_count.failed", &error);
+                log_failure(
+                    &mut self.logger,
+                    DiagnosticEvent::AutomaticCountFailed,
+                    &error,
+                );
                 return Vec::new();
             }
         };
@@ -864,13 +897,22 @@ impl<'a> LiveHost<'a> {
             }
         }
         for error in failures {
-            log_failure(&mut self.logger, "automatic_count.failed", &error);
+            log_failure(
+                &mut self.logger,
+                DiagnosticEvent::AutomaticCountFailed,
+                &error,
+            );
         }
         self.scanned_days = scanned;
         counts
     }
 
-    fn recalculate_once(&mut self, failure_event: &str, mut failed: bool, checkpoint: Checkpoint) {
+    fn recalculate_once(
+        &mut self,
+        failure_event: DiagnosticEvent,
+        mut failed: bool,
+        checkpoint: Checkpoint,
+    ) {
         self.recalculated_on = Some(self.today());
         let settings = self.settings.clone();
         let read_settings = move || settings.clone();
@@ -928,7 +970,11 @@ impl<'a> LiveHost<'a> {
             (&mut self.notifications, self.coordinator.current())
             && let Err(error) = notifications.observe(publication)
         {
-            log_failure(&mut self.logger, "notification.failed", &error);
+            log_failure(
+                &mut self.logger,
+                DiagnosticEvent::NotificationFailed,
+                &error,
+            );
         }
     }
 
@@ -947,7 +993,11 @@ impl<'a> LiveHost<'a> {
     /// Windows refused to register WorkTime's toasts, as `error` says: logs it, and the first
     /// flyout tells it.
     pub fn notifications_refused<E: Display>(&mut self, error: &E) {
-        log_failure(&mut self.logger, "notification.registration_failed", error);
+        log_failure(
+            &mut self.logger,
+            DiagnosticEvent::NotificationRegistrationFailed,
+            error,
+        );
         self.announcements.push(Announcement::NotificationsRefused);
     }
 
@@ -1043,7 +1093,13 @@ impl<'a> LiveHost<'a> {
             ledger::active_adjustment(workday, id, self.connection, accounting)
         });
         result.map_err(|refusal| {
-            refusal.logged(|error| log_failure(&mut self.logger, "history_command.failed", error))
+            refusal.logged(|error| {
+                log_failure(
+                    &mut self.logger,
+                    DiagnosticEvent::HistoryCommandFailed,
+                    error,
+                )
+            })
         })
     }
 
@@ -1054,9 +1110,9 @@ impl<'a> LiveHost<'a> {
     /// Resolves a long lock from the tray menu, then refreshes.
     pub fn resolve_review(&mut self, command: &ReviewCommand) {
         if let Err(error) = self.try_resolve_review(command) {
-            log_failure(&mut self.logger, "tray_command.failed", &error);
+            log_failure(&mut self.logger, DiagnosticEvent::TrayCommandFailed, &error);
         }
-        self.refresh_as("tracking_refresh.failed");
+        self.refresh_as(DiagnosticEvent::TrackingRefreshFailed);
     }
 
     /// `DailySummaryTrayCommandBuilder`: the review must still be one of the published day.
@@ -1144,7 +1200,13 @@ impl<'a> LiveHost<'a> {
             ledger::run(command, self.connection, accounting, self.clock)
         });
         result.map_err(|refusal| {
-            refusal.logged(|error| log_failure(&mut self.logger, "history_command.failed", error))
+            refusal.logged(|error| {
+                log_failure(
+                    &mut self.logger,
+                    DiagnosticEvent::HistoryCommandFailed,
+                    error,
+                )
+            })
         })
     }
 
@@ -1159,7 +1221,9 @@ impl<'a> LiveHost<'a> {
         let result = self
             .with_accounting(|accounting| ledger::save(adjustment, self.connection, accounting));
         result.map_err(|refusal| {
-            refusal.logged(|error| log_failure(&mut self.logger, "adjustment.failed", error))
+            refusal.logged(|error| {
+                log_failure(&mut self.logger, DiagnosticEvent::AdjustmentFailed, error)
+            })
         })
     }
 
@@ -1196,9 +1260,9 @@ impl<'a> LiveHost<'a> {
             TrackingCommand::Finish => tracking.finish(key),
         });
         if let Err(error) = recorded {
-            log_failure(&mut self.logger, "tray_command.failed", &error);
+            log_failure(&mut self.logger, DiagnosticEvent::TrayCommandFailed, &error);
         }
-        self.refresh_as("tracking_refresh.failed");
+        self.refresh_as(DiagnosticEvent::TrackingRefreshFailed);
     }
 
     /// The last publication in `language`; a day without a summary until a refresh succeeded.
@@ -1308,7 +1372,7 @@ impl<'a> LiveHost<'a> {
         if let Some(undo) = undo {
             let _ = self.save_adjustment(&undo);
         }
-        self.refresh_as("tracking_refresh.failed");
+        self.refresh_as(DiagnosticEvent::TrackingRefreshFailed);
     }
 
     /// The cross of the callout of an absence counted automatically.
@@ -1332,7 +1396,11 @@ impl<'a> LiveHost<'a> {
             .app_state
             .update(|state| state.window_mode_notice_dismissed = true)
         {
-            log_failure(&mut self.logger, "app_state.save_failed", &error);
+            log_failure(
+                &mut self.logger,
+                DiagnosticEvent::AppStateSaveFailed,
+                &error,
+            );
         }
     }
 
@@ -1346,11 +1414,11 @@ impl<'a> LiveHost<'a> {
 
 /// `FailureProperties` of `App.xaml.cs`: the error's type and its message, which the log
 /// redacts.
-fn log_failure<E: Display>(logger: &mut LocalDiagnosticLogger, event: &str, error: &E) {
+fn log_failure<E: Display>(logger: &mut LocalDiagnosticLogger, event: DiagnosticEvent, error: &E) {
     let message = error.to_string();
     let _ = logger.write(
         DiagnosticLogLevel::Error,
-        event,
+        event.name(),
         &[
             ("exceptionType", std::any::type_name::<E>().into()),
             ("message", message.as_str().into()),

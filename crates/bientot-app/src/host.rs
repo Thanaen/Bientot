@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use bientot_core::diagnostics::{
-    DiagnosticInitializationState, DiagnosticLogLevel, DiagnosticRuntimeSnapshot,
+    DiagnosticEvent, DiagnosticInitializationState, DiagnosticLogLevel, DiagnosticRuntimeSnapshot,
     DiagnosticSnapshot, DiagnosticValue, create_snapshot,
 };
 use bientot_domain::accounting::{AdjustmentId, TrackingState};
@@ -343,7 +343,11 @@ impl Today {
         if week.is_err()
             && let Some(host) = self.live()
         {
-            host.log(DiagnosticLogLevel::Error, "week.read_failed", &[]);
+            host.log(
+                DiagnosticLogLevel::Error,
+                DiagnosticEvent::WeekReadFailed,
+                &[],
+            );
         }
         week.ok()
     }
@@ -781,8 +785,12 @@ pub fn install_tray(
     cx: &mut App,
 ) {
     if let Some(backend) = backend {
-        log_tray("tray.backend", ("name", backend), cx);
-        log_tray("tray.host", ("state", host_name(tray.host())), cx);
+        log_tray(DiagnosticEvent::TrayBackend, ("name", backend), cx);
+        log_tray(
+            DiagnosticEvent::TrayHost,
+            ("state", host_name(tray.host())),
+            cx,
+        );
     }
     let menu = cx.global::<Today>().menu();
     cx.set_global(ShownTray::new(tray, menu));
@@ -797,7 +805,7 @@ pub fn install_tray(
                     }
                 }
                 TrayEvent::HostChanged(host) => {
-                    log_tray("tray.host", ("state", host_name(host)), cx);
+                    log_tray(DiagnosticEvent::TrayHost, ("state", host_name(host)), cx);
                     shell::tray_changed(host, cx);
                 }
             });
@@ -837,7 +845,7 @@ fn host_name(host: TrayHost) -> &'static str {
 }
 
 /// Logs `event` with its one property, in the user's own day: a demo has no log.
-fn log_tray(event: &str, (name, value): (&str, &'static str), cx: &mut App) {
+fn log_tray(event: DiagnosticEvent, (name, value): (&str, &'static str), cx: &mut App) {
     log(
         DiagnosticLogLevel::Information,
         event,
@@ -850,7 +858,7 @@ fn log_tray(event: &str, (name, value): (&str, &'static str), cx: &mut App) {
 /// onboarding and a start that failed have none.
 pub fn log(
     level: DiagnosticLogLevel,
-    event: &str,
+    event: DiagnosticEvent,
     properties: &[(&str, DiagnosticValue)],
     cx: &mut App,
 ) {
@@ -869,7 +877,12 @@ fn show_tray(cx: &mut App) {
     let today = cx.global::<Today>();
     let (day, menu) = (today.view().clone(), today.menu());
     if cx.global_mut::<ShownTray>().show(&day, menu).is_err() {
-        log(DiagnosticLogLevel::Warning, "tray.update_failed", &[], cx);
+        log(
+            DiagnosticLogLevel::Warning,
+            DiagnosticEvent::TrayUpdateFailed,
+            &[],
+            cx,
+        );
     }
 }
 

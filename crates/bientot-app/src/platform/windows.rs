@@ -16,7 +16,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use bientot_core::diagnostics::{DiagnosticLogLevel, FinalPaths};
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel, FinalPaths};
 use bientot_domain::accounting::SESSION_HISTORY_SOURCE_ID;
 use bientot_domain::time::SystemClock;
 use bientot_platform::lifecycle::{
@@ -137,7 +137,7 @@ impl LifecycleSource for SessionWindow {
         .inspect_err(|error| {
             let note = BackendNote {
                 level: DiagnosticLogLevel::Warning,
-                event: "lifecycle.watch_failed",
+                event: DiagnosticEvent::LifecycleWatchFailed,
                 properties: vec![("kind", error_kind(error.kind()).into())],
                 idle: None,
                 lifecycle: None,

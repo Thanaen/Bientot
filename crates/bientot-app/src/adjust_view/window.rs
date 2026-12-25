@@ -1,7 +1,7 @@
 //! The one « Corriger le temps… » window: when a request opens it, shows it or leaves it, and
 //! which view shows the correction it saved.
 
-use bientot_core::diagnostics::DiagnosticLogLevel;
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
 use bientot_domain::accounting::AdjustmentId;
 use bientot_domain::time::LocalWorkday;
 use gpui::{
@@ -94,7 +94,12 @@ pub fn open(
             OpenOutcome::Fresh
         }
         Err(_) => {
-            host::log(DiagnosticLogLevel::Error, "adjustment.open_failed", &[], cx);
+            host::log(
+                DiagnosticLogLevel::Error,
+                DiagnosticEvent::AdjustmentOpenFailed,
+                &[],
+                cx,
+            );
             OpenOutcome::Refused
         }
     }

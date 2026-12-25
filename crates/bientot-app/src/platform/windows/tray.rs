@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::num::NonZeroIsize;
 use std::sync::Arc;
 
-use bientot_core::diagnostics::DiagnosticLogLevel;
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
 use bientot_platform::placement::{Corner, Desktop, FlyoutPlacement, Frame, Rect, WorkArea};
 use bientot_platform::tray::{
     MenuEntry, ScreenPoint, Tray, TrayEvent, TrayHost, TrayState, item_id,
@@ -99,7 +99,7 @@ impl NotificationArea {
         (tray, received)
     }
 
-    fn note(&self, level: DiagnosticLogLevel, event: &'static str) {
+    fn note(&self, level: DiagnosticLogLevel, event: DiagnosticEvent) {
         let note = BackendNote {
             level,
             event,
@@ -139,13 +139,16 @@ impl<C> Tray<C> for NotificationArea {
             Shown::Pending => match Visible::show(&state) {
                 Ok(visible) => *shown = Shown::Visible(visible),
                 Err(_) => {
-                    self.note(DiagnosticLogLevel::Error, "tray.create_failed");
+                    self.note(DiagnosticLogLevel::Error, DiagnosticEvent::TrayCreateFailed);
                     *shown = Shown::Failed;
                 }
             },
             Shown::Visible(visible) => {
                 if visible.update(&state).is_err() {
-                    self.note(DiagnosticLogLevel::Warning, "tray.update_failed");
+                    self.note(
+                        DiagnosticLogLevel::Warning,
+                        DiagnosticEvent::TrayUpdateFailed,
+                    );
                 }
             }
             Shown::Failed => {}

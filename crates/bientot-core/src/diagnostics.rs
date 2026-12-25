@@ -11,11 +11,13 @@
 //! export writes is a number, a boolean or such a name, so the JSON is written by hand in the
 //! property order and spelling of the .NET serializer.
 
+mod event;
 mod export;
 mod json;
 mod logger;
 mod zip;
 
+pub use event::DiagnosticEvent;
 pub use export::{
     DiagnosticExport, DiagnosticExportError, DiagnosticExportResult, FinalPaths, NoFinalPathCheck,
 };

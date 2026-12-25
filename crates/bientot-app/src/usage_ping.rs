@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use bientot_core::diagnostics::{DiagnosticLogLevel, DiagnosticValue};
+use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel, DiagnosticValue};
 use bientot_core::usage_ping::UsagePingOutcome;
 use gpui::App;
 use jiff::civil::Date;
@@ -50,7 +50,7 @@ pub fn log(host: &mut LiveHost, outcome: UsagePingOutcome) {
         UsagePingOutcome::Skipped => return,
         UsagePingOutcome::Sent => (DiagnosticLogLevel::Information, SENT, Some(204)),
         UsagePingOutcome::SentUnsaved(error) => {
-            host.log_failure("app_state.save_failed", &error);
+            host.log_failure(DiagnosticEvent::AppStateSaveFailed, &error);
             (DiagnosticLogLevel::Information, SENT, Some(204))
         }
         // The signal itself is wrong: the sender sends nothing more until the next launch.
@@ -61,8 +61,8 @@ pub fn log(host: &mut LiveHost, outcome: UsagePingOutcome) {
     host.log(level, event, &[("status", status)]);
 }
 
-const SENT: &str = "usage_ping.sent";
-const FAILED: &str = "usage_ping.failed";
+const SENT: DiagnosticEvent = DiagnosticEvent::UsagePingSent;
+const FAILED: DiagnosticEvent = DiagnosticEvent::UsagePingFailed;
 
 /// Sends the signal from the user's data at startup, then whenever [`Schedule`] says, one send
 /// at a time on a background thread. Reads the `usage_ping` setting at each attempt, so that
@@ -82,6 +82,7 @@ mod sending {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
+    use bientot_core::diagnostics::DiagnosticEvent;
     use bientot_core::usage_ping::UsagePingSender;
     use gpui::App;
 
@@ -103,7 +104,7 @@ mod sending {
         ) {
             Ok(sender) => Arc::new(sender),
             Err(error) => {
-                host.log_failure("usage_ping.failed", &error);
+                host.log_failure(DiagnosticEvent::UsagePingFailed, &error);
                 return;
             }
         };
