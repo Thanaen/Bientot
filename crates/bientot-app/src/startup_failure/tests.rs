@@ -184,9 +184,10 @@ fn the_export_saves_the_earlier_log_without_a_started_day() {
 #[test]
 fn an_unreadable_data_folder_still_exports_the_failure() {
     let folder = tempfile::tempdir().unwrap();
-    // A file where the data folder should be.
+    // A folder where the settings should be, and a file where the folder of the logs should be.
     let data = folder.path().join("data");
-    std::fs::write(&data, "").unwrap();
+    std::fs::create_dir_all(data.join("settings.json")).unwrap();
+    std::fs::write(data.join("logs"), "").unwrap();
     let error = anyhow::anyhow!("cannot read the settings");
     let failure = StartupFailure::new(
         &error,
