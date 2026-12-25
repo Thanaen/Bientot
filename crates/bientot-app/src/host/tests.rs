@@ -817,7 +817,7 @@ fn unavailable_notifications_are_told_in_the_first_flyout_only() {
     let settings_file = DataDirectory::from(folder.path().to_owned()).settings_file();
     std::fs::write(&settings_file, "[]").unwrap();
     let mut host = live_host(folder.path(), clock());
-    host.notifications_refused(&"the sender is not registered");
+    host.notifications_refused(&std::io::Error::other("the sender is not registered"));
     let mut today = open(host);
 
     assert_eq!(

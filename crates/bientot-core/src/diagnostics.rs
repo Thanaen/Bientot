@@ -13,6 +13,7 @@
 
 mod event;
 mod export;
+mod failure;
 mod json;
 mod logger;
 mod zip;
@@ -21,6 +22,7 @@ pub use event::DiagnosticEvent;
 pub use export::{
     DiagnosticExport, DiagnosticExportError, DiagnosticExportResult, FinalPaths, NoFinalPathCheck,
 };
+pub use failure::FailureCategory;
 pub use logger::{
     DiagnosticLogError, DiagnosticLogLevel, DiagnosticLogOptions, DiagnosticValue,
     LocalDiagnosticLogger,

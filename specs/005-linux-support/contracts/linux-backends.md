@@ -75,8 +75,8 @@ are the mapping (any OS, tested), `StatusNotifier` the `Tray` (Linux).
 - Diagnostic log: `tray.backend` (`name`: `status-notifier` or `none`)
   and `tray.host` (`state`: `present` or `absent`) at start, then
   `tray.host` at each `HostChanged`. The export's projection of the log
-  keeps only its fixed list of events, which has neither; the export names
-  the tray's backend in `system.backends` instead (T121).
+  keeps both events by name only, without their `name` or `state`; the
+  export names the tray's backend in `system.backends` instead (T121).
 - In Flatpak: `disable_dbus_name(true)` (A-6).
 
 ## Flyout placement
@@ -377,8 +377,8 @@ diagnostic log gets the warning `lifecycle.watch_failed` (`kind`:
   `instance.listen_failed` (no socket) and `instance.accept_failed` (no
   later launch received from then on). The folder is claimed before the
   platform is built, so `PrimaryInstance` keeps what went wrong until it
-  listens. The export's projection of the log keeps only its fixed list of
-  events, which has none of them.
+  listens. The export's projection of the log keeps each of them by name
+  only.
 - Dropping the listener wakes its thread with a connection of its own,
   joins it, removes the socket, then releases the lock.
 - A restart for an import waits for the old process

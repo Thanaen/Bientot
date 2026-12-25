@@ -4,14 +4,13 @@
 //! the thread that owns the ledger connection; the Windows notifications reach it as calls.
 
 use std::collections::{HashMap, HashSet};
-use std::fmt::Display;
 use std::path::Path;
 
 use anyhow::Context as _;
 use bientot_core::accounting::WorkdayAccounting;
 use bientot_core::corrections::ManualAdjustmentCommands;
 use bientot_core::diagnostics::{
-    DiagnosticEvent, DiagnosticLogLevel, DiagnosticLogOptions, DiagnosticValue,
+    DiagnosticEvent, DiagnosticLogLevel, DiagnosticLogOptions, DiagnosticValue, FailureCategory,
     LocalDiagnosticLogger,
 };
 use bientot_core::notifications::{NotificationCoordinator, NotificationSink};
@@ -508,8 +507,8 @@ impl<'a> LiveHost<'a> {
     }
 
     /// Logs `event` with the error's type and message, as `FailureProperties` does.
-    pub fn log_failure<E: Display>(&mut self, event: DiagnosticEvent, error: &E) {
-        log_failure(&mut self.logger, event, error);
+    pub fn log_failure(&mut self, event: DiagnosticEvent, failure: impl Into<Failure>) {
+        log_failure(&mut self.logger, event, failure);
     }
 
     /// The host refreshes after every command itself, so the control asks for nothing.
@@ -900,7 +899,7 @@ impl<'a> LiveHost<'a> {
             log_failure(
                 &mut self.logger,
                 DiagnosticEvent::AutomaticCountFailed,
-                &error,
+                Failure::of_anyhow(&error),
             );
         }
         self.scanned_days = scanned;
@@ -992,7 +991,7 @@ impl<'a> LiveHost<'a> {
 
     /// Windows refused to register WorkTime's toasts, as `error` says: logs it, and the first
     /// flyout tells it.
-    pub fn notifications_refused<E: Display>(&mut self, error: &E) {
+    pub fn notifications_refused<E: std::error::Error + 'static>(&mut self, error: &E) {
         log_failure(
             &mut self.logger,
             DiagnosticEvent::NotificationRegistrationFailed,
@@ -1412,16 +1411,56 @@ impl<'a> LiveHost<'a> {
     }
 }
 
-/// `FailureProperties` of `App.xaml.cs`: the error's type and its message, which the log
-/// redacts.
-fn log_failure<E: Display>(logger: &mut LocalDiagnosticLogger, event: DiagnosticEvent, error: &E) {
-    let message = error.to_string();
+/// What the log keeps of an error: its type, its message, which the log redacts, and its
+/// category, which the diagnostic export keeps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    type_name: &'static str,
+    message: String,
+    category: FailureCategory,
+}
+
+impl Failure {
+    /// An error `anyhow` carries, named as `anyhow::Error`, with the category of its chain.
+    pub fn of_anyhow(error: &anyhow::Error) -> Self {
+        Self {
+            type_name: std::any::type_name::<anyhow::Error>(),
+            message: error.to_string(),
+            category: FailureCategory::of(error.as_ref()),
+        }
+    }
+}
+
+impl<E: std::error::Error + 'static> From<&E> for Failure {
+    fn from(error: &E) -> Self {
+        Self {
+            type_name: std::any::type_name::<E>(),
+            message: error.to_string(),
+            category: FailureCategory::of(error),
+        }
+    }
+}
+
+impl From<&Failure> for Failure {
+    fn from(failure: &Failure) -> Self {
+        failure.clone()
+    }
+}
+
+/// `FailureProperties` of `App.xaml.cs`, the error's type and its message, with its category.
+fn log_failure(
+    logger: &mut LocalDiagnosticLogger,
+    event: DiagnosticEvent,
+    failure: impl Into<Failure>,
+) {
+    let failure = failure.into();
     let _ = logger.write(
         DiagnosticLogLevel::Error,
         event.name(),
         &[
-            ("exceptionType", std::any::type_name::<E>().into()),
-            ("message", message.as_str().into()),
+            ("exceptionType", failure.type_name.into()),
+            ("message", failure.message.as_str().into()),
+            ("failureCategory", failure.category.name().into()),
         ],
     );
 }

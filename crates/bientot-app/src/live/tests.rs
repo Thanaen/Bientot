@@ -815,12 +815,19 @@ fn a_refused_registration_reserves_no_reminder_in_the_ledger() {
 
     let refused = Machine::new();
     let mut host = start_after_a_night_asleep(&refused);
-    host.notifications_refused(&"org.freedesktop.Notifications: refused");
+    host.notifications_refused(&std::io::Error::other(
+        "org.freedesktop.Notifications: refused",
+    ));
     work_until_the_completion_reminder_is_shown(&refused, &mut host);
 
     assert_eq!(reserved_reminders(&refused), 0);
     assert!(
         refused.log().contains("notification.registration_failed"),
+        "{}",
+        refused.log()
+    );
+    assert!(
+        refused.log().contains(r#""failureCategory":"Io""#),
         "{}",
         refused.log()
     );

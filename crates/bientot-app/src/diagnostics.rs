@@ -3,7 +3,6 @@
 //! of the snapshot and of the local log is written off the main thread, then the window that
 //! asked says whether it was saved.
 
-use std::fmt::Display;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -20,6 +19,7 @@ use gpui::{App, AsyncApp, Global};
 use jiff::Timestamp;
 
 use crate::host::Today;
+use crate::live::Failure;
 use crate::platform::{self, Backends, lock_reporting_name};
 use crate::shell;
 use crate::strings::{Key, Language};
@@ -150,7 +150,7 @@ pub fn export_with(
                     save(destination, contents, cx).await
                 }
                 Ok(None) => Outcome::Cancelled,
-                Err(error) => failed(&error, cx),
+                Err(error) => failed(Failure::of_anyhow(&error), cx),
             };
         cx.update(|cx| {
             cx.global_mut::<Exporting>().0 = false;
@@ -174,7 +174,7 @@ async fn save(destination: PathBuf, contents: Contents, cx: &mut AsyncApp) -> Ou
 
 /// Logs the failure as `window_command.failed`, the event .NET logs it as. A demo, or a start
 /// that failed, has no log.
-fn failed(error: &impl Display, cx: &mut AsyncApp) -> Outcome {
+fn failed(error: impl Into<Failure>, cx: &mut AsyncApp) -> Outcome {
     cx.update(|cx| {
         let live = if cx.has_global::<Today>() {
             cx.global_mut::<Today>().live()

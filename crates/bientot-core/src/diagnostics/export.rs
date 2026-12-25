@@ -21,7 +21,7 @@ use jiff::{SignedDuration, Timestamp};
 use super::json::{JsonObject, JsonValue};
 use super::{
     DiagnosticAssessmentReason, DiagnosticEvent, DiagnosticSnapshot, DiagnosticSummaryAvailability,
-    named_enum, zip,
+    FailureCategory, named_enum, zip,
 };
 
 /// Records older than this are left out; the logger keeps its files as long.
@@ -499,20 +499,14 @@ impl<'a> DiagnosticExport<'a> {
                 keeps,
                 Kept::FailureCategory | Kept::FailureCategoryAndHresult
             ) {
-                record.failure_category =
-                    string("exceptionType").map(|exception| match exception.as_str() {
-                        "System.IO.IOException" => FailureCategory::Io,
-                        "System.UnauthorizedAccessException" => FailureCategory::Unauthorized,
-                        "System.OperationCanceledException"
-                        | "System.Threading.Tasks.TaskCanceledException" => {
-                            FailureCategory::Cancellation
-                        }
-                        "System.TimeoutException" => FailureCategory::Timeout,
-                        "System.Net.Http.HttpRequestException"
-                        | "System.Net.Sockets.SocketException" => FailureCategory::Network,
-                        "System.InvalidOperationException" => FailureCategory::InvalidOperation,
-                        _ => FailureCategory::Other,
-                    });
+                record.failure_category = match string("failureCategory") {
+                    Some(name) => {
+                        Some(FailureCategory::parse(&name).unwrap_or(FailureCategory::Other))
+                    }
+                    None => {
+                        string("exceptionType").map(|name| FailureCategory::of_exception(&name))
+                    }
+                };
             }
             if keeps == Kept::PowerHistoryStatus {
                 record.power_history_status = Some(match string("status").as_deref() {
@@ -536,10 +530,6 @@ named_enum! {
 
 named_enum! {
     enum LogAvailability { Available, Partial, Unavailable }
-}
-
-named_enum! {
-    enum FailureCategory { Io, Unauthorized, Cancellation, Timeout, Network, InvalidOperation, Other }
 }
 
 named_enum! {
