@@ -443,7 +443,7 @@ mod tests {
     /// A chosen folder or a demo's goes through the platform's spelling, the user's does not.
     #[test]
     fn a_chosen_folder_is_spelled_as_the_platform_says() {
-        let real = |path: &Path| Path::new("/private").join(path.strip_prefix("/").unwrap());
+        let real = |path: &Path| path.join("real");
         let directory = |arguments: &[&str]| match parse(arguments)
             .unwrap()
             .location(|| Ok(PathBuf::from("/home/ana/.local/share")), real)
@@ -452,13 +452,14 @@ mod tests {
             Location::Chosen(directory) => Some(directory.path().to_owned()),
             Location::User { .. } => None,
         };
+        let explicit = std::env::temp_dir().join("Bientot");
         assert_eq!(
-            directory(&["--data-dir", "/tmp/Bientot"]),
-            Some(PathBuf::from("/private/tmp/Bientot"))
+            directory(&["--data-dir", explicit.to_str().unwrap()]),
+            Some(explicit.join("real"))
         );
-        assert!(directory(&["--demo"]).unwrap().starts_with(
-            Path::new("/private").join(std::env::temp_dir().strip_prefix("/").unwrap())
-        ));
+        let demo = directory(&["--demo"]).unwrap();
+        assert!(demo.starts_with(std::env::temp_dir().join("BientotDemo")));
+        assert!(demo.ends_with("real"));
         assert_eq!(directory(&[]), None);
     }
 
