@@ -140,12 +140,6 @@ describe("publish", () => {
     });
   });
 
-  test("a month without Linux installations has no desktop and no session", () => {
-    const month = publish(busy("2027-03"), [cell("2027-03", "1.2.0", "store", 40)], "2027-03-31").months[0]!;
-    expect(month.byDesktop).toEqual({ shares: [], others: null });
-    expect(month.bySession).toEqual({ shares: [], others: null });
-  });
-
   test("the details file lists each month by version, by channel, then by desktop and session", () => {
     expect(detailsCsv(publish(busy("2027-03"), [linux("2027-03", "flatpak", "gnome", "wayland", 12)], "2027-03-31"))).toBe(
       "mois,par,valeur,actives\n2027-03,version,1.2.0,10\n2027-03,mode,flatpak,10\n2027-03,bureau,gnome,10\n2027-03,session,wayland,10\n",

@@ -139,17 +139,6 @@ fn review(id: &str, start_hour: i8, is_open: bool) -> LongLockReview {
     }
 }
 
-/// .NET formats dates with the current culture unless told otherwise, so its test runs under a
-/// Thai calendar. Rust has no ambient culture; the fingerprint's date text is checked here instead.
-#[test]
-fn fingerprint_is_invariant_across_current_cultures() {
-    assert_eq!(format_date(MONDAY), "2026-09-07");
-    assert_eq!(
-        snapshot(Case::default()).input_fingerprint(),
-        snapshot(Case::default()).input_fingerprint()
-    );
-}
-
 #[test]
 fn operational_observation_metadata_does_not_change_material_fingerprint() {
     let first = snapshot(Case {

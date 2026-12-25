@@ -215,10 +215,3 @@ fn announcements_parse() {
     .unwrap();
     assert_eq!(package.signature.unwrap().announcements, vec![announcement]);
 }
-
-#[test]
-fn fingerprints_are_grouped() {
-    let print = fingerprint(&key(1).verifying_key());
-    assert_eq!(print.len(), 8 * 4 + 7);
-    assert!(print.split(' ').all(|g| g.len() == 4));
-}

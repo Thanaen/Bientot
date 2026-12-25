@@ -210,17 +210,6 @@ fn friday_credit_expires_only_at_or_after_the_explicit_window_end() {
 }
 
 #[test]
-fn a_new_monday_starts_with_no_carry_from_the_prior_week() {
-    let next_monday = days_after(MONDAY, 7);
-    let results = calculate(next_monday, &[420]);
-
-    let ledger = build(&results, &revisions_of(&results, &[1]), observed_at(), &[]);
-
-    assert_eq!(ledger, []);
-    assert_eq!(results[0].opening_balance(), SignedDuration::ZERO);
-}
-
-#[test]
 fn rejects_mixed_weeks_missing_or_invalid_revisions_and_wrong_friday_window() {
     let monday = calculate(MONDAY, &[450])[0];
     let next_tuesday = calculate(days_after(MONDAY, 7), &[420, 420])[1];

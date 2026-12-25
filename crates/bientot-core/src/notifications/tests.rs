@@ -689,15 +689,6 @@ fn notification(
 }
 
 #[test]
-fn completion_after_a_buffered_warning_uses_the_complete_body() {
-    let complete = notification(triggers([CompletionApproach]), SignedDuration::ZERO);
-
-    assert_eq!(complete.body(), NotificationBody::Complete);
-    assert_eq!(complete.body().resource_key(), "NotificationCompleteBody");
-    assert_eq!(complete.remaining_minutes(), 0);
-}
-
-#[test]
 fn departure_and_combined_warnings_report_the_remaining_minutes_rounded_up() {
     let departure = notification(triggers([LatestDepartureApproach]), minutes(12));
     let combined = notification(

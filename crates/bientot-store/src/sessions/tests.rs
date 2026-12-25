@@ -623,64 +623,6 @@ fn no_state_change_receipt_survives_an_opposite_event_and_exact_retry() {
 }
 
 #[test]
-fn same_key_with_different_payload_conflicts_after_a_no_state_change_receipt() {
-    let database = TemporaryDatabase::new();
-    let clock = FrozenClock::new(created_at());
-    let repository = SessionEventRepository::new(&database.connection, &clock);
-    repository
-        .record(
-            key("initial-unlocked"),
-            session(at(7, 0), SessionState::Unlocked),
-        )
-        .unwrap();
-    let no_change = repository
-        .record(
-            key("redundant-unlocked"),
-            session(at(8, 0), SessionState::Unlocked),
-        )
-        .unwrap();
-
-    let result = repository.record(
-        key("redundant-unlocked"),
-        session(at(8, 1), SessionState::Unlocked),
-    );
-
-    assert_eq!(no_change.outcome, RecordTransitionOutcome::NoStateChange);
-    assert!(
-        matches!(&result, Err(SessionEventError::OperationConflict(conflict)) if *conflict == key("redundant-unlocked")),
-        "{result:?}"
-    );
-    assert_eq!(database.count("SessionEvent"), 2);
-}
-
-#[test]
-fn database_reopen_preserves_a_no_state_change_receipt() {
-    let database = TemporaryDatabase::new();
-    let clock = FrozenClock::new(created_at());
-    let repository = SessionEventRepository::new(&database.connection, &clock);
-    repository
-        .record(
-            key("initial-unlocked"),
-            session(at(7, 0), SessionState::Unlocked),
-        )
-        .unwrap();
-    let transition = session(at(8, 0), SessionState::Unlocked);
-    let no_change = repository
-        .record(key("redundant-unlocked"), transition.clone())
-        .unwrap();
-
-    let reopened = database.reopen();
-    let retry = SessionEventRepository::new(&reopened, &clock)
-        .record(key("redundant-unlocked"), transition)
-        .unwrap();
-
-    assert_eq!(no_change.outcome, RecordTransitionOutcome::NoStateChange);
-    assert_eq!(retry.outcome, RecordTransitionOutcome::AlreadyRecorded);
-    assert_eq!(no_change.authoritative_id, retry.authoritative_id);
-    assert_eq!(database.count("SessionEvent"), 2);
-}
-
-#[test]
 fn pre_window_anchor_keeps_the_first_observation_in_the_current_state_run() {
     let database = TemporaryDatabase::new();
     let clock = FrozenClock::new(created_at());

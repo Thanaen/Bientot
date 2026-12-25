@@ -70,9 +70,9 @@ minimum, weekly debt limit).
 | --- | --- | --- |
 | 1. 7:30 on Monday gives +30 min | Pass (automated) | `applies_monday_overtime_to_tuesday_without_creating_new_overtime_at_the_effective_target`. |
 | 2. 6:30 on Tuesday is blue with 30 min applied | Pass | Same test, and `monday_overtime_reduces_tuesday_target_and_publishes_after_the_commit`. Live: in `history-week`, Tuesday reads « 7 h 00 min comptées sur 6 h 00 min », Monday's credit applied. |
-| 3. Correcting Monday recomputes Tuesday and the balance | Pass (automated) | `correcting_monday_recalculates_the_literal_week_without_mutating_prior_data`, `retrospective_monday_correction_revises_affected_days_and_reuses_unaffected_head`. |
+| 3. Correcting Monday recomputes Tuesday and the balance | Pass (automated) | `correcting_monday_recalculates_the_literal_week`, `retrospective_monday_correction_revises_affected_days_and_reuses_unaffected_head`. |
 | 4. Credit above the 6:00 floor stays until Friday | Pass (automated) | `applies_only_enough_credit_to_reach_the_floor_and_expires_the_friday_balance_prospectively`, `credit_properties.rs`. |
-| 5. The Friday remainder expires on Monday | Pass (automated) | `friday_expiry_changes_once_and_following_monday_starts_at_zero`, `a_separate_week_starts_at_zero_after_friday_credit_expires`. |
+| 5. The Friday remainder expires on Monday | Pass (automated) | `friday_expiry_changes_once_and_following_monday_starts_at_zero`. |
 
 ## Resilience scenario
 

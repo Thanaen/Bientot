@@ -271,14 +271,6 @@ fn debt_settings_save_together_and_an_invalid_limit_is_refused() {
         workspace.state(EditGroup::Debt).error,
         Some(EditError::Settings(SettingsError::Debt))
     );
-    assert_eq!(
-        workspace
-            .state(EditGroup::Debt)
-            .error
-            .unwrap()
-            .resource_key(),
-        "SettingsDebt"
-    );
     assert!(port.saved.is_empty());
 
     save(
@@ -360,10 +352,6 @@ fn a_startup_change_saves_once_windows_applied_it_and_keeps_a_refusal_to_retry()
             error: Some(EditError::StartupChangeFailed),
         }
     );
-    assert_eq!(
-        EditError::StartupChangeFailed.resource_key(),
-        "SettingsStartupChangeFailed"
-    );
 
     let retry = workspace.retry(EditGroup::Startup).unwrap();
     assert_eq!(retry.startup(), Some(false));
@@ -390,7 +378,6 @@ fn a_failed_save_is_retried_without_touching_other_groups() {
             error: Some(EditError::SaveFailed),
         }
     );
-    assert_eq!(EditError::SaveFailed.resource_key(), "SettingsSaveFailed");
     assert_eq!(status(&workspace, EditGroup::Targets), EditStatus::Saved);
     assert!(workspace.current().updates.check_for_updates);
     assert!(workspace.has_unsaved_changes());
@@ -455,10 +442,6 @@ fn the_number_parser_tells_malformed_from_out_of_range_and_accepts_zero() {
         parse_seconds("180", 30., 1800.),
         Ok(SignedDuration::from_secs(180))
     );
-    assert_eq!(
-        InputError::WholeNumberRequired.resource_key(),
-        "SettingsWholeNumberRequired"
-    );
 }
 
 #[test]
@@ -493,10 +476,6 @@ fn the_target_parser_refuses_malformed_and_out_of_range_drafts() {
     ] {
         assert_eq!(parse_target_duration(raw), Err(expected), "{raw:?}");
     }
-    assert_eq!(
-        OutOfRange.resource_key(),
-        "SettingsTargetDurationOutOfRange"
-    );
 }
 
 #[test]

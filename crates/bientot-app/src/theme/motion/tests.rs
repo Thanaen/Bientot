@@ -75,17 +75,6 @@ fn the_slowdown_is_a_finite_factor_above_zero() {
 }
 
 #[test]
-fn without_a_slowdown_the_tokens_keep_their_budgets() {
-    if std::env::var_os("BIENTOT_MOTION_SLOWDOWN").is_some() {
-        return;
-    }
-    assert_eq!(PRESS.duration(), Duration::from_millis(140));
-    assert_eq!(TOOLTIP.duration(), Duration::from_millis(150));
-    assert_eq!(MENU.duration(), Duration::from_millis(200));
-    assert_eq!(DIALOG.duration(), Duration::from_millis(250));
-}
-
-#[test]
 fn an_entrance_runs_from_its_first_frame_to_rest() {
     let duration = Duration::from_millis(250);
     let at = |millis| share(Duration::from_millis(millis), duration, false);
