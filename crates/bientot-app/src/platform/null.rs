@@ -30,6 +30,13 @@ pub const WORDING: Wording = Wording::Windows;
 )]
 pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = false;
 
+/// GPUI waits for the screen only for the windows it shows.
+#[cfg_attr(
+    any(target_os = "linux", target_os = "macos"),
+    allow(dead_code, reason = "the Linux and macOS backends have their own")
+)]
+pub const HOLDS_GRAPHICS_WITHOUT_WINDOWS: bool = false;
+
 /// The app's title bar is the caption, whatever GPUI reports.
 #[cfg_attr(
     any(target_os = "linux", target_os = "macos"),

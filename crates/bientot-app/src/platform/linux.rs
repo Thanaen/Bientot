@@ -63,6 +63,9 @@ pub const WORDING: Wording = Wording::Linux;
 /// Without a graphics driver GPUI opens no window on Linux (research.md, A-13).
 pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = true;
 
+/// GPUI waits for the screen only for the windows it shows.
+pub const HOLDS_GRAPHICS_WITHOUT_WINDOWS: bool = false;
+
 /// A desktop draws the frame of a window it decorates, and the app the frame of the others.
 pub const DECORATIONS_AS_REPORTED: bool = true;
 

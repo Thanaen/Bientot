@@ -52,6 +52,9 @@ pub const WORDING: Wording = Wording::Windows;
 /// the next.
 pub const NO_WINDOW_MEANS_NO_GRAPHICS: bool = false;
 
+/// GPUI creates its Direct3D devices as it starts, and waits for the screen with them.
+pub const HOLDS_GRAPHICS_WITHOUT_WINDOWS: bool = true;
+
 /// GPUI reports server-side decorations on Windows, and the app's title bar is the caption all
 /// the same.
 pub const DECORATIONS_AS_REPORTED: bool = false;
@@ -360,18 +363,23 @@ pub fn local_app_data() -> anyhow::Result<PathBuf> {
         .context("no folder for the application data")
 }
 
-/// Release builds have no console: a message box tells it.
+/// Release builds have no console: a message box tells it. It opens on a thread of its own, since
+/// on the caller's it would run GPUI's messages while the app may be borrowed.
 pub fn show_fatal(title: &str, body: &str) {
     use windows::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_OK, MessageBoxW};
     use windows::core::{HSTRING, PCWSTR};
     let (text, title) = (HSTRING::from(body), HSTRING::from(title));
-    // SAFETY: both strings outlive the modal call.
-    unsafe {
-        MessageBoxW(
-            None,
-            PCWSTR(text.as_ptr()),
-            PCWSTR(title.as_ptr()),
-            MB_OK | MB_ICONWARNING,
-        )
-    };
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            // SAFETY: both strings outlive the modal call.
+            unsafe {
+                MessageBoxW(
+                    None,
+                    PCWSTR(text.as_ptr()),
+                    PCWSTR(title.as_ptr()),
+                    MB_OK | MB_ICONWARNING,
+                )
+            };
+        });
+    });
 }

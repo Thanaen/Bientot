@@ -71,6 +71,7 @@ diagnostic_events! {
     InstanceStaleSocketKept = "instance.stale_socket_kept",
     InstanceListenFailed = "instance.listen_failed",
     InstanceAcceptFailed = "instance.accept_failed",
+    GraphicsFailed = "graphics.failed",
     TrayBackend = "tray.backend",
     TrayHost = "tray.host",
     IdleBackend = "idle.backend",

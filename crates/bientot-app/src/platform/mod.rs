@@ -43,6 +43,10 @@ pub use backend::WORDING;
 /// rather than run on unseen.
 pub use backend::NO_WINDOW_MEANS_NO_GRAPHICS;
 
+/// Whether GPUI holds the graphics, and wakes at every refresh of the screen, even without a
+/// window: [`crate::graphics`] then gives them back.
+pub use backend::HOLDS_GRAPHICS_WITHOUT_WINDOWS;
+
 /// Whether GPUI's report of a window's decorations says who draws its frame.
 pub use backend::DECORATIONS_AS_REPORTED;
 

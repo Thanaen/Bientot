@@ -340,6 +340,8 @@ pub enum TrayHost { Present, Absent }
 pub struct ScreenPoint { pub x: i32, pub y: i32 }
 
 pub enum TrayEvent {
+    /// The pointer reached the icon, where the host tells (Windows only): a click may follow.
+    Hovered,
     /// Primary click. `at` is `None` when the host gave no usable position.
     Activated { at: Option<ScreenPoint> },
     MenuChosen { id: String },

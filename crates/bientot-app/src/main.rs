@@ -18,7 +18,7 @@ use bientot_app::tray_model::MenuCommand;
 use bientot_app::updates::UpdateSourceKind;
 use bientot_app::zones::SystemZones;
 use bientot_app::{
-    adjust_view, flyout, onboarding, onboarding_view, palette_view, settings_view, shell,
+    adjust_view, flyout, graphics, onboarding, onboarding_view, palette_view, settings_view, shell,
     startup_failure_view, text_input, transfer, updates, usage_ping, week_view,
 };
 use bientot_core::diagnostics::{DiagnosticEvent, DiagnosticLogLevel};
@@ -84,12 +84,13 @@ struct StartFailure {
 /// WorkTime's app. A process runs only one: `run` builds it once `run_on` succeeded, so a start
 /// that failed builds one for its window.
 fn application() -> gpui::Application {
-    gpui_platform::application().with_assets(Assets)
+    graphics::start_without(gpui_platform::application()).with_assets(Assets)
 }
 
 /// What every window of the app needs: the theme, the motion, the fonts and the keys.
 fn prepare(theme: ThemeMode, cx: &mut App) {
     cx.set_global(theme);
+    graphics::install(cx);
     follow_reduced_motion(platform::motion(), cx);
     let _ = assets::load_fonts(cx);
     flyout::bind_keys(cx);

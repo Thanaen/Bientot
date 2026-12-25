@@ -85,9 +85,11 @@ pub fn open(
         is_minimizable: false,
         ..Default::default()
     };
-    match cx.open_window(options, |window, cx| {
-        cx.new(|cx| AdjustView::new(form, opener, window, cx))
-    }) {
+    match crate::graphics::open_window(
+        options,
+        |window, cx| cx.new(|cx| AdjustView::new(form, opener, window, cx)),
+        cx,
+    ) {
         Ok(window) => {
             crate::shell::app_shown();
             cx.default_global::<AdjustWindow>().0 = Some(window);

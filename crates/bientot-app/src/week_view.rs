@@ -146,9 +146,11 @@ pub fn open(cx: &mut App) {
         show: true,
         ..Default::default()
     };
-    match cx.open_window(options, |window, cx| {
-        cx.new(|cx| WeekView::new(week, language, window, cx))
-    }) {
+    match crate::graphics::open_window(
+        options,
+        |window, cx| cx.new(|cx| WeekView::new(week, language, window, cx)),
+        cx,
+    ) {
         Ok(window) => {
             crate::shell::app_shown();
             cx.default_global::<WeekWindow>().0 = Some(window);
