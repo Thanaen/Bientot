@@ -51,11 +51,11 @@ jobs:
       - name: Use the workspace lock file
         run: cp Cargo.lock fuzz/Cargo.lock
 
+      # One cache for every target: they build the same dependencies.
       - name: Cache dependency builds
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: fuzz
-          key: ${{ matrix.target }}
 
       # After the cache step, which restores cargo-fuzz. cargo-fuzz needs nightly Rust for the
       # sanitizer flags; the app keeps its pinned toolchain.
