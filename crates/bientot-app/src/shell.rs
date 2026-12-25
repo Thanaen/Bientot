@@ -347,7 +347,7 @@ fn open_new_flyout(notice: Option<Notice>, cx: &mut App) {
         let (day, notice, alerts) = (day.clone(), notice.clone(), alerts.clone());
         let language = cx.try_global::<Language>().copied().unwrap_or_default();
         let frame = panel_frame(desktop_frame(cx), placement);
-        cx.open_window(
+        crate::graphics::open_window(
             window_options(placement, frame, last_panel(), language),
             |window, cx| {
                 cx.new(|cx| {
@@ -356,6 +356,7 @@ fn open_new_flyout(notice: Option<Notice>, cx: &mut App) {
                         .framed(frame)
                 })
             },
+            cx,
         )
     };
     let mut placement = placement(cx);

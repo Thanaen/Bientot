@@ -92,6 +92,7 @@ const fn kept(event: DiagnosticEvent) -> Kept {
         | InstanceStaleSocketKept
         | InstanceListenFailed
         | InstanceAcceptFailed
+        | GraphicsFailed
         | TrayBackend
         | TrayHost
         | IdleBackend

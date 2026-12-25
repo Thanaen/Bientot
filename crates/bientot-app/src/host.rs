@@ -798,6 +798,7 @@ pub fn install_tray(
     cx.spawn(async move |cx| {
         while let Some(event) = events.next().await {
             cx.update(|cx| match event {
+                TrayEvent::Hovered => crate::graphics::prepare(cx),
                 TrayEvent::Activated { at } => shell::tray_clicked(at, cx),
                 TrayEvent::MenuChosen { id } => {
                     if let Some(command) = cx.global::<ShownTray>().chosen(&id) {

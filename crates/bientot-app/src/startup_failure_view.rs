@@ -62,13 +62,17 @@ pub fn open(failure: StartupFailure, cx: &mut App) -> anyhow::Result<()> {
         is_minimizable: false,
         ..Default::default()
     };
-    let window = cx.open_window(options, |window, cx| {
-        widgets::close_on_request(window, cx, |_, cx| {
-            cx.quit();
-            true
-        });
-        cx.new(|cx| StartupFailureView::new(failure, window, cx))
-    })?;
+    let window = crate::graphics::open_window(
+        options,
+        |window, cx| {
+            widgets::close_on_request(window, cx, |_, cx| {
+                cx.quit();
+                true
+            });
+            cx.new(|cx| StartupFailureView::new(failure, window, cx))
+        },
+        cx,
+    )?;
     cx.set_global(FailureWindow(Some(window)));
     Ok(())
 }

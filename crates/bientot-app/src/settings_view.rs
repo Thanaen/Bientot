@@ -150,9 +150,11 @@ pub fn open(cx: &mut App) {
         show: true,
         ..Default::default()
     };
-    match cx.open_window(options, |window, cx| {
-        cx.new(|cx| SettingsView::new(form, settings_file, window, cx))
-    }) {
+    match crate::graphics::open_window(
+        options,
+        |window, cx| cx.new(|cx| SettingsView::new(form, settings_file, window, cx)),
+        cx,
+    ) {
         Ok(window) => {
             crate::shell::app_shown();
             cx.default_global::<SettingsWindow>().0 = Some(window);
