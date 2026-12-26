@@ -923,6 +923,7 @@ jobs:
 
     permissions:
       contents: read
+      actions: read
 
     steps:
       - name: Checkout
@@ -936,11 +937,21 @@ jobs:
             libxkbcommon-x11-0 mesa-vulkan-drivers \
             xvfb openbox x11-utils imagemagick dbus python3-dbusmock fuse3
 
+      # A re-run of failed jobs runs this job again but not `Rust on Linux` when that one passed,
+      # so the executable's artifact carries an older run_attempt: pick the most recent one.
       - name: Download executable and AppImage
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: worktime-linux-x64-${{ github.run_attempt }}
-          path: artifacts/linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          name=$(gh api "repos/${GH_REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select(.name | startswith("worktime-linux-x64-")) | select(.expired | not)] | max_by(.created_at) | .name // empty')
+          if [ -z "$name" ]; then
+            echo "No Linux executable was uploaded in this run." >&2
+            exit 1
+          fi
+          gh run download "$RUN_ID" --name "$name" --dir artifacts/linux
 
       # An artifact keeps no file mode, hence the chmod.
       - name: Start headless
