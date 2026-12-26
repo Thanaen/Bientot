@@ -3,3 +3,10 @@
 # (specs/003-plugin-runtime/research.md, R4). A plugin in its own crate sets the same flag.
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "link-arg=-zstack-size=65536"]
+
+# aws-lc (rustls's provider outside Windows) seeds its random generator from the system's
+# (`getrandom`), as ring did, rather than measuring CPU timing jitter for about 27 ms in the first
+# HTTPS request of each process (docs/perf/network-requests.md). `tests/tls_request_cost.rs`
+# checks that this stays set.
+[env]
+AWS_LC_SYS_NO_JITTER_ENTROPY = "1"

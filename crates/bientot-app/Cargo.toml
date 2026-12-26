@@ -75,8 +75,9 @@ bientot-macos = { path = "../bientot-macos" }
 gpui_platform = { version = "=0.3.9", package = "gpui-pre-platform", features = ["font-kit"] }
 
 # Elsewhere than Windows, rustls with aws-lc-rs (ureq's provider since 3.6, for hybrid
-# post-quantum key exchange), statically linked, and the system's verifier
-# (`platform::system_tls`): no OpenSSL to link or bundle. `rustls` also brings the Mozilla roots,
+# post-quantum key exchange), statically linked, seeded from the system's random generator
+# (`.cargo/config.toml`), and the system's verifier (`platform::system_tls`): no OpenSSL to link
+# or bundle. `rustls` also brings the Mozilla roots,
 # which `RootCerts::PlatformVerifier` never reads.
 [target.'cfg(not(windows))'.dependencies]
 ureq = { version = "3.4.2", default-features = false, features = ["rustls", "platform-verifier"], optional = true }

@@ -61,14 +61,14 @@ jobs:
             gpui_screenshots=true
           fi
 
-          rust_files='^crates/|^packaging/|^plugins/|^scripts/(check-sample-plugins|check-plugin-skill|lint-windows|check-platform-cfg|linux-metainfo)\.sh$|^scripts/flatpak-cargo-sources\.py$|^scripts/platform-cfg-allowlist\.txt$|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$'
+          rust_files='^crates/|^packaging/|^plugins/|^scripts/(check-sample-plugins|check-plugin-skill|lint-windows|check-platform-cfg|linux-metainfo)\.sh$|^scripts/flatpak-cargo-sources\.py$|^scripts/platform-cfg-allowlist\.txt$|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.cargo/'
 
           rust=false
           if grep -qE "${rust_files}|^\.github/workflows/ci\.yml$" <<< "$files"; then
             rust=true
           fi
 
-          app_files='^crates/bientot-(app|platform|windows|linux|store|plugins|plugin-api)/|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^packaging/|^\.github/workflows/ci\.yml$'
+          app_files='^crates/bientot-(app|platform|windows|linux|store|plugins|plugin-api)/|^Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.cargo/|^packaging/|^\.github/workflows/ci\.yml$'
 
           rust_windows=false
           if grep -qE "${app_files}|^scripts/(measure-performance|package-rust|verify-package-executables|verify-package-data)\.ps1$" <<< "$files"; then
