@@ -133,6 +133,22 @@ mod tests {
         );
     }
 
+    /// The whole path of the signal against the real service, its TLS checked by the system's
+    /// verifier: an empty object is not a signal, so the service answers 400 and counts nothing.
+    /// Run by hand on each new platform (specs/006-macos-support T015):
+    /// `cargo test --locked -p bientot-app --features usage-ping -- --ignored reaches_bientot_dev`.
+    #[test]
+    #[ignore = "sends a request to bientot.dev"]
+    fn a_request_reaches_bientot_dev_through_the_system_tls() {
+        let request = PingRequest {
+            url: "https://bientot.dev/v1/ping",
+            body: "{}".to_owned(),
+            ..ping()
+        };
+
+        assert_eq!(HttpsTransport.post(&request).unwrap(), 400);
+    }
+
     #[test]
     fn the_agent_adds_no_header_and_follows_no_redirect() {
         let agent = agent(&ping());

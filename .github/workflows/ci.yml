@@ -851,6 +851,11 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked --no-fail-fast
 
+      # The app's HTTPS requests (usage signal, updates, revocation list) through rustls and the
+      # platform verifier, which the default features leave out.
+      - name: Test the HTTPS requests
+        run: cargo test --locked -p bientot-app --features direct --no-fail-fast
+
       # Every hostile plugin of crates/bientot-plugins/tests/hostile on the plugin host built for
       # release (FR-072, SC-004), as `Windows tests` and `Rust on Linux` run them.
       - name: Run the hostile plugins
