@@ -87,8 +87,9 @@ The system calls of one entry, with `n` kept files:
   reads the active file once, and `create_dir_all` checks the folder once.
 - The append itself: `mkdir` (which fails with `EEXIST`), `openat`, `write` and `close`.
 
-That is `26 + 4 × n` system calls. 5,120 files is the most that the settings allow: the total stays
-under 20 MiB, and a file holds at least 4,096 bytes. With the default limit of 5 files of 1 MiB,
+That is `26 + 4 × n` system calls. 5,120 files is the count when every file is full at the
+smallest size the settings allow: the total stays under 20 MiB, and a full file holds at least
+4,096 bytes. Short launches leave smaller files, so the folder can hold more than 5,120 of them. With the default limit of 5 files of 1 MiB,
 the folder never holds more than 5. Each launch starts a new file, so a user who starts the app
 every day keeps 5 files after 5 days.
 
@@ -105,7 +106,9 @@ The callers of the log agree. Every `log` and `log_failure` call in `crates/bien
 failure, a launch, or a rare event. Launch events are the tray, the idle backend, the lifecycle
 backend and the data migration. Rare events are a second launch (`instance.redirected`), a click on
 a notification (`notification.activated`), a change of the tray host, a plugin warning, and the
-usage signal, at most once a day. No caller logs on the 5-second sample, the 30-second refresh, the
+usage signal, at most once a day. A failed send of the usage signal is tried again an hour later
+and logs `usage_ping.failed`, so a release build with no network writes about one entry per hour:
+at 53 to 94 µs, under 0.1 ms per hour. No caller logs on the 5-second sample, the 30-second refresh, the
 flyout, the lock or the sleep while they succeed. So a healthy hour at rest writes no entry, and a
 busy hour writes a few: one per click on a notification and one per second launch.
 
@@ -142,8 +145,8 @@ The last row was not seen in the app. It assumes that every sample and every ref
 
 ## What limits it
 
-The prunes. With one file, the 4 listings and their metadata reads are 26 of the 30 system calls of
-an entry, and the copy that does not prune (below) costs 6 to 12 µs instead of 29 to 46 µs. Each
+The prunes. With one file, the 4 listings and their metadata reads are 24 of the 30 system calls of
+an entry (the size check and `create_dir_all` make 2 more), and the copy that does not prune (below) costs 6 to 12 µs instead of 29 to 46 µs. Each
 kept file adds 4 `statx` calls and about 7 µs per entry. At 5,120 files, each file costs about twice
 as much. `time` on the bench puts about 45 % of the CPU in the kernel and 55 % in the process, at 5
 files and at 100 files alike. `perf` does not run in this container, so the process's share was not
@@ -183,7 +186,9 @@ disk, since nothing calls `fsync`.
 - **One listing per prune instead of two.** The second listing exists only to read the folder after
   the deletions for the 14 days. Filtering the first list would halve the listings and the
   metadata reads, but it would save less than the change above, and that change is not worth it
-  either.
+  either. Measured, it saves about 11 µs per entry. The 20 % rule applies to what the app pays per
+  hour, not per entry: a healthy app writes no entry at rest, so the gain stays under 0.1 ms per
+  launch.
 
 ## Not measured
 
