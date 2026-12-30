@@ -77,7 +77,7 @@ jobs:
 
           # Linux minutes are cheap: the Linux job runs on every Rust change, not only the app's.
           rust_linux=false
-          if grep -qE "${rust_files}|^\.github/workflows/ci\.yml$|^scripts/(measure-performance|linux-desktop-harness|release-direct)\.sh$" <<< "$files"; then
+          if grep -qE "${rust_files}|^\.github/workflows/ci\.yml$|^scripts/(measure-performance|linux-desktop-harness|measure-wakeups|release-direct)\.sh$" <<< "$files"; then
             rust_linux=true
           fi
 

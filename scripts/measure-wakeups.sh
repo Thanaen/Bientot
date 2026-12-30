@@ -94,10 +94,15 @@ for run in $(seq 1 "$runs"); do
   printf '| %s | %s | %s | %s |\n' "$run" "$rate" "$cpu" "$threads"
   printf 'Run %s by thread (wake-ups per second): %s\n' "$run" "${detail:-none}" >&2
   # The idle time's source the app chose, from its diagnostic log: another source wakes other
-  # threads.
+  # threads. With no log file `cat` fails, and `|| true` keeps `pipefail` from ending the script.
   backend=$(cat "$work"/data/logs/*.jsonl 2>/dev/null |
-    sed -n 's/.*"Event":"idle\.backend","Properties":{"name":"\([^"]*\)".*/\1/p' | head -n 1)
+    sed -n 's/.*"Event":"idle\.backend","Properties":{"name":"\([^"]*\)".*/\1/p' | head -n 1) || true
   printf 'Run %s idle source: %s\n' "$run" "${backend:-not logged}" >&2
+  # Each change of the source during the run (`idle.backend_changed`).
+  changes=$(cat "$work"/data/logs/*.jsonl 2>/dev/null |
+    sed -n 's/.*"Event":"idle\.backend_changed","Properties":{"from":"\([^"]*\)","to":"\([^"]*\)".*/\1 to \2/p' |
+    paste -sd ',' -) || true
+  [ -z "$changes" ] || printf 'Run %s idle source changed: %s\n' "$run" "$changes" >&2
 done
 
 # The median and the range of each column, with any awk.
